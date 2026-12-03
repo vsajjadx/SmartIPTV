@@ -1981,7 +1981,7 @@ class SubtitleNetworkDialog(QDialog):
         root.setContentsMargins(22, 20, 22, 18)
         root.setSpacing(12)
 
-        title = QLabel("🌐  شبکه مستقل زیرنویس")
+        title = _tv_ui.TVLabel("🌐  شبکه مستقل زیرنویس")
         title.setStyleSheet("font-size:15px;font-weight:bold;color:#8ab4f8;")
         root.addWidget(title)
 
@@ -2024,7 +2024,7 @@ class SubtitleNetworkDialog(QDialog):
         # Test button
         test_row = QHBoxLayout()
         test_row.addStretch()
-        btn_test = QPushButton("🧪  تست اتصال")
+        btn_test = _tv_ui.TVPushButton("🧪  تست اتصال")
         btn_test.clicked.connect(self._test_connection)
         test_row.addWidget(btn_test)
         grp_lay.addLayout(test_row)
@@ -2038,7 +2038,7 @@ class SubtitleNetworkDialog(QDialog):
         # ── Protocol notes ────────────────────────────────────────────────────
         notes_grp = QGroupBox("پروتکل‌های پشتیبانی‌شده")
         notes_lay = QVBoxLayout(notes_grp)
-        notes_txt = QLabel(
+        notes_txt = _tv_ui.TVLabel(
             "• <b>HTTP / HTTPS Proxy</b>: مستقیم (http://host:port)\n"
             "• <b>SOCKS5</b>: مستقیم (socks5://host:port)\n"
             "• <b>WireGuard</b>: کانفیگ را روی کلاینت محلی بارگذاری کنید → از آدرس socks5/http محلی آن استفاده کنید\n"
@@ -2053,10 +2053,10 @@ class SubtitleNetworkDialog(QDialog):
         # ── Buttons ───────────────────────────────────────────────────────────
         btn_row = QHBoxLayout()
         btn_row.addStretch()
-        btn_cancel = QPushButton("لغو")
+        btn_cancel = _tv_ui.TVPushButton("لغو")
         btn_cancel.setObjectName("cancel")
         btn_cancel.clicked.connect(self.reject)
-        btn_save = QPushButton("💾  ذخیره")
+        btn_save = _tv_ui.TVPushButton("💾  ذخیره")
         btn_save.clicked.connect(self._save)
         btn_row.addWidget(btn_cancel)
         btn_row.addWidget(btn_save)
@@ -5268,7 +5268,7 @@ class HybridSubtitleSystem(QObject):
 
     def make_toggle_button(self, parent: Optional[QWidget] = None) -> QPushButton:
         """Create a CC toggle button. All instances stay in sync."""
-        btn = QPushButton("CC⚡", parent)
+        btn = _tv_ui.TVPushButton("CC⚡", parent)
         btn.setCheckable(True)
         btn.setChecked(self._enabled)
         btn.setFixedSize(48, 22)
@@ -5307,7 +5307,7 @@ class HybridSubtitleSystem(QObject):
 
     def make_proxy_button(self, parent: Optional[QWidget] = None) -> QPushButton:
         """Create a subtitle-network config button."""
-        btn = QPushButton("🌐Sub", parent)
+        btn = _tv_ui.TVPushButton("🌐Sub", parent)
         btn.setFixedSize(52, 22)
         btn.setToolTip("تنظیمات شبکه زیرنویس (مستقل از VPN استریم)")
         btn.setStyleSheet(
@@ -5453,9 +5453,9 @@ class SubtitleSettingsDialog(QDialog):
 
         # ── Title + Close — هماهنگ با سربرگ بقیه‌ی دیالوگ‌های برنامه ─────────
         header_row = QHBoxLayout()
-        title = QLabel("🎙  تنظیمات زیرنویس زنده")
+        title = _tv_ui.TVLabel("🎙  تنظیمات زیرنویس زنده")
         title.setStyleSheet(f"font-size:15px;font-weight:bold;color:{ACCENT};")
-        btn_close = QPushButton("✕")
+        btn_close = _tv_ui.TVPushButton("✕")
         btn_close.setFixedSize(28, 28)
         btn_close.setStyleSheet(
             "QPushButton{background:rgba(220,55,55,60);border-radius:14px;}"
@@ -5485,7 +5485,7 @@ class SubtitleSettingsDialog(QDialog):
         _eng_row.addWidget(self._rb_seamless)
         _eng_row.addStretch()
         _eg_lay.addLayout(_eng_row)
-        _eg_desc = QLabel(
+        _eg_desc = _tv_ui.TVLabel(
             "⚠️  Whisper: رونویسی دقیق + ترجمه با موتور انتخابی پایین. "
             "Seamless: ترجمه‌ی مستقیم گفتار، بدون مرحله‌ی جداگانه‌ی ترجمه "
             "(مدل v2-large، بالاترین کیفیت، ~۹ گیگابایت دانلود اول)."
@@ -5502,9 +5502,9 @@ class SubtitleSettingsDialog(QDialog):
         self._lbl_whisper_ver = QLabel(f"نسخه: {_w_ver}")
         self._lbl_whisper_ver.setStyleSheet("color:rgba(40,50,80,220);font-size:11px;")
         _wp.addWidget(self._lbl_whisper_ver)
-        self._btn_w_update    = QPushButton("🔄  بررسی و آپدیت")
-        self._btn_w_reinstall = QPushButton("♻️  نصب مجدد")
-        self._btn_w_delete    = QPushButton("🗑  حذف")
+        self._btn_w_update    = _tv_ui.TVPushButton("🔄  بررسی و آپدیت")
+        self._btn_w_reinstall = _tv_ui.TVPushButton("♻️  نصب مجدد")
+        self._btn_w_delete    = _tv_ui.TVPushButton("🗑  حذف")
         for _b in (self._btn_w_update, self._btn_w_reinstall, self._btn_w_delete):
             _wp.addWidget(_b)
         self._sl_whisper_dl = QSlider(Qt.Orientation.Horizontal)
@@ -5521,9 +5521,9 @@ class SubtitleSettingsDialog(QDialog):
         self._lbl_seamless_ver = QLabel(f"نسخه: {_s_ver}")
         self._lbl_seamless_ver.setStyleSheet("color:rgba(40,50,80,220);font-size:11px;")
         _sp.addWidget(self._lbl_seamless_ver)
-        self._btn_s_update    = QPushButton("🔄  بررسی و آپدیت")
-        self._btn_s_reinstall = QPushButton("♻️  نصب مجدد")
-        self._btn_s_delete    = QPushButton("🗑  حذف")
+        self._btn_s_update    = _tv_ui.TVPushButton("🔄  بررسی و آپدیت")
+        self._btn_s_reinstall = _tv_ui.TVPushButton("♻️  نصب مجدد")
+        self._btn_s_delete    = _tv_ui.TVPushButton("🗑  حذف")
         for _b in (self._btn_s_update, self._btn_s_reinstall, self._btn_s_delete):
             _sp.addWidget(_b)
         self._sl_seamless_dl = QSlider(Qt.Orientation.Horizontal)
@@ -5614,7 +5614,7 @@ class SubtitleSettingsDialog(QDialog):
         }
         _teng_map.get(_cur_teng, self._rb_trans_auto).setChecked(True)
 
-        _teng_desc = QLabel(
+        _teng_desc = _tv_ui.TVLabel(
             "⚠️  NLLB و ArgosTranslate نیاز به نصب اولیه دارند. "
             "Google فقط با پراکسی زیرنویس کار می‌کند."
         )
@@ -5678,7 +5678,7 @@ class SubtitleSettingsDialog(QDialog):
         _delay_note.setStyleSheet("color:rgba(60,70,100,210);font-size:10px;")
         sg.addWidget(_delay_note)
 
-        sync_note = QLabel(
+        sync_note = _tv_ui.TVLabel(
             "⚠️ این حالت یک اتصال دوم و مستقل به لینک زنده باز می‌کند (علاوه بر "
             "اتصال ضبط بافر). در پنل‌های IPTV اشتراکی که فقط یک اتصال هم‌زمان "
             "مجاز است، ممکن است باعث قطعی/فریز شود — فقط در صورت اطمینان از "
@@ -5735,7 +5735,7 @@ class SubtitleSettingsDialog(QDialog):
         # Font color
         color_row = QHBoxLayout()
         color_row.addWidget(QLabel("رنگ متن:"))
-        self._btn_color = QPushButton()
+        self._btn_color = _tv_ui.TVPushButton()
         self._btn_color.setFixedSize(60, 26)
         self._btn_color.setStyleSheet(
             f"background:{self._style.get('font_color','#FFFFFF')};"
@@ -5787,7 +5787,7 @@ class SubtitleSettingsDialog(QDialog):
 
         bg_color_row = QHBoxLayout()
         bg_color_row.addWidget(QLabel("رنگ پس‌زمینه:"))
-        self._btn_bg_color = QPushButton()
+        self._btn_bg_color = _tv_ui.TVPushButton()
         self._btn_bg_color.setFixedSize(60, 26)
         r, g, b_val = (self._style.get("bg_color", "10,10,20") + ",0,0").split(",")[:3]
         self._btn_bg_color.setStyleSheet(
@@ -5862,7 +5862,7 @@ class SubtitleSettingsDialog(QDialog):
         self._lbl_version.setStyleSheet("color:rgba(40,50,80,220);font-size:11px;")
         ver_row.addWidget(self._lbl_version, 1)
 
-        self._btn_update = QPushButton("🔄  بررسی و دانلود آپدیت")
+        self._btn_update = _tv_ui.TVPushButton("🔄  بررسی و دانلود آپدیت")
         self._btn_update.clicked.connect(self._on_check_update)
         ver_row.addWidget(self._btn_update)
         vg.addLayout(ver_row)
@@ -5881,13 +5881,13 @@ class SubtitleSettingsDialog(QDialog):
 
         # ── Buttons ───────────────────────────────────────────────────────────
         btn_row = QHBoxLayout()
-        btn_reset = QPushButton("↩ پیش‌فرض")
+        btn_reset = _tv_ui.TVPushButton("↩ پیش‌فرض")
         btn_reset.setObjectName("reset")
         btn_reset.clicked.connect(self._reset_defaults)
-        btn_cancel = QPushButton("لغو")
+        btn_cancel = _tv_ui.TVPushButton("لغو")
         btn_cancel.setObjectName("cancel")
         btn_cancel.clicked.connect(self._on_cancel)
-        btn_save = QPushButton("💾  ذخیره")
+        btn_save = _tv_ui.TVPushButton("💾  ذخیره")
         btn_save.clicked.connect(self._on_save)
         btn_row.addWidget(btn_reset)
         btn_row.addStretch()
@@ -6365,7 +6365,7 @@ USER_DATA_DIR = os.path.join(_APPDATA, 'SmartIPTV')
 os.makedirs(USER_DATA_DIR, exist_ok=True)
 
 # نسخه‌ی برنامه — همین‌جا برای هر ریلیز جدید به‌روزرسانی شود
-APP_VERSION    = "1.1.0"
+APP_VERSION    = "1.2.0"
 APP_BUILD_DATE = "2026-12-04"
 
 
@@ -8309,12 +8309,7 @@ def _emoji_to_pixmap(emoji: str, size: int) -> "QPixmap":
 # می‌شود.
 _FALLBACK_ICON_CACHE = {}
 def _get_cached_fallback_icon(emoji: str, size: int) -> "QIcon":
-    key = (emoji, size)
-    icon = _FALLBACK_ICON_CACHE.get(key)
-    if icon is None:
-        icon = QIcon(_emoji_to_pixmap(emoji, size))
-        _FALLBACK_ICON_CACHE[key] = icon
-    return icon
+    return _tv_ui.fallback_vector(emoji, size)
 
 
 class _SpeedGraphWidget(QWidget):
@@ -10841,13 +10836,13 @@ class SiteEditDialog(QDialog):
         lay.addWidget(self.inp_url)
 
         btns = QHBoxLayout(); btns.setSpacing(8)
-        btn_ok  = QPushButton(
+        btn_ok  = _tv_ui.TVPushButton(
             "✔  Save bookmark" if dialog_title == "Add Bookmark" else "✔  Save"
         )
         btn_ok.setStyleSheet(
             "QPushButton{background:rgba(66,133,244,25);border-color:rgba(66,133,244,70);}"
             "QPushButton:hover{background:rgba(66,133,244,55);}")
-        btn_cancel = QPushButton("✖  Cancel")
+        btn_cancel = _tv_ui.TVPushButton("✖  Cancel")
         btn_ok.clicked.connect(self.accept); btn_cancel.clicked.connect(self.reject)
         btns.addWidget(btn_ok); btns.addWidget(btn_cancel)
         lay.addLayout(btns)
@@ -10896,11 +10891,11 @@ class ChannelEditDialog(QDialog):
                              ch.get("logo","") if ch else "")
 
         btns = QHBoxLayout(); btns.setSpacing(8)
-        btn_ok = QPushButton("✔  Save")
+        btn_ok = _tv_ui.TVPushButton("✔  Save")
         btn_ok.setStyleSheet(
             "QPushButton{background:rgba(66,133,244,25);border-color:rgba(66,133,244,70);}"
             "QPushButton:hover{background:rgba(66,133,244,55);}")
-        btn_cancel = QPushButton("✖  Cancel")
+        btn_cancel = _tv_ui.TVPushButton("✖  Cancel")
         btn_ok.clicked.connect(self.accept); btn_cancel.clicked.connect(self.reject)
         btns.addWidget(btn_ok); btns.addWidget(btn_cancel)
         lay.addLayout(btns)
@@ -11292,14 +11287,14 @@ class SBlockPopup(QWidget):
         hdr.setStyleSheet("background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 rgba(248,251,255,155),stop:1 rgba(225,235,250,108));border-bottom:1px solid rgba(66,133,244,45);")
         hl = QHBoxLayout(hdr)
         hl.setContentsMargins(14, 0, 14, 0)
-        lbl_title = QLabel("🛡  SBlock")
+        lbl_title = _tv_ui.TVLabel("🛡  SBlock")
         lbl_title.setStyleSheet("font-size:14px;font-weight:bold;color:#202020;")
         self._lbl_on = QLabel("ON")
         self._lbl_on.setStyleSheet(
             "font-size:11px;font-weight:bold;color:#1E7E34;"
             "background:rgba(52,168,83,18);border:1px solid rgba(52,168,83,70);"
             "border-radius:9px;padding:2px 8px;")
-        self._master_btn = QPushButton("●")
+        self._master_btn = _tv_ui.TVPushButton("●")
         self._master_btn.setFixedSize(36, 28)
         self._master_btn.setToolTip("Enable/Disable SBlock")
         self._master_btn.setStyleSheet(
@@ -11341,7 +11336,7 @@ class SBlockPopup(QWidget):
         mode_l.setContentsMargins(10, 4, 10, 4)
         mode_l.setSpacing(8)
         for label, tip in [("Basic Block", "Basic mode"), ("Super Block", "Advanced mode")]:
-            b = QPushButton(label)
+            b = _tv_ui.TVPushButton(label)
             b.setFixedHeight(32)
             b.setToolTip(tip)
             b.setStyleSheet(
@@ -11357,7 +11352,7 @@ class SBlockPopup(QWidget):
         lang_l.setContentsMargins(14, 4, 14, 4)
         lang_lbl = QLabel("Block local language ads")
         lang_lbl.setStyleSheet("font-size:12px;color:#3C4043;")
-        self._lang_cb = QPushButton("✓")
+        self._lang_cb = _tv_ui.TVPushButton("✓")
         self._lang_cb.setFixedSize(28, 22)
         self._lang_cb.setCheckable(True)
         self._lang_cb.setChecked(True)
@@ -11374,7 +11369,7 @@ class SBlockPopup(QWidget):
         reset_w = QWidget()
         reset_l = QHBoxLayout(reset_w)
         reset_l.setContentsMargins(10, 6, 10, 10)
-        reset_btn = QPushButton("Reset Statistics")
+        reset_btn = _tv_ui.TVPushButton("Reset Statistics")
         reset_btn.setFixedHeight(30)
         reset_btn.setStyleSheet(
             "QPushButton{background:rgba(234,67,53,14);border:1px solid rgba(234,67,53,50);"
@@ -11406,7 +11401,7 @@ class SBlockPopup(QWidget):
         rl.setContentsMargins(14, 4, 14, 4)
         lbl = QLabel(label)
         lbl.setStyleSheet("font-size:12px;color:#3C4043;")
-        btn = QPushButton("ON")
+        btn = _tv_ui.TVPushButton("ON")
         btn.setFixedSize(44, 22)
         btn.setCheckable(True)
         btn.setChecked(True)
@@ -11565,7 +11560,7 @@ class BrowserTab(QWidget):
         nl = QHBoxLayout(nav); nl.setContentsMargins(6,2,6,2); nl.setSpacing(3)
 
         def _nav_btn(icon, tip="", font_size=14):
-            b = QPushButton(icon); b.setFixedSize(26,22); b.setToolTip(tip)
+            b = _tv_ui.TVPushButton(icon); b.setFixedSize(26,22); b.setToolTip(tip)
             f = b.font(); f.setPointSize(font_size); b.setFont(f)
             b.setStyleSheet(self._BTN_H); return b
 
@@ -11586,33 +11581,33 @@ class BrowserTab(QWidget):
         self.url_bar.setPlaceholderText("Enter a website address…")
         self.url_bar.returnPressed.connect(self._navigate_address)
 
-        btn_play = QPushButton("▶  Play in VLC")
+        btn_play = _tv_ui.TVPushButton("▶  Play in VLC")
         btn_play.setStyleSheet(
             "QPushButton{background:rgba(0,150,70,90);border:1px solid rgba(0,200,80,80);"
             "border-radius:9px;color:rgba(180,255,180,230);font-size:12px;padding:4px 12px;}"
             "QPushButton:hover{background:rgba(0,150,70,160);color:#fff;}")
 
         # ── Credential fill button ────────────────────────────────────────────
-        btn_cred = QPushButton("🔑")
+        btn_cred = _tv_ui.TVPushButton("🔑")
         btn_cred.setFixedSize(26, 22)
         btn_cred.setToolTip("Fill username & password")
         btn_cred.setStyleSheet(self._BTN_H)
         btn_cred.clicked.connect(self._fill_credentials)
 
-        btn_tv = QPushButton("📺")
+        btn_tv = _tv_ui.TVPushButton("📺")
         btn_tv.setFixedSize(26, 22)
         btn_tv.setToolTip("Back to Live")
         btn_tv.setStyleSheet(self._BTN_H)
 
         # ── Browser-fullscreen toggle ──────────────────────────────────────────
-        btn_fs = QPushButton("⛶")
+        btn_fs = _tv_ui.TVPushButton("⛶")
         btn_fs.setFixedSize(26, 22)
         btn_fs.setToolTip("Fullscreen")
         btn_fs.setStyleSheet(self._BTN_H)
         btn_fs.clicked.connect(lambda: self._player.toggle_fullscreen())
 
         # ── SBlock shield button ──────────────────────────────────────────────
-        self._btn_sblock = QPushButton("🛡")
+        self._btn_sblock = _tv_ui.TVPushButton("🛡")
         self._btn_sblock.setFixedSize(26, 22)
         self._btn_sblock.setToolTip("SBlock — Ad Blocker")
         self._btn_sblock.setStyleSheet(
@@ -11766,7 +11761,7 @@ class BrowserTab(QWidget):
         self.view.customContextMenuRequested.connect(self._show_context_menu)
 
         # ── Hard-reload button (fixes stuck white screens) ────────────────────
-        btn_hard = QPushButton("⟳")
+        btn_hard = _tv_ui.TVPushButton("⟳")
         btn_hard.setFixedWidth(30)
         btn_hard.setToolTip("Hard refresh (bypass cache)")
         btn_hard.setStyleSheet(self._BTN_H)
@@ -11778,7 +11773,7 @@ class BrowserTab(QWidget):
         btn_tv.clicked.connect(lambda: player_ref.show_video_panel())
 
         # ── Loading indicator ──────────────────────────────────────────────────
-        self._loading_lbl = QLabel("⏳  Loading...")
+        self._loading_lbl = _tv_ui.TVLabel("⏳  Loading...")
         self._loading_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._loading_lbl.setStyleSheet(
             "color:rgba(138,180,248,180);font-size:13px;"
@@ -11791,16 +11786,16 @@ class BrowserTab(QWidget):
             "background:rgba(200,50,50,30);border-bottom:1px solid rgba(220,50,50,60);")
         fb_lay = QHBoxLayout(self._fail_bar)
         fb_lay.setContentsMargins(10, 4, 10, 4); fb_lay.setSpacing(8)
-        fb_lbl = QLabel("⚠  Load failed — blank page?")
+        fb_lbl = _tv_ui.TVLabel("⚠  Load failed — blank page?")
         fb_lbl.setStyleSheet("color:rgba(255,140,140,220);font-size:12px;background:transparent;border:none;")
-        fb_retry = QPushButton("Retry")
+        fb_retry = _tv_ui.TVPushButton("Retry")
         fb_retry.setFixedHeight(24)
         fb_retry.setStyleSheet(
             "QPushButton{background:rgba(220,50,50,60);border:1px solid rgba(220,80,80,120);"
             "border-radius:7px;color:rgba(255,160,160,220);font-size:12px;padding:0 10px;}"
             "QPushButton:hover{background:rgba(220,50,50,140);color:#fff;}")
         fb_retry.clicked.connect(self._hard_reload)
-        fb_close = QPushButton("✕")
+        fb_close = _tv_ui.TVPushButton("✕")
         fb_close.setFixedSize(20, 20)
         fb_close.setStyleSheet(
             "QPushButton{background:transparent;border:none;color:rgba(255,120,120,180);font-size:11px;}"
@@ -11824,7 +11819,7 @@ class BrowserTab(QWidget):
         self._video_native_fs = False   # the page itself requested HTML5 fullscreen
 
         # ── Floating "exit fullscreen" button — top-right corner overlay ──────
-        self._fs_exit_btn = QPushButton("✕  Exit Fullscreen", self)
+        self._fs_exit_btn = _tv_ui.TVPushButton("✕  Exit Fullscreen", self)
         self._fs_exit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._fs_exit_btn.setToolTip("Exit Fullscreen")
         self._fs_exit_btn.setStyleSheet(
@@ -11864,6 +11859,7 @@ class BrowserTab(QWidget):
         lay.addWidget(self.view, 1)
         self.view.load(_browser_url_from_input(home_url))
         self._wd.start()
+        _tv_ui.style_browser(self)
 
     def _navigate_home(self):
         self._reset_stream_state()
@@ -12381,7 +12377,7 @@ class BrowserTab(QWidget):
             cl.setSpacing(4)
 
             # لوگو / favicon
-            lbl_logo = QLabel("🌐")
+            lbl_logo = _tv_ui.TVLabel("🌐")
             lbl_logo.setFixedSize(22, 22)
             lbl_logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl_logo.setStyleSheet("background:transparent;border:none;font-size:13px;")
@@ -12406,7 +12402,7 @@ class BrowserTab(QWidget):
                 global_image_cache.request_image(favicon_url, _sf, size=(20, 20))
 
             # نام سایت — کلیک برای سوئیچ
-            btn_name = QPushButton(site.get("label", site.get("url", "")))
+            btn_name = _tv_ui.TVPushButton(site.get("label", site.get("url", "")))
             btn_name.setCheckable(True)
             btn_name.setChecked(is_active)
             btn_name.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -12455,7 +12451,7 @@ class BrowserTab(QWidget):
             self._site_strip_layout.addWidget(card)
 
         # دکمه Add New Site
-        btn_add = QPushButton("＋  Site")
+        btn_add = _tv_ui.TVPushButton("＋  Site")
         btn_add.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_add.setStyleSheet(
             "QPushButton{background:rgba(66,133,244,15);border:1px solid rgba(66,133,244,50);"
@@ -12816,12 +12812,12 @@ class AppFileDialog(QDialog):
         tl = QHBoxLayout(tbar)
         tl.setContentsMargins(20, 0, 14, 0)
         tl.setSpacing(10)
-        ico = QLabel("📂")
+        ico = _tv_ui.TVLabel("📂")
         ico.setStyleSheet("font-size:18px;background:transparent;"
                            "font-family:'Segoe UI Emoji','Segoe UI','Noto Color Emoji',sans-serif;")
         title_lbl = QLabel(caption)
         title_lbl.setStyleSheet("font-size:14.5px;font-weight:bold;color:#1A4FBF;background:transparent;")
-        btn_close = QPushButton("✕")
+        btn_close = _tv_ui.TVPushButton("✕")
         btn_close.setFixedSize(30, 30)
         btn_close.setStyleSheet(
             "QPushButton{background:rgba(220,55,55,55);border-radius:15px;color:#202020;"
@@ -12880,17 +12876,17 @@ class AppFileDialog(QDialog):
         # نوار مسیر: Back / Up / آدرس
         addr_row = QHBoxLayout()
         addr_row.setSpacing(8)
-        self.btn_back = QPushButton("⬅")
+        self.btn_back = _tv_ui.TVPushButton("⬅")
         self.btn_back.setFixedSize(34, 34)
         self.btn_back.setEnabled(False)
         self.btn_back.clicked.connect(self._go_back)
-        self.btn_up = QPushButton("⬆")
+        self.btn_up = _tv_ui.TVPushButton("⬆")
         self.btn_up.setFixedSize(34, 34)
         self.btn_up.clicked.connect(self._go_up)
         self.path_edit = QLineEdit()
         self.path_edit.setStyleSheet(self._CTRL_SS)
         self.path_edit.returnPressed.connect(lambda: self._navigate(self.path_edit.text().strip()))
-        btn_refresh = QPushButton("⟳")
+        btn_refresh = _tv_ui.TVPushButton("⟳")
         btn_refresh.setFixedSize(34, 34)
         btn_refresh.clicked.connect(lambda: self._navigate(self.current_dir, push_history=False))
         for b in (self.btn_back, self.btn_up, btn_refresh):
@@ -12937,10 +12933,10 @@ class AppFileDialog(QDialog):
 
         action_row = QHBoxLayout()
         action_row.addStretch()
-        btn_cancel = QPushButton("Cancel")
+        btn_cancel = _tv_ui.TVPushButton("Cancel")
         btn_cancel.setStyleSheet(self._CTRL_SS)
         btn_cancel.clicked.connect(self.reject)
-        self.btn_ok = QPushButton({"open": "Open", "save": "Save", "dir": "Select Folder"}[self.mode])
+        self.btn_ok = _tv_ui.TVPushButton({"open": "Open", "save": "Save", "dir": "Select Folder"}[self.mode])
         self.btn_ok.setStyleSheet(
             self._CTRL_SS + "QPushButton{background:rgba(66,133,244,45);color:#1A4FBF;"
             "border:1px solid rgba(66,133,244,120);font-weight:bold;}"
@@ -13141,9 +13137,9 @@ class SettingsDialog(QDialog):
         p = QWidget(self); p.setGeometry(0,0,420,470)
         p.setStyleSheet("QWidget{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 rgba(248,251,255,155),stop:1 rgba(225,235,250,108));border:1px solid rgba(66,133,244,50);border-radius:20px;}QLabel{color:#202020;}QCheckBox{color:#202020;}QRadioButton{color:#202020;}")
         lay = QVBoxLayout(p); lay.setContentsMargins(22,22,22,22); lay.setSpacing(14)
-        h = QHBoxLayout(); t = QLabel("⚙ Settings");
+        h = QHBoxLayout(); t = _tv_ui.TVLabel("⚙ Settings");
         t.setStyleSheet(f"font-size:15px;font-weight:bold;color:{ACCENT};")
-        cb = QPushButton("✕"); cb.setFixedSize(28,28)
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28,28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject); h.addWidget(t); h.addStretch(); h.addWidget(cb);
         lay.addLayout(h)
@@ -13156,7 +13152,7 @@ class SettingsDialog(QDialog):
         self.chk_hw = QCheckBox("Hardware Acceleration")
         self.chk_hw.setChecked(settings.get("hw_accel",True)); lay.addWidget(self.chk_hw)
 
-        rc_lay = QHBoxLayout(); rc_lay.addWidget(QLabel("🎬 Auto-convert Recording After End:"))
+        rc_lay = QHBoxLayout(); rc_lay.addWidget(_tv_ui.TVLabel("🎬 Auto-convert Recording After End:"))
         self.combo_rec_convert = QComboBox()
         for text, val in [("No conversion (TS only)", "none"), ("MP4", "mp4"), ("MKV", "mkv")]:
             self.combo_rec_convert.addItem(text, val)
@@ -13173,7 +13169,7 @@ class SettingsDialog(QDialog):
         self.lbl_ffmpeg_status.setStyleSheet(
             f"color:{'#34A853' if _ff_found else '#EA4335'};font-size:11px;")
         ff_lay.addWidget(self.lbl_ffmpeg_status)
-        self.btn_ffmpeg_install = QPushButton("⬇ Download & Install ffmpeg")
+        self.btn_ffmpeg_install = _tv_ui.TVPushButton("⬇ Download & Install ffmpeg")
         self.btn_ffmpeg_install.setStyleSheet("background:rgba(66,133,244,45);")
         self.btn_ffmpeg_install.setEnabled(not _ff_found)
         self.btn_ffmpeg_install.clicked.connect(self._open_ffmpeg_setup)
@@ -13197,7 +13193,7 @@ class SettingsDialog(QDialog):
         # کارت‌گرافیک‌ها/درایورهای Todayی می‌تواند باعث فریز/قطع‌ووصل شود.
         # این گزینه را فقط وقتی امتحان کنید که همیشه به‌صورت تمام‌صفحه پخش
         # می‌کنید — چون در حالت پنجره‌ای ممکن است دوباره تصویر سیاه شود.
-        vo_lay = QHBoxLayout(); vo_lay.addWidget(QLabel("🎥 Video Render Engine:"))
+        vo_lay = QHBoxLayout(); vo_lay.addWidget(_tv_ui.TVLabel("🎥 Video Render Engine:"))
         self.vo_combo = QComboBox()
         vo_opts = [
             ("Compatible (DirectDraw) — Default", "compat"),
@@ -13208,7 +13204,7 @@ class SettingsDialog(QDialog):
         idxv = self.vo_combo.findData(settings.get("vout_mode", "compat"))
         if idxv >= 0: self.vo_combo.setCurrentIndex(idxv)
         vo_lay.addWidget(self.vo_combo); lay.addLayout(vo_lay)
-        vo_hint = QLabel("⚠ High-Performance is only safe in fullscreen; may show black in windowed mode.")
+        vo_hint = _tv_ui.TVLabel("⚠ High-Performance is only safe in fullscreen; may show black in windowed mode.")
         vo_hint.setStyleSheet("color:rgba(180,120,0,220);font-size:10px;"); vo_hint.setWordWrap(True)
         lay.addWidget(vo_hint)
 
@@ -13221,19 +13217,19 @@ class SettingsDialog(QDialog):
         c_lay.addWidget(self.sl_contrast); lay.addLayout(c_lay)
 
         # ── بازخوانی Auto پلی‌لیست ───────────────────────────────────────
-        ar_lay = QHBoxLayout(); ar_lay.addWidget(QLabel("🔄 Auto-refresh (hours):"))
+        ar_lay = QHBoxLayout(); ar_lay.addWidget(_tv_ui.TVLabel("🔄 Auto-refresh (hours):"))
         self.spin_autorefresh = QSpinBox(); self.spin_autorefresh.setRange(0, 24)
         self.spin_autorefresh.setSpecialValueText("Disabled"); self.spin_autorefresh.setSuffix(" h")
         self.spin_autorefresh.setValue(settings.get("auto_refresh_hours", 0))
         ar_lay.addWidget(self.spin_autorefresh); lay.addLayout(ar_lay)
 
         sep = QLabel("─"*40); sep.setStyleSheet("color:rgba(66,133,244,90);font-size:9px;"); lay.addWidget(sep)
-        rl = QHBoxLayout(); rl.addWidget(QLabel("📁 Recording folder:"))
+        rl = QHBoxLayout(); rl.addWidget(_tv_ui.TVLabel("📁 Recording folder:"))
         rl2 = QLabel(RECORD_DIR); rl2.setStyleSheet("color:#1A4FBF;font-size:10px;"); rl2.setWordWrap(True)
         rl.addWidget(rl2); lay.addLayout(rl)
 
         sep2 = QLabel("─"*40); sep2.setStyleSheet("color:rgba(66,133,244,90);font-size:9px;"); lay.addWidget(sep2)
-        os_lbl = QLabel("🌐 Subtitle API Key (OpenSubtitles):")
+        os_lbl = _tv_ui.TVLabel("🌐 Subtitle API Key (OpenSubtitles):")
         os_lbl.setStyleSheet("color:rgba(20,60,150,210);font-size:12px;"); lay.addWidget(os_lbl)
         self.inp_os_key = QLineEdit()
         self.inp_os_key.setPlaceholderText("Free key from opensubtitles.com/consumers")
@@ -13246,7 +13242,7 @@ class SettingsDialog(QDialog):
 
         lay.addStretch()
         
-        s = QPushButton("💾 Save"); s.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
+        s = _tv_ui.TVPushButton("💾 Save"); s.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
         s.clicked.connect(self.accept); lay.addWidget(s)
 
     def _open_ffmpeg_setup(self):
@@ -13410,13 +13406,13 @@ class FullSettingsWindow(QDialog):
         tl = QHBoxLayout(tbar)
         tl.setContentsMargins(22, 0, 16, 0)
         tl.setSpacing(10)
-        ico = QLabel("⚙️")
+        ico = _tv_ui.TVLabel("⚙️")
         ico.setStyleSheet("font-size:20px;background:transparent;")
         self._title_lbl = QLabel(tr("settings"))
         self._title_lbl.setStyleSheet(
             "font-size:16px;font-weight:bold;color:#1A4FBF;background:transparent;"
         )
-        btn_close = QPushButton("✕")
+        btn_close = _tv_ui.TVPushButton("✕")
         btn_close.setFixedSize(34, 34)
         btn_close.setStyleSheet(
             "QPushButton{background:rgba(220,55,55,55);border-radius:17px;color:#202020;"
@@ -13527,7 +13523,7 @@ class FullSettingsWindow(QDialog):
         self._lbl_saved.setStyleSheet(
             "color:rgba(52,168,83,210);font-size:12px;background:transparent;"
         )
-        btn_cancel = QPushButton(tr("close"))
+        btn_cancel = _tv_ui.TVPushButton(tr("close"))
         btn_cancel.setFixedSize(100, 36)
         btn_cancel.setStyleSheet(
             "QPushButton{background:rgba(255,255,255,7);color:rgba(20,60,150,210);"
@@ -13535,7 +13531,7 @@ class FullSettingsWindow(QDialog):
             "QPushButton:hover{background:rgba(255,255,255,14);}"
         )
         btn_cancel.clicked.connect(self.reject)
-        btn_save = QPushButton(tr("save"))
+        btn_save = _tv_ui.TVPushButton(tr("save"))
         btn_save.setFixedSize(130, 36)
         btn_save.setStyleSheet(
             "QPushButton{background:rgba(66,133,244,60);color:#202020;font-weight:bold;"
@@ -13547,6 +13543,7 @@ class FullSettingsWindow(QDialog):
         btl.addWidget(btn_cancel)
         btl.addWidget(btn_save)
         root.addWidget(bbar)
+        _tv_ui.apply_settings(self)
 
     # ── Helpers ───────────────────────────────────────────────────────────────
     def _section_label(self, text):
@@ -13564,7 +13561,7 @@ class FullSettingsWindow(QDialog):
         return l
 
     def _launch_btn(self, label, fn):
-        btn = QPushButton(f"  {label}  →")
+        btn = _tv_ui.TVPushButton(f"  {label}  →")
         btn.setFixedHeight(42)
         btn.setStyleSheet(
             "QPushButton{background:rgba(66,133,244,14);color:#1A4FBF;"
@@ -13628,7 +13625,7 @@ class FullSettingsWindow(QDialog):
 
         # Video render engine
         vo_r = QHBoxLayout()
-        vo_r.addWidget(QLabel("🎥 Video Render Engine:"))
+        vo_r.addWidget(_tv_ui.TVLabel("🎥 Video Render Engine:"))
         vo_r.addStretch()
         self._vo_combo = QComboBox()
         for text, val in [("Compatible (DirectDraw) — Default", "compat"),
@@ -13660,7 +13657,7 @@ class FullSettingsWindow(QDialog):
 
         # Recording convert
         rc_r = QHBoxLayout()
-        rc_r.addWidget(QLabel("🎬 Auto-convert Recording:"))
+        rc_r.addWidget(_tv_ui.TVLabel("🎬 Auto-convert Recording:"))
         rc_r.addStretch()
         self._combo_rec = QComboBox()
         for text, val in [("No conversion (TS only)", "none"), ("MP4", "mp4"), ("MKV", "mkv")]:
@@ -13682,7 +13679,7 @@ class FullSettingsWindow(QDialog):
         self._lbl_ff.setStyleSheet(
             f"color:{'#34A853' if _ff else '#EA4335'};font-size:11px;background:transparent;"
         )
-        self._btn_ff = QPushButton("⬇ Download & Install ffmpeg")
+        self._btn_ff = _tv_ui.TVPushButton("⬇ Download & Install ffmpeg")
         self._btn_ff.setEnabled(not _ff)
         self._btn_ff.clicked.connect(self._open_ffmpeg)
         ff_r.addWidget(self._lbl_ff)
@@ -13799,7 +13796,7 @@ class FullSettingsWindow(QDialog):
         self._acc_inp_pass = QLineEdit(); self._acc_inp_pass.setPlaceholderText("Password (Xtream only)")
         self._acc_inp_pass.setEchoMode(QLineEdit.EchoMode.Password)
 
-        self._acc_btn_browse = QPushButton("📂 Browse M3U File")
+        self._acc_btn_browse = _tv_ui.TVPushButton("📂 Browse M3U File")
         self._acc_btn_browse.hide()
         self._acc_btn_browse.clicked.connect(self._acc_browse_m3u)
 
@@ -13813,10 +13810,10 @@ class FullSettingsWindow(QDialog):
         self._acc_rad_m3u.toggled.connect(self._acc_toggle_inputs)
 
         bl = QHBoxLayout(); bl.setSpacing(8)
-        btn_new  = QPushButton("➕ New");   btn_new.clicked.connect(self._acc_clear_form)
-        btn_save = QPushButton("💾 Save");  btn_save.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
+        btn_new  = _tv_ui.TVPushButton("➕ New");   btn_new.clicked.connect(self._acc_clear_form)
+        btn_save = _tv_ui.TVPushButton("💾 Save");  btn_save.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
         btn_save.clicked.connect(self._acc_save_cur)
-        btn_del  = QPushButton("🗑 Delete"); btn_del.setStyleSheet("background:rgba(200,50,50,30);")
+        btn_del  = _tv_ui.TVPushButton("🗑 Delete"); btn_del.setStyleSheet("background:rgba(200,50,50,30);")
         btn_del.clicked.connect(self._acc_del_cur)
         bl.addWidget(btn_new); bl.addWidget(btn_save); bl.addWidget(btn_del)
         form.addLayout(bl)
@@ -13825,7 +13822,7 @@ class FullSettingsWindow(QDialog):
         lay.addLayout(sp)
 
         # ── Apply & Connect button ─────────────────────────────────────────────
-        btn_apply = QPushButton("✅  Apply & Connect")
+        btn_apply = _tv_ui.TVPushButton("✅  Apply & Connect")
         btn_apply.setStyleSheet(
             "background:rgba(0,170,80,100);font-weight:bold;padding:10px;font-size:14px;"
             "border-radius:10px;"
@@ -13936,7 +13933,7 @@ class FullSettingsWindow(QDialog):
         self._inp_epg.setPlaceholderText("http://example.com/epg.xml.gz")
         self._inp_epg.setText(epg_url)
         lay.addWidget(self._inp_epg)
-        btn_fetch = QPushButton("📡  Fetch EPG Now")
+        btn_fetch = _tv_ui.TVPushButton("📡  Fetch EPG Now")
         btn_fetch.setStyleSheet(
             "QPushButton{background:rgba(66,133,244,35);color:#202020;"
             "border:1px solid rgba(66,133,244,70);border-radius:10px;padding:8px 18px;}"
@@ -14004,11 +14001,11 @@ class FullSettingsWindow(QDialog):
         # (به‌جای باز شدن یک پنجره‌ی جداگانه‌ی «Manage VPN Configs»، همه‌چیز
         #  همین‌جا در صفحه‌ی اصلی Settings نمایش داده و مدیریت می‌شود.)
         list_hdr = QHBoxLayout()
-        lbl_list = QLabel("📋  Saved Configs")
+        lbl_list = _tv_ui.TVLabel("📋  Saved Configs")
         lbl_list.setStyleSheet("font-weight:bold;color:#1A4FBF;font-size:13px;")
         list_hdr.addWidget(lbl_list)
         list_hdr.addStretch()
-        btn_add_cfg = QPushButton("➕ Add")
+        btn_add_cfg = _tv_ui.TVPushButton("➕ Add")
         btn_add_cfg.setStyleSheet("font-size:12px;padding:5px 14px;")
         btn_add_cfg.clicked.connect(self._proxy_add_config)
         list_hdr.addWidget(btn_add_cfg)
@@ -14027,10 +14024,10 @@ class FullSettingsWindow(QDialog):
         lay.addWidget(self._proxy_list)
 
         list_btn_row = QHBoxLayout()
-        btn_edit_cfg = QPushButton("✎ Edit")
+        btn_edit_cfg = _tv_ui.TVPushButton("✎ Edit")
         btn_edit_cfg.setStyleSheet("font-size:12px;")
         btn_edit_cfg.clicked.connect(lambda: self._proxy_list_edit(self._proxy_list.currentItem()))
-        btn_del_cfg = QPushButton("🗑 Delete")
+        btn_del_cfg = _tv_ui.TVPushButton("🗑 Delete")
         btn_del_cfg.setStyleSheet("font-size:12px;")
         btn_del_cfg.clicked.connect(self._proxy_delete_config)
         list_btn_row.addWidget(btn_edit_cfg)
@@ -14050,11 +14047,11 @@ class FullSettingsWindow(QDialog):
         ed_outer.setSpacing(8)
 
         ed_hdr = QHBoxLayout()
-        ed_title = QLabel("⚙  Config Editor")
+        ed_title = _tv_ui.TVLabel("⚙  Config Editor")
         ed_title.setStyleSheet("font-weight:bold;color:rgba(20,60,150,210);")
         ed_hdr.addWidget(ed_title)
         ed_hdr.addStretch()
-        btn_done_edit = QPushButton("✔ Done")
+        btn_done_edit = _tv_ui.TVPushButton("✔ Done")
         btn_done_edit.setStyleSheet("font-size:11px;")
         btn_done_edit.clicked.connect(lambda: self._proxy_editor_box.setVisible(False))
         ed_hdr.addWidget(btn_done_edit)
@@ -14140,7 +14137,7 @@ class FullSettingsWindow(QDialog):
             "QTextEdit{background:rgba(255,255,255,190);color:#202020;"
             "border:1px solid rgba(0,0,0,45);border-radius:10px;padding:6px 10px;font-size:11px;}")
         wg.addWidget(self._txt_proxy_wg)
-        btn_wg = QPushButton("📂  Load .conf File")
+        btn_wg = _tv_ui.TVPushButton("📂  Load .conf File")
         btn_wg.clicked.connect(self._proxy_load_wg_file)
         wg.addWidget(btn_wg)
         ed_outer.addWidget(self._proxy_wg_grp)
@@ -14175,7 +14172,7 @@ class FullSettingsWindow(QDialog):
         self._proxy_engine_grp = QWidget()
         eg = QVBoxLayout(self._proxy_engine_grp)
         eg.setContentsMargins(0, 0, 0, 0); eg.setSpacing(6)
-        eg_title = QLabel("🔧  Connection Engine (sing-box — required for VPN protocols):")
+        eg_title = _tv_ui.TVLabel("🔧  Connection Engine (sing-box — required for VPN protocols):")
         eg_title.setStyleSheet("font-weight:bold;color:rgba(20,60,150,210);")
         eg.addWidget(eg_title)
         self._lbl_proxy_engine_status = QLabel("")
@@ -14187,13 +14184,13 @@ class FullSettingsWindow(QDialog):
         self._sl_proxy_engine_dl.setValue(0)
         self._sl_proxy_engine_dl.setEnabled(False)
         eg.addWidget(self._sl_proxy_engine_dl)
-        self._btn_proxy_engine_dl = QPushButton("⬇  Download sing-box Engine (first-time setup)")
+        self._btn_proxy_engine_dl = _tv_ui.TVPushButton("⬇  Download sing-box Engine (first-time setup)")
         self._btn_proxy_engine_dl.clicked.connect(self._proxy_start_engine_download)
         eg.addWidget(self._btn_proxy_engine_dl)
         ed_outer.addWidget(self._proxy_engine_grp)
 
         ed_btn_row = QHBoxLayout()
-        btn_del_cfg2 = QPushButton("🗑 Delete This Config")
+        btn_del_cfg2 = _tv_ui.TVPushButton("🗑 Delete This Config")
         btn_del_cfg2.setStyleSheet("font-size:11px;color:#c0304a;")
         btn_del_cfg2.clicked.connect(self._proxy_delete_config)
         ed_btn_row.addWidget(btn_del_cfg2)
@@ -14203,7 +14200,7 @@ class FullSettingsWindow(QDialog):
         lay.addWidget(self._proxy_editor_box)
 
         # ── Note ──────────────────────────────────────────────────────────────
-        note = QLabel(
+        note = _tv_ui.TVLabel(
             "⚠  HTTP/SOCKS5/VPN connections only tunnel this app's traffic — "
             "your system is unaffected. Click Save & Connect below to apply.")
         note.setStyleSheet("color:rgba(251,188,5,200);font-size:11px;")
@@ -14527,7 +14524,7 @@ class FullSettingsWindow(QDialog):
         self._pc_status.setStyleSheet("font-size:12px;")
         lay.addWidget(self._pc_status)
 
-        btn_save = QPushButton("💾  Save Parental Controls")
+        btn_save = _tv_ui.TVPushButton("💾  Save Parental Controls")
         btn_save.setStyleSheet(
             "background:rgba(66,133,244,55);font-weight:bold;padding:9px 22px;"
         )
@@ -14618,17 +14615,17 @@ class FullSettingsWindow(QDialog):
         self._pw_inp_pass.setEchoMode(QLineEdit.EchoMode.Password)
         form.addWidget(self._pw_inp_pass)
 
-        btn_show = QPushButton("👁  Show / Hide Password")
+        btn_show = _tv_ui.TVPushButton("👁  Show / Hide Password")
         btn_show.setFixedHeight(30)
         btn_show.clicked.connect(self._pw_toggle_show)
         form.addWidget(btn_show)
         form.addStretch()
 
         bl = QHBoxLayout(); bl.setSpacing(8)
-        btn_new  = QPushButton("➕ New");   btn_new.clicked.connect(self._pw_new_item)
-        btn_save = QPushButton("💾 Save");  btn_save.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
+        btn_new  = _tv_ui.TVPushButton("➕ New");   btn_new.clicked.connect(self._pw_new_item)
+        btn_save = _tv_ui.TVPushButton("💾 Save");  btn_save.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
         btn_save.clicked.connect(self._pw_save_item)
-        btn_del  = QPushButton("🗑 Delete"); btn_del.setStyleSheet("background:rgba(200,50,50,30);")
+        btn_del  = _tv_ui.TVPushButton("🗑 Delete"); btn_del.setStyleSheet("background:rgba(200,50,50,30);")
         btn_del.clicked.connect(self._pw_del_item)
         bl.addWidget(btn_new); bl.addWidget(btn_save); bl.addWidget(btn_del)
         form.addLayout(bl)
@@ -14718,12 +14715,12 @@ class FullSettingsWindow(QDialog):
 
         # ── action buttons ────────────────────────────────────────────────────
         row = QHBoxLayout(); row.setSpacing(8)
-        btn_add  = QPushButton("➕ Add Folder"); btn_add.clicked.connect(self._fd_add)
-        btn_edit = QPushButton("✏  Edit Name");  btn_edit.clicked.connect(self._fd_edit)
-        btn_del  = QPushButton("🗑 Delete")
+        btn_add  = _tv_ui.TVPushButton("➕ Add Folder"); btn_add.clicked.connect(self._fd_add)
+        btn_edit = _tv_ui.TVPushButton("✏  Edit Name");  btn_edit.clicked.connect(self._fd_edit)
+        btn_del  = _tv_ui.TVPushButton("🗑 Delete")
         btn_del.setStyleSheet("QPushButton{background:rgba(200,50,50,30);}QPushButton:hover{background:rgba(200,50,50,80);}")
         btn_del.clicked.connect(self._fd_delete)
-        btn_open = QPushButton("📂 Open")
+        btn_open = _tv_ui.TVPushButton("📂 Open")
         btn_open.setStyleSheet("QPushButton{background:rgba(66,133,244,20);}QPushButton:hover{background:rgba(66,133,244,60);}")
         btn_open.clicked.connect(self._fd_open_selected)
         row.addWidget(btn_add); row.addWidget(btn_edit); row.addWidget(btn_del); row.addWidget(btn_open)
@@ -14846,7 +14843,7 @@ class FullSettingsWindow(QDialog):
         _eng_row.addWidget(self._ls_rb_seamless)
         _eng_row.addStretch()
         _eg_lay.addLayout(_eng_row)
-        _ls_eg_desc = QLabel(
+        _ls_eg_desc = _tv_ui.TVLabel(
             "⚠️  Whisper: رونویسی دقیق + ترجمه با موتور انتخابی پایین. "
             "Seamless: ترجمه‌ی مستقیم گفتار، بدون مرحله‌ی جداگانه‌ی ترجمه "
             "(مدل v2-large، بالاترین کیفیت، ~۹ گیگابایت دانلود اول)."
@@ -14864,9 +14861,9 @@ class FullSettingsWindow(QDialog):
         self._ls_lbl_whisper_ver = QLabel(f"نسخه: {_w_ver}")
         self._ls_lbl_whisper_ver.setStyleSheet("font-size:11px;")
         _wp.addWidget(self._ls_lbl_whisper_ver)
-        self._ls_btn_w_update    = QPushButton("🔄  بررسی و آپدیت")
-        self._ls_btn_w_reinstall = QPushButton("♻️  نصب مجدد")
-        self._ls_btn_w_delete    = QPushButton("🗑  حذف")
+        self._ls_btn_w_update    = _tv_ui.TVPushButton("🔄  بررسی و آپدیت")
+        self._ls_btn_w_reinstall = _tv_ui.TVPushButton("♻️  نصب مجدد")
+        self._ls_btn_w_delete    = _tv_ui.TVPushButton("🗑  حذف")
         for _b in (self._ls_btn_w_update, self._ls_btn_w_reinstall, self._ls_btn_w_delete):
             _wp.addWidget(_b)
         self._ls_sl_whisper_dl = QSlider(Qt.Orientation.Horizontal)
@@ -14884,9 +14881,9 @@ class FullSettingsWindow(QDialog):
         self._ls_lbl_seamless_ver = QLabel(f"نسخه: {_s_ver}")
         self._ls_lbl_seamless_ver.setStyleSheet("font-size:11px;")
         _sp.addWidget(self._ls_lbl_seamless_ver)
-        self._ls_btn_s_update    = QPushButton("🔄  بررسی و آپدیت")
-        self._ls_btn_s_reinstall = QPushButton("♻️  نصب مجدد")
-        self._ls_btn_s_delete    = QPushButton("🗑  حذف")
+        self._ls_btn_s_update    = _tv_ui.TVPushButton("🔄  بررسی و آپدیت")
+        self._ls_btn_s_reinstall = _tv_ui.TVPushButton("♻️  نصب مجدد")
+        self._ls_btn_s_delete    = _tv_ui.TVPushButton("🗑  حذف")
         for _b in (self._ls_btn_s_update, self._ls_btn_s_reinstall, self._ls_btn_s_delete):
             _sp.addWidget(_b)
         self._ls_sl_seamless_dl = QSlider(Qt.Orientation.Horizontal)
@@ -14944,7 +14941,7 @@ class FullSettingsWindow(QDialog):
         }
         _ls_teng_map.get(_cur_teng, self._ls_rb_trans_auto).setChecked(True)
 
-        _ls_teng_desc = QLabel(
+        _ls_teng_desc = _tv_ui.TVLabel(
             "⚠️  NLLB و ArgosTranslate نیاز به نصب اولیه دارند. "
             "Google فقط با پراکسی زیرنویس کار می‌کند."
         )
@@ -15271,7 +15268,7 @@ class FullSettingsWindow(QDialog):
         lay.addWidget(self._sep())
 
         # ── Reset button ──────────────────────────────────────────────────────
-        btn_reset = QPushButton("🔄  Reset EQ")
+        btn_reset = _tv_ui.TVPushButton("🔄  Reset EQ")
         btn_reset.setFixedHeight(36)
         btn_reset.clicked.connect(self._eq_reset)
         lay.addWidget(btn_reset)
@@ -15416,7 +15413,7 @@ class FullSettingsWindow(QDialog):
 
         for i, (lc, ln) in enumerate(_lang_order):
             is_cur = (lc == _CURRENT_LANG)
-            btn = QPushButton(("✓  " if is_cur else "   ") + ln)
+            btn = _tv_ui.TVPushButton(("✓  " if is_cur else "   ") + ln)
             btn.setCheckable(True)
             btn.setChecked(is_cur)
             btn.setFixedHeight(40)
@@ -15470,7 +15467,7 @@ class FullSettingsWindow(QDialog):
         cl.setContentsMargins(20, 18, 20, 18)
         cl.setSpacing(6)
 
-        name_lbl = QLabel("📺  SmartIPTV")
+        name_lbl = _tv_ui.TVLabel("📺  SmartIPTV")
         name_lbl.setStyleSheet("font-size:18px;font-weight:bold;color:#202020;background:transparent;border:none;")
         cl.addWidget(name_lbl)
 
@@ -15761,16 +15758,16 @@ class MultiM3UMergeDialog(QDialog):
         p.setStyleSheet("QWidget{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 rgba(248,251,255,155),stop:1 rgba(225,235,250,108));border:1px solid rgba(66,133,244,50);border-radius:20px;}QLabel{color:#202020;}QCheckBox{color:#202020;}QRadioButton{color:#202020;}")
         lay = QVBoxLayout(p); lay.setContentsMargins(20,20,20,20); lay.setSpacing(10)
         h = QHBoxLayout()
-        t = QLabel("📋 Multi-M3U — Merge Playlists")
+        t = _tv_ui.TVLabel("📋 Multi-M3U — Merge Playlists")
         t.setStyleSheet("font-size:14px;font-weight:bold;color:#4285F4;")
-        cb = QPushButton("✕"); cb.setFixedSize(28,28)
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28,28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject)
         h.addWidget(t); h.addStretch(); h.addWidget(cb); lay.addLayout(h)
         ff = QWidget()
         ff.setStyleSheet("background:rgba(66,133,244,8);border-radius:12px;border:1px solid rgba(66,133,244,25);")
         fl = QVBoxLayout(ff); fl.setContentsMargins(14,12,14,12); fl.setSpacing(8)
-        fl.addWidget(QLabel("➕ Add new playlist:"))
+        fl.addWidget(_tv_ui.TVLabel("➕ Add new playlist:"))
         r1 = QHBoxLayout()
         self.inp_name = QLineEdit(); self.inp_name.setPlaceholderText("Playlist name")
         self.inp_url  = QLineEdit(); self.inp_url.setPlaceholderText("HTTP URL or M3U file path")
@@ -15778,23 +15775,23 @@ class MultiM3UMergeDialog(QDialog):
         r2 = QHBoxLayout(); r2.addWidget(QLabel("Priority:"))
         self.spin_p = QSpinBox(); self.spin_p.setRange(1,99); self.spin_p.setValue(len(self._entries)+1)
         self.spin_p.setFixedWidth(60); r2.addWidget(self.spin_p); r2.addStretch()
-        btn_browse = QPushButton("📂 File"); btn_browse.clicked.connect(self._browse); r2.addWidget(btn_browse)
-        btn_add = QPushButton("➕ Add")
+        btn_browse = _tv_ui.TVPushButton("📂 File"); btn_browse.clicked.connect(self._browse); r2.addWidget(btn_browse)
+        btn_add = _tv_ui.TVPushButton("➕ Add")
         btn_add.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
         btn_add.clicked.connect(self._add); r2.addWidget(btn_add)
         fl.addLayout(r2); lay.addWidget(ff)
-        lay.addWidget(QLabel("📋 Playlists:"))
+        lay.addWidget(_tv_ui.TVLabel("📋 Playlists:"))
         self.lw = QListWidget(); lay.addWidget(self.lw,1)
         self.status_lbl = QLabel("Ready")
         self.status_lbl.setStyleSheet("color:rgba(138,180,248,200);font-size:12px;")
         lay.addWidget(self.status_lbl)
         btns = QHBoxLayout()
-        btn_del = QPushButton("🗑 Delete"); btn_del.clicked.connect(self._del)
-        btn_tog = QPushButton("✅/⬜ Enable/Disable"); btn_tog.clicked.connect(self._toggle)
-        btn_merge = QPushButton("🔀 Merge & Load")
+        btn_del = _tv_ui.TVPushButton("🗑 Delete"); btn_del.clicked.connect(self._del)
+        btn_tog = _tv_ui.TVPushButton("✅/⬜ Enable/Disable"); btn_tog.clicked.connect(self._toggle)
+        btn_merge = _tv_ui.TVPushButton("🔀 Merge & Load")
         btn_merge.setStyleSheet("background:rgba(52,168,83,55);font-weight:bold;")
         btn_merge.clicked.connect(self._merge)
-        btn_c = QPushButton("Close"); btn_c.clicked.connect(self.reject)
+        btn_c = _tv_ui.TVPushButton("Close"); btn_c.clicked.connect(self.reject)
         btns.addWidget(btn_del); btns.addWidget(btn_tog); btns.addWidget(btn_merge)
         btns.addStretch(); btns.addWidget(btn_c); lay.addLayout(btns)
         self._refresh()
@@ -15869,8 +15866,8 @@ class AccountManagerDialog(QDialog):
         p = QWidget(self); p.setGeometry(0,0,580,420)
         p.setStyleSheet("QWidget{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 rgba(248,251,255,155),stop:1 rgba(225,235,250,108));border:1px solid rgba(66,133,244,50);border-radius:20px;}QLabel{color:#202020;}QCheckBox{color:#202020;}QRadioButton{color:#202020;}")
         lay = QVBoxLayout(p); lay.setContentsMargins(20,20,20,20); lay.setSpacing(15)
-        h = QHBoxLayout(); t = QLabel("👥 Xtream Account / M3U List"); t.setStyleSheet(f"font-size:15px;font-weight:bold;color:{ACCENT};")
-        cb = QPushButton("✕"); cb.setFixedSize(28,28)
+        h = QHBoxLayout(); t = _tv_ui.TVLabel("👥 Xtream Account / M3U List"); t.setStyleSheet(f"font-size:15px;font-weight:bold;color:{ACCENT};")
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28,28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject); h.addWidget(t); h.addStretch(); h.addWidget(cb); lay.addLayout(h)
         sp = QHBoxLayout(); sp.setSpacing(15)
@@ -15884,17 +15881,17 @@ class AccountManagerDialog(QDialog):
         self.inp_url = QLineEdit(); self.inp_url.setPlaceholderText("Server Address / M3U Link")
         self.inp_user = QLineEdit(); self.inp_user.setPlaceholderText("Username (Xtream only)")
         self.inp_pass = QLineEdit(); self.inp_pass.setPlaceholderText("Password (Xtream only)"); self.inp_pass.setEchoMode(QLineEdit.EchoMode.Password)
-        self.btn_browse = QPushButton("📂 Browse for M3U File"); self.btn_browse.hide()
+        self.btn_browse = _tv_ui.TVPushButton("📂 Browse for M3U File"); self.btn_browse.hide()
         self.btn_browse.clicked.connect(self.browse_m3u)
         form_layout.addWidget(self.inp_name); form_layout.addWidget(self.inp_url); form_layout.addWidget(self.btn_browse)
         form_layout.addWidget(self.inp_user); form_layout.addWidget(self.inp_pass)
         self.rad_xtream.toggled.connect(self.toggle_inputs); self.rad_m3u.toggled.connect(self.toggle_inputs)
-        bl = QHBoxLayout(); btn_new = QPushButton("➕ New"); btn_new.clicked.connect(self.clear_form)
-        btn_save = QPushButton("💾 Save"); btn_save.setStyleSheet("background:rgba(66,133,244,55);"); btn_save.clicked.connect(self.save_cur)
-        btn_del = QPushButton("🗑 Delete"); btn_del.clicked.connect(self.del_cur)
+        bl = QHBoxLayout(); btn_new = _tv_ui.TVPushButton("➕ New"); btn_new.clicked.connect(self.clear_form)
+        btn_save = _tv_ui.TVPushButton("💾 Save"); btn_save.setStyleSheet("background:rgba(66,133,244,55);"); btn_save.clicked.connect(self.save_cur)
+        btn_del = _tv_ui.TVPushButton("🗑 Delete"); btn_del.clicked.connect(self.del_cur)
         bl.addWidget(btn_new); bl.addWidget(btn_save); bl.addWidget(btn_del); form_layout.addLayout(bl)
         sp.addWidget(self.al); sp.addWidget(fl_widget); lay.addLayout(sp)
-        ab = QPushButton("✅ Apply & Connect"); ab.setStyleSheet("background:rgba(0,170,80,100);font-weight:bold;padding:10px;font-size:14px;")
+        ab = _tv_ui.TVPushButton("✅ Apply & Connect"); ab.setStyleSheet("background:rgba(0,170,80,100);font-weight:bold;padding:10px;font-size:14px;")
         ab.clicked.connect(self.accept_connect); lay.addWidget(ab)
         self.refresh_list()
 
@@ -16010,9 +16007,9 @@ class PasswordManagerDialog(QDialog):
 
         # Title
         h = QHBoxLayout()
-        t = QLabel("🔑 Username & Password Manager")
+        t = _tv_ui.TVLabel("🔑 Username & Password Manager")
         t.setStyleSheet(f"font-size:14px;font-weight:bold;color:{ACCENT};")
-        cb = QPushButton("✕"); cb.setFixedSize(28, 28)
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.close)
         h.addWidget(t); h.addStretch(); h.addWidget(cb); lay.addLayout(h)
@@ -16034,16 +16031,16 @@ class PasswordManagerDialog(QDialog):
         self.inp_pass.setEchoMode(QLineEdit.EchoMode.Password)
         form.addWidget(self.inp_pass)
 
-        show_btn = QPushButton("👁  Show / Hide Password")
+        show_btn = _tv_ui.TVPushButton("👁  Show / Hide Password")
         show_btn.setFixedHeight(28)
         show_btn.clicked.connect(self._toggle_show)
         form.addWidget(show_btn)
         form.addStretch()
 
         btns = QHBoxLayout(); btns.setSpacing(7)
-        btn_new  = QPushButton("➕ New");  btn_new.clicked.connect(self._new_item)
-        btn_save = QPushButton("💾 Save"); btn_save.setStyleSheet("QPushButton{background:rgba(66,133,244,30);}QPushButton:hover{background:rgba(66,133,244,70);}"); btn_save.clicked.connect(self._save_item)
-        btn_del  = QPushButton("🗑 Delete");   btn_del.setStyleSheet("QPushButton{background:rgba(200,50,50,30);}QPushButton:hover{background:rgba(200,50,50,80);}"); btn_del.clicked.connect(self._del_item)
+        btn_new  = _tv_ui.TVPushButton("➕ New");  btn_new.clicked.connect(self._new_item)
+        btn_save = _tv_ui.TVPushButton("💾 Save"); btn_save.setStyleSheet("QPushButton{background:rgba(66,133,244,30);}QPushButton:hover{background:rgba(66,133,244,70);}"); btn_save.clicked.connect(self._save_item)
+        btn_del  = _tv_ui.TVPushButton("🗑 Delete");   btn_del.setStyleSheet("QPushButton{background:rgba(200,50,50,30);}QPushButton:hover{background:rgba(200,50,50,80);}"); btn_del.clicked.connect(self._del_item)
         btns.addWidget(btn_new); btns.addWidget(btn_save); btns.addWidget(btn_del)
         form.addLayout(btns)
         sp.addLayout(form, 1); lay.addLayout(sp)
@@ -16129,9 +16126,9 @@ class FolderManagerDialog(QDialog):
         lay = QVBoxLayout(p); lay.setContentsMargins(20, 20, 20, 20); lay.setSpacing(12)
 
         h = QHBoxLayout()
-        t = QLabel("📂 Media Folders")
+        t = _tv_ui.TVLabel("📂 Media Folders")
         t.setStyleSheet(f"font-size:14px;font-weight:bold;color:{ACCENT};")
-        cb = QPushButton("✕"); cb.setFixedSize(28, 28)
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.close)
         h.addWidget(t); h.addStretch(); h.addWidget(cb); lay.addLayout(h)
@@ -16140,12 +16137,12 @@ class FolderManagerDialog(QDialog):
         self.lst.itemDoubleClicked.connect(lambda it: open_folder(it.data(Qt.ItemDataRole.UserRole) or ""))
 
         row = QHBoxLayout(); row.setSpacing(8)
-        btn_add  = QPushButton("➕ Add Folder"); btn_add.clicked.connect(self._add_folder)
-        btn_edit = QPushButton("✏  Edit Name");  btn_edit.clicked.connect(self._edit_folder)
-        btn_del  = QPushButton("🗑 Delete")
+        btn_add  = _tv_ui.TVPushButton("➕ Add Folder"); btn_add.clicked.connect(self._add_folder)
+        btn_edit = _tv_ui.TVPushButton("✏  Edit Name");  btn_edit.clicked.connect(self._edit_folder)
+        btn_del  = _tv_ui.TVPushButton("🗑 Delete")
         btn_del.setStyleSheet("QPushButton{background:rgba(200,50,50,30);}QPushButton:hover{background:rgba(200,50,50,80);}")
         btn_del.clicked.connect(self._del_folder)
-        btn_open = QPushButton("📂 Open")
+        btn_open = _tv_ui.TVPushButton("📂 Open")
         btn_open.setStyleSheet(f"QPushButton{{background:rgba(66,133,244,20);}}QPushButton:hover{{background:rgba(66,133,244,60);}}")
         btn_open.clicked.connect(self._open_selected)
         row.addWidget(btn_add); row.addWidget(btn_edit); row.addWidget(btn_del); row.addWidget(btn_open)
@@ -16478,7 +16475,7 @@ class FFmpegSetupDialog(QDialog):
         p.setStyleSheet("QWidget{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 rgba(248,251,255,155),stop:1 rgba(225,235,250,108));border:1px solid rgba(66,133,244,50);border-radius:16px;}QLabel{color:#202020;}QCheckBox{color:#202020;}QRadioButton{color:#202020;}")
         lay = QVBoxLayout(p); lay.setContentsMargins(20, 20, 20, 20); lay.setSpacing(12)
 
-        t = QLabel("🎬  ffmpeg was not found on your system")
+        t = _tv_ui.TVLabel("🎬  ffmpeg was not found on your system")
         t.setStyleSheet("font-size:14px;font-weight:bold;color:#4285F4;")
         lay.addWidget(t)
 
@@ -16497,10 +16494,10 @@ class FFmpegSetupDialog(QDialog):
         lay.addWidget(self.progress)
 
         btns = QHBoxLayout()
-        self.btn_dl = QPushButton("⬇ Download & Install Automatically")
+        self.btn_dl = _tv_ui.TVPushButton("⬇ Download & Install Automatically")
         self.btn_dl.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
         self.btn_dl.clicked.connect(self._start_download)
-        self.btn_close = QPushButton("Close"); self.btn_close.clicked.connect(self.reject)
+        self.btn_close = _tv_ui.TVPushButton("Close"); self.btn_close.clicked.connect(self.reject)
         btns.addWidget(self.btn_dl); btns.addStretch(); btns.addWidget(self.btn_close)
         lay.addLayout(btns)
 
@@ -17514,14 +17511,7 @@ class GlassWidget(QWidget):
     def paintEvent(self, event):
         # ── سبک شیشه‌ای روشن (هماهنگ با تم اصلی برنامه) — آلفای پایین‌تر
         # تا پشت پنل واقعاً از لای شیشه دیده شود (مثل دیالوگ‌های برنامه) ──
-        painter = QPainter(self); painter.setRenderHint(QPainter.RenderHint.Antialiasing); path = QPainterPath(); r = self._GLASS_RADIUS
-        path.addRoundedRect(QRectF(0, 0, self.width(), self.height()), r, r); painter.setClipPath(path)
-        # ── آلفای واقعاً نیمه‌شفاف (هماهنگ با دیالوگ Settings: rgba(...,155)
-        # تا rgba(...,108)) — قبلاً آلفا ۲۵۵ (کاملاً غیرشفاف) بود که باعث
-        # می‌شد پشت پنل هیچ‌وقت دیده نشود ──────────────────────────────────
-        grad = QLinearGradient(0, 0, 0, self.height()); grad.setColorAt(0, QColor(235, 243, 255, 175)); grad.setColorAt(1, QColor(210, 228, 252, 128)); painter.fillRect(self.rect(), grad)
-        shine = QLinearGradient(0, 0, 0, 26); shine.setColorAt(0, QColor(255, 255, 255, 110)); shine.setColorAt(1, QColor(255, 255, 255, 0)); painter.fillRect(0, 0, self.width(), 26, shine)
-        painter.setClipping(False); painter.setPen(QPen(QColor(66, 133, 244, 130), 1.5)); painter.drawRoundedRect(QRectF(0.5, 0.5, self.width()-1, self.height()-1), r, r); painter.end()
+        _tv_ui.paint_glass(self, event, self._GLASS_RADIUS)
 
 class ChannelInfoOverlay(QWidget):
     def __init__(self, parent):
@@ -17538,7 +17528,7 @@ class ChannelInfoOverlay(QWidget):
         # HBox for Name + URL
         top_h = QHBoxLayout()
         self.lbl_name = QLabel(); self.lbl_name.setStyleSheet(f"font-size:15px;font-weight:bold;color:{ACCENT};")
-        self.lbl_url  = QLabel("🔗 —"); self.lbl_url.setStyleSheet("font-size:11px;color:rgba(66,133,244,180);text-decoration:underline;")
+        self.lbl_url  = _tv_ui.TVLabel("🔗 —"); self.lbl_url.setStyleSheet("font-size:11px;color:rgba(66,133,244,180);text-decoration:underline;")
         self.lbl_url.setCursor(Qt.CursorShape.PointingHandCursor); self.lbl_url.setToolTip("Click to copy stream link")
         self.lbl_url.mousePressEvent = self._on_url_click
         top_h.addWidget(self.lbl_name); top_h.addStretch(); top_h.addWidget(self.lbl_url)
@@ -17692,10 +17682,10 @@ class FullscreenInfoBar(GlassWidget):
         ic = QVBoxLayout(); ic.setSpacing(1); self.lbl_name = QLabel("---"); self.lbl_name.setStyleSheet(f"font-size:13px;font-weight:bold;color:{ACCENT};"); self.lbl_cat = QLabel(""); self.lbl_cat.setStyleSheet("font-size:10px;color:#8AB4F8;")
         self.lbl_stream_info = QLabel(""); self.lbl_stream_info.setStyleSheet("font-size:9px;color:rgba(20,60,150,190);")
         ic.addWidget(self.lbl_name); ic.addWidget(self.lbl_cat); ic.addWidget(self.lbl_stream_info); r1.addWidget(self.lbl_logo); r1.addLayout(ic); r1.addStretch()
-        self.badge_live = QLabel("⦿ Live"); self.badge_live.setStyleSheet("background:rgba(0,170,80,120);color:#fff;border-radius:6px;padding:2px 8px;font-size:10px;")
-        self.badge_rec = QLabel("⏺ REC"); self.badge_rec.setStyleSheet("background:rgba(210,40,40,175);color:#fff;border-radius:6px;padding:2px 8px;font-size:10px;font-weight:bold;")
+        self.badge_live = _tv_ui.TVLabel("⦿ Live"); self.badge_live.setStyleSheet("background:rgba(0,170,80,120);color:#fff;border-radius:6px;padding:2px 8px;font-size:10px;")
+        self.badge_rec = _tv_ui.TVLabel("⏺ REC"); self.badge_rec.setStyleSheet("background:rgba(210,40,40,175);color:#fff;border-radius:6px;padding:2px 8px;font-size:10px;font-weight:bold;")
         self.badge_ts = QLabel(""); self.badge_ts.setStyleSheet("color:#1A4FBF;font-size:10px;"); self.lbl_clock = QLabel(""); self.lbl_clock.setStyleSheet("color:rgba(20,60,150,190);font-size:11px;")
-        drag_hint = QLabel("⠿"); drag_hint.setStyleSheet("color:rgba(66,133,244,100);font-size:14px;"); r1.addWidget(drag_hint); r1.addWidget(self.badge_ts); r1.addWidget(self.badge_rec); r1.addWidget(self.badge_live); r1.addWidget(self.lbl_clock); main.addWidget(r1w)
+        drag_hint = _tv_ui.TVLabel("⠿"); drag_hint.setStyleSheet("color:rgba(66,133,244,100);font-size:14px;"); r1.addWidget(drag_hint); r1.addWidget(self.badge_ts); r1.addWidget(self.badge_rec); r1.addWidget(self.badge_live); r1.addWidget(self.lbl_clock); main.addWidget(r1w)
         r2 = QHBoxLayout(); r2.setSpacing(6); self.lbl_pos = QLabel("00:00"); self.lbl_pos.setStyleSheet("color:#8AB4F8;font-size:10px;min-width:40px;")
         self.fs_slider = QSlider(Qt.Orientation.Horizontal); self.fs_slider.setRange(0,1000); self.fs_slider.sliderPressed.connect(self.keep_alive); self.fs_slider.sliderMoved.connect(self._on_slider); self.fs_slider.sliderReleased.connect(self.keep_alive)
         self.lbl_dur = QLabel("00:00"); self.lbl_dur.setStyleSheet("color:#8AB4F8;font-size:10px;min-width:40px;text-align:right;"); r2.addWidget(self.lbl_pos); r2.addWidget(self.fs_slider); r2.addWidget(self.lbl_dur); main.addLayout(r2)
@@ -17721,22 +17711,22 @@ class FullscreenInfoBar(GlassWidget):
 
         r3 = QHBoxLayout(); r3.setSpacing(4)
         def _btn(txt, tip="", w=None):
-            b = QPushButton(txt); b.setToolTip(tip); b.clicked.connect(self.keep_alive)
+            b = _tv_ui.TVPushButton(txt); b.setToolTip(tip); b.clicked.connect(self.keep_alive)
             if w: b.setFixedWidth(w)
             return b
         self.btn_prev = _btn("⏮","Previous channel",34); self.btn_prev.clicked.connect(lambda: self.player.play_prev())
         self.btn_back = _btn("⏪5s","Back 5 seconds"); self.btn_back.clicked.connect(lambda: self.player.seek_video(-5000))
         self.btn_play = _btn("⏸","Play/Pause",34); self.btn_play.clicked.connect(self.player.toggle_play_pause)
         self.btn_fwd = _btn("5s⏩","Forward 5 seconds"); self.btn_fwd.clicked.connect(lambda: self.player.seek_video(5000))
-        self.btn_next = _btn("⏭","Next channel",34); self.btn_next.clicked.connect(lambda: self.player.play_next()); sep1 = QLabel("│"); sep1.setStyleSheet("color:rgba(66,133,244,40);font-size:16px;")
+        self.btn_next = _btn("⏭","Next channel",34); self.btn_next.clicked.connect(lambda: self.player.play_next()); sep1 = _tv_ui.TVLabel("│"); sep1.setStyleSheet("color:rgba(66,133,244,40);font-size:16px;")
         self.btn_ts30 = _btn("◀30m","Back 30 min"); self.btn_ts30.setObjectName("btn_ts"); self.btn_ts30.clicked.connect(lambda: self.player.timeshift_back(1800))
         self.btn_ts15 = _btn("◀15m","Back 15 min"); self.btn_ts15.setObjectName("btn_ts"); self.btn_ts15.clicked.connect(lambda: self.player.timeshift_back(900))
         self.btn_ts5 = _btn("◀5m","Back 5 min"); self.btn_ts5.setObjectName("btn_ts"); self.btn_ts5.clicked.connect(lambda: self.player.timeshift_back(300))
         self.btn_live = _btn("⦿Live","Back to Live"); self.btn_live.setObjectName("btn_live"); self.btn_live.clicked.connect(self.player.return_to_live); self.ts_group = [self.btn_ts30,self.btn_ts15,self.btn_ts5,self.btn_live]
-        sep2 = QLabel("│"); sep2.setStyleSheet("color:rgba(66,133,244,40);font-size:16px;"); self.btn_aspect = _btn("📐","Aspect ratio"); self.btn_aspect.clicked.connect(self.player.toggle_aspect_ratio)
+        sep2 = _tv_ui.TVLabel("│"); sep2.setStyleSheet("color:rgba(66,133,244,40);font-size:16px;"); self.btn_aspect = _btn("📐","Aspect ratio"); self.btn_aspect.clicked.connect(self.player.toggle_aspect_ratio)
         self.btn_sub = _btn("💬","Subtitle"); self.btn_sub.clicked.connect(self.player.show_subtitle_menu); self.btn_rec = _btn("⏺","Record",40); self.btn_rec.clicked.connect(self.player.start_stop_recording)
-        self.btn_exit = _btn("⛶","Exit Fullscreen",34); self.btn_exit.clicked.connect(self.player.toggle_fullscreen); sep3 = QLabel("│"); sep3.setStyleSheet("color:rgba(66,133,244,40);font-size:16px;")
-        self.fs_vol_lbl = QLabel("🔊"); self.fs_vol_lbl.setStyleSheet("color:#8AB4F8;font-size:12px;min-width:16px;"); self.fs_vol_slider = QSlider(Qt.Orientation.Horizontal); self.fs_vol_slider.setFixedWidth(70); self.fs_vol_slider.setRange(0, 200); self.fs_vol_slider.setValue(160); self.fs_vol_slider.setToolTip("Audio  (0 – 200%)")
+        self.btn_exit = _btn("⛶","Exit Fullscreen",34); self.btn_exit.clicked.connect(self.player.toggle_fullscreen); sep3 = _tv_ui.TVLabel("│"); sep3.setStyleSheet("color:rgba(66,133,244,40);font-size:16px;")
+        self.fs_vol_lbl = _tv_ui.TVLabel("🔊"); self.fs_vol_lbl.setStyleSheet("color:#8AB4F8;font-size:12px;min-width:16px;"); self.fs_vol_slider = QSlider(Qt.Orientation.Horizontal); self.fs_vol_slider.setFixedWidth(70); self.fs_vol_slider.setRange(0, 200); self.fs_vol_slider.setValue(160); self.fs_vol_slider.setToolTip("Audio  (0 – 200%)")
         self.fs_vol_slider.sliderMoved.connect(self._on_vol_slider); self.fs_vol_slider.sliderPressed.connect(self.keep_alive); self.fs_vol_slider.sliderReleased.connect(self.keep_alive)
         for w in [self.btn_prev, self.btn_back, self.btn_play, self.btn_fwd, self.btn_next, sep1, self.btn_ts30, self.btn_ts15, self.btn_ts5, self.btn_live, sep2, self.btn_aspect, self.btn_sub, self.btn_rec, self.btn_exit, sep3, self.fs_vol_lbl, self.fs_vol_slider]: r3.addWidget(w)
         r3.addStretch(); main.addLayout(r3)
@@ -17870,7 +17860,7 @@ class _VpnMsgDialog(QDialog):
         lbl_title = QLabel(f"  {title}")
         lbl_title.setStyleSheet(
             "font-size:14px;font-weight:bold;color:#1A4FBF;background:transparent;")
-        btn_x = QPushButton("✕")
+        btn_x = _tv_ui.TVPushButton("✕")
         btn_x.setFixedSize(26, 26)
         btn_x.setStyleSheet(
             "QPushButton{background:rgba(220,55,55,55);border-radius:13px;"
@@ -17904,7 +17894,7 @@ class _VpnMsgDialog(QDialog):
         sep.setFrameShape(QFrame.Shape.HLine)
         sep.setStyleSheet("QFrame{color:rgba(66,133,244,40);background:transparent;}")
         lay.addWidget(sep)
-        btn_ok = QPushButton("OK")
+        btn_ok = _tv_ui.TVPushButton("OK")
         btn_ok.setStyleSheet(
             "QPushButton{background:rgba(66,133,244,45);color:#1A4FBF;"
             "border:1px solid rgba(66,133,244,100);border-radius:10px;"
@@ -17977,7 +17967,7 @@ class _ConfirmDialog(QDialog):
         lbl_title = QLabel(f"  {title}")
         lbl_title.setStyleSheet(
             "font-size:14px;font-weight:bold;color:#1A4FBF;background:transparent;")
-        btn_x = QPushButton("✕")
+        btn_x = _tv_ui.TVPushButton("✕")
         btn_x.setFixedSize(26, 26)
         btn_x.setStyleSheet(
             "QPushButton{background:rgba(220,55,55,55);border-radius:13px;"
@@ -18013,10 +18003,10 @@ class _ConfirmDialog(QDialog):
         sep.setStyleSheet("QFrame{color:rgba(66,133,244,40);background:transparent;}")
         lay.addWidget(sep)
 
-        btn_no = QPushButton("No")
+        btn_no = _tv_ui.TVPushButton("No")
         btn_no.setFixedHeight(36)
         btn_no.clicked.connect(self.reject)
-        btn_yes = QPushButton("Yes")
+        btn_yes = _tv_ui.TVPushButton("Yes")
         btn_yes.setStyleSheet(
             "QPushButton{background:rgba(66,133,244,45);color:#1A4FBF;"
             "border:1px solid rgba(66,133,244,100);border-radius:10px;"
@@ -18191,11 +18181,11 @@ class _WinControlPill(QWidget):
             "QPushButton:hover{background:rgba(235,64,52,155);color:#fff;}"
             "QPushButton:pressed{background:rgba(235,64,52,205);}")
 
-        self.btn_min = QPushButton("—"); self.btn_min.setFixedSize(28, 28); self.btn_min.setStyleSheet(_ss)
+        self.btn_min = _tv_ui.TVPushButton("—"); self.btn_min.setFixedSize(28, 28); self.btn_min.setStyleSheet(_ss)
         self.btn_min.setToolTip("Minimize"); self.btn_min.clicked.connect(self._do_min)
-        self.btn_max = QPushButton("❐"); self.btn_max.setFixedSize(28, 28); self.btn_max.setStyleSheet(_ss)
+        self.btn_max = _tv_ui.TVPushButton("❐"); self.btn_max.setFixedSize(28, 28); self.btn_max.setStyleSheet(_ss)
         self.btn_max.setToolTip("Restore / Maximize"); self.btn_max.clicked.connect(self._do_maxrestore)
-        self.btn_close = QPushButton("✕"); self.btn_close.setFixedSize(28, 28); self.btn_close.setStyleSheet(_close_ss)
+        self.btn_close = _tv_ui.TVPushButton("✕"); self.btn_close.setFixedSize(28, 28); self.btn_close.setStyleSheet(_close_ss)
         self.btn_close.setToolTip("Close"); self.btn_close.clicked.connect(self._do_close)
 
         # ── VPN toggle button ─────────────────────────────────────────────────
@@ -18337,7 +18327,7 @@ class TVOSDMenu(GlassWidget):
         self.osd_url_lbl.setCursor(Qt.CursorShape.PointingHandCursor); self.osd_url_lbl.setToolTip("Click to copy stream link")
         self.osd_url_lbl.mousePressEvent = self._copy_url
         
-        self.osd_rec_badge = QLabel("● REC")
+        self.osd_rec_badge = _tv_ui.TVLabel("● REC")
         def _osd_rec_style(s):
             f = max(8, round(10 * s)); r = max(2, round(6 * s))
             pv = max(1, round(2 * s)); ph = max(3, round(8 * s))
@@ -18345,7 +18335,7 @@ class TVOSDMenu(GlassWidget):
                     f"padding:{pv}px {ph}px;font-size:{f}px;font-weight:bold;")
         self.osd_rec_badge.setStyleSheet(_osd_rec_style(1.0)); self.osd_rec_badge.hide()
         self._reg(self.osd_rec_badge, style_fn=_osd_rec_style)
-        drag_hint = QLabel("⠿")
+        drag_hint = _tv_ui.TVLabel("⠿")
         def _osd_draghint_style(s):
             return f"color:rgba(66,133,244,100);font-size:{max(8, round(11 * s))}px;"
         drag_hint.setStyleSheet(_osd_draghint_style(1.0))
@@ -18353,7 +18343,7 @@ class TVOSDMenu(GlassWidget):
 
         # ── دکمه Close — قبلاً این Menu هیچ راه قابل‌کلیک برای Close نداشت و
         #    فقط با کلید Backspace ممکن بود ─────────────────────────────────
-        self.osd_close_btn = QPushButton("✕")
+        self.osd_close_btn = _tv_ui.TVPushButton("✕")
         self.osd_close_btn.setFixedSize(22, 22)
         self.osd_close_btn.setToolTip("Close (Backspace)")
         def _osd_close_style(s):
@@ -18411,12 +18401,12 @@ class TVOSDMenu(GlassWidget):
             )
         lp_hdr = QHBoxLayout(); lp_hdr.setContentsMargins(0,0,0,4); lp_hdr.setSpacing(4)
         for _icon, _lbl, _mode in [("📺","Live","tv"),("🎬","Movies","vod"),("🎞","Series","series")]:
-            _b = QPushButton(f"{_icon}  {_lbl}"); _b.setCheckable(True); _b.setStyleSheet(_tbs_style(1.0))
+            _b = _tv_ui.TVPushButton(f"{_icon}  {_lbl}"); _b.setCheckable(True); _b.setStyleSheet(_tbs_style(1.0))
             self._reg(_b, style_fn=_tbs_style)
             _b.clicked.connect(lambda _c=False, m=_mode: self._switch_osd_type(m))
             lp_hdr.addWidget(_b); self._type_btns[_mode] = _b
         lp_hdr.addStretch()
-        self.btn_to_items = QPushButton("→")
+        self.btn_to_items = _tv_ui.TVPushButton("→")
         self.btn_to_items.setFixedSize(28, 22)
         self.btn_to_items.setStyleSheet(_nav_btn_style(1.0))
         self._reg(self.btn_to_items, base_w=28, base_h=22, style_fn=_nav_btn_style)
@@ -18444,7 +18434,7 @@ class TVOSDMenu(GlassWidget):
         self.item_list.installEventFilter(self)
         self.item_list.setMouseTracking(True)
         rp_hdr = QHBoxLayout(); rp_hdr.setContentsMargins(0,0,0,0); rp_hdr.setSpacing(4)
-        self.btn_to_cats = QPushButton("←")
+        self.btn_to_cats = _tv_ui.TVPushButton("←")
         self.btn_to_cats.setFixedSize(28, 22)
         self.btn_to_cats.setStyleSheet(_nav_btn_style(1.0))
         self._reg(self.btn_to_cats, base_w=28, base_h=22, style_fn=_nav_btn_style)
@@ -18470,6 +18460,7 @@ class TVOSDMenu(GlassWidget):
         self.hide(); self.current_data = []; self._add_resize_grip()
         self._hovered_list = None  # کدام لیست زیر ماوس است
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        _tv_ui.style_osd(self)
 
     def paintEvent(self, event):
         # ── Glass OSD — گرادیان شیشه‌ای روشن روی پس‌زمینه ویدیو ────────────
@@ -18478,27 +18469,7 @@ class TVOSDMenu(GlassWidget):
         # فرزند را صدا می‌زند) — قبلاً همین‌جا هم آلفا ۲۵۵ (کاملاً غیرشفاف)
         # هاردکد شده بود، پس تغییر آلفای GlassWidget.paintEvent هیچ اثری
         # روی OSD نداشت. حالا اینجا هم با همون سطح شفافیت هماهنگ شد.
-        try:
-            painter = QPainter(self)
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            r = self._GLASS_RADIUS
-            path = QPainterPath()
-            path.addRoundedRect(QRectF(0, 0, self.width(), self.height()), r, r)
-            painter.setClipPath(path)
-            grad = QLinearGradient(0, 0, 0, self.height())
-            grad.setColorAt(0, QColor(235, 243, 255, 175))
-            grad.setColorAt(1, QColor(210, 228, 252, 128))
-            painter.fillRect(self.rect(), grad)
-            shine = QLinearGradient(0, 0, 0, 30)
-            shine.setColorAt(0, QColor(255, 255, 255, 110))
-            shine.setColorAt(1, QColor(255, 255, 255, 0))
-            painter.fillRect(0, 0, self.width(), 30, shine)
-            painter.setClipping(False)
-            painter.setPen(QPen(QColor(66, 133, 244, 140), 1.5))
-            painter.drawRoundedRect(QRectF(0.5, 0.5, self.width()-1, self.height()-1), r, r)
-            painter.end()
-        except Exception:
-            pass
+        _tv_ui.paint_glass(self, event, self._GLASS_RADIUS)
 
     def _reg(self, widget, base_w=None, base_h=None, style_fn=None):
         """ثبت یک ویجت برای بازاندازه‌دهی پویا هم‌زمان با تغییر عرض OSD."""
@@ -18775,13 +18746,14 @@ class TVOSDMenu(GlassWidget):
         url = ch.get("url",""); short = url[:55] + ("…" if len(url)>55 else "")
         self.osd_url_lbl.setText(f"🔗 {short}"); self.osd_url_lbl.hide()
         # ── ایموجی fallback اول — اگر لوگو لود شد جایگزین می‌شود ─────────────
-        self.osd_logo.setText(_get_channel_fallback_emoji(ch) if ch.get("type","live") == "live" else "🎬")
+        self.osd_logo.setPixmap(_tv_ui.icon("tv" if ch.get("type","live") == "live" else "movie").pixmap(96,96))
         if ch.get("logo",""):
             def sl(px):
                 try: self.osd_logo.setPixmap(px)
                 except: pass
             global_image_cache.request_image(ch.get("logo"),sl,size=(96,96))
         self.osd_rec_badge.setVisible(getattr(self.player,"is_recording",False))
+        _tv_ui.update_osd_now(self, ch)
     def populate(self, all_items, type_name, current_channel=None):
         _map = {"Live":"live","Movies":"vod","Series":"series"}
         for k,v in _map.items():
@@ -18915,7 +18887,7 @@ class CustomTitleBar(QWidget):
 
         # ── دکمه بازگشت — قبلاً این صفحه هیچ راه قابل‌کلیک برای برگشت به
         #    مرحله قبل/خانه نداشت و فقط با کلید Backspace ممکن بود ─────────
-        self.btn_back = QPushButton("◀  Back")
+        self.btn_back = _tv_ui.TVPushButton("◀  Back")
         self.btn_back.setFixedHeight(32)
         self.btn_back.setStyleSheet(
             "QPushButton{background:rgba(248,251,255,138);border:1px solid rgba(66,133,244,55);"
@@ -18940,14 +18912,14 @@ class CustomTitleBar(QWidget):
         self.btn_vpn.setFixedSize(36, 30)
         lay.addWidget(self.btn_vpn)
 
-        self.btn_min = QPushButton("—")
+        self.btn_min = _tv_ui.TVPushButton("—")
         self.btn_min.setFixedSize(36, 30)
         self.btn_min.setStyleSheet(_icon_ss)
         self.btn_min.setToolTip("Minimize")
         self.btn_min.clicked.connect(self.p.showMinimized)
         lay.addWidget(self.btn_min)
 
-        self.btn_max = QPushButton("❐")
+        self.btn_max = _tv_ui.TVPushButton("❐")
         self.btn_max.setFixedSize(36, 30)
         self.btn_max.setStyleSheet(_icon_ss)
         self.btn_max.setToolTip("Maximize/Restore  •  Right-click: snap left/right")
@@ -18961,7 +18933,7 @@ class CustomTitleBar(QWidget):
             "border-radius:9px;font-size:15px;color:rgba(20,60,150,210);min-width:32px;}"
             "QPushButton:hover{background:rgba(235,64,52,60);border-color:rgba(235,64,52,140);color:#fff;}"
             "QPushButton:pressed{background:rgba(235,64,52,90);}")
-        self.btn_close = QPushButton("✕")
+        self.btn_close = _tv_ui.TVPushButton("✕")
         self.btn_close.setFixedSize(36, 30)
         self.btn_close.setStyleSheet(_close_ss)
         self.btn_close.setToolTip("Close (goes to System Tray)")
@@ -19305,23 +19277,7 @@ def _win_taskbar_show():
 
 
 def _make_tray_icon() -> QIcon:
-    """یک آیکون ساده برای System Tray می‌سازد."""
-    px = QPixmap(32, 32)
-    px.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(px)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    grad = QLinearGradient(0, 0, 32, 32)
-    grad.setColorAt(0, QColor("#4285F4"))
-    grad.setColorAt(1, QColor("#c084fc"))
-    painter.setBrush(grad)
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.drawEllipse(2, 2, 28, 28)
-    painter.setPen(QPen(QColor("#fff"), 2))
-    painter.drawLine(11, 10, 11, 22)
-    painter.drawLine(16, 7,  16, 25)
-    painter.drawLine(21, 10, 21, 22)
-    painter.end()
-    return QIcon(px)
+    return _tv_ui.brand_icon()
 
 
 class _VideoWallpaperWindow(QWidget):
@@ -19924,7 +19880,7 @@ class HomeMenuWidget(QWidget):
         header.mouseDoubleClickEvent = _home_header_double_click
 
         # ── Hamburger button — top-right of home screen ──────────────────────
-        self._btn_hamburger = QPushButton("☰")
+        self._btn_hamburger = _tv_ui.TVPushButton("☰")
         self._btn_hamburger.setFixedSize(40, 36)
         self._btn_hamburger.setToolTip("Menu")
         self._btn_hamburger.setStyleSheet(
@@ -19952,13 +19908,13 @@ class HomeMenuWidget(QWidget):
             "QPushButton:hover{background:rgba(235,64,52,70);border-color:rgba(235,64,52,150);color:#fff;}"
             "QPushButton:pressed{background:rgba(235,64,52,100);}")
 
-        self._btn_home_min = QPushButton("—")
+        self._btn_home_min = _tv_ui.TVPushButton("—")
         self._btn_home_min.setFixedSize(34, 30)
         self._btn_home_min.setStyleSheet(_win_ss)
         self._btn_home_min.setToolTip("Minimize")
         self._btn_home_min.clicked.connect(self._player.showMinimized)
 
-        self._btn_home_max = QPushButton("❐")
+        self._btn_home_max = _tv_ui.TVPushButton("❐")
         self._btn_home_max.setFixedSize(34, 30)
         self._btn_home_max.setStyleSheet(_win_ss)
         self._btn_home_max.setToolTip("Maximize/Restore  •  Right-click: snap left/right")
@@ -19976,7 +19932,7 @@ class HomeMenuWidget(QWidget):
             m.exec(self._btn_home_max.mapToGlobal(pos))
         self._btn_home_max.customContextMenuRequested.connect(_home_snap_menu)
 
-        self._btn_home_close = QPushButton("✕")
+        self._btn_home_close = _tv_ui.TVPushButton("✕")
         self._btn_home_close.setFixedSize(34, 30)
         self._btn_home_close.setStyleSheet(_win_close_ss)
         self._btn_home_close.setToolTip("Close (goes to System Tray)")
@@ -20040,7 +19996,7 @@ class HomeMenuWidget(QWidget):
                 f"QPushButton:pressed {{ background: rgba({r},{g},{b},80); }}"
             )
 
-            btn = QPushButton(icon)
+            btn = _tv_ui.TVPushButton(icon)
             f = btn.font()
             f.setFamily("Segoe UI Emoji")
             f.setPixelSize(240)
@@ -20091,7 +20047,7 @@ class HomeMenuWidget(QWidget):
         )
 
         # ── دکمه آیکون جستجو (قابل تعویض) ─────────────────────────────────
-        self._search_icon_btn = QPushButton("🔍")
+        self._search_icon_btn = _tv_ui.TVPushButton("🔍")
         self._search_icon_btn.setFixedSize(54, 54)
         self._search_icon_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._search_icon_btn.setToolTip("Global search — click to open")
@@ -20138,7 +20094,7 @@ class HomeMenuWidget(QWidget):
         self._global_search_edit.installEventFilter(self)
 
         # دکمه Close (✕) کنار نوار
-        _close_btn = QPushButton("✕")
+        _close_btn = _tv_ui.TVPushButton("✕")
         _close_btn.setFixedSize(36, 36)
         _close_btn.setStyleSheet(
             "QPushButton{background:rgba(248,251,255,138);border:1px solid rgba(66,133,244,55);"
@@ -20215,7 +20171,7 @@ class HomeMenuWidget(QWidget):
             "color:#8AB4F8;font-size:12px;font-weight:600;background:transparent;border:none;")
         _sr_hdr.addWidget(_sr_title)
         _sr_hdr.addStretch()
-        self._search_results_close_btn = QPushButton("✕")
+        self._search_results_close_btn = _tv_ui.TVPushButton("✕")
         self._search_results_close_btn.setFixedSize(22, 22)
         self._search_results_close_btn.setToolTip("Close (Escape)")
         self._search_results_close_btn.setStyleSheet(
@@ -20483,10 +20439,10 @@ class HomeMenuWidget(QWidget):
             # ── سازگاری با تاریخچه‌ی قدیمی که فقط رشته بود ────────────────
             name = entry.get('name', '') if isinstance(entry, dict) else str(entry)
             if i > 0:
-                sep = QLabel("—")
+                sep = _tv_ui.TVLabel("—")
                 sep.setStyleSheet(_sep_ss)
                 self._history_chips_lay.addWidget(sep)
-            chip = QPushButton(name)
+            chip = _tv_ui.TVPushButton(name)
             chip.setStyleSheet(_chip_ss)
             chip.setCursor(Qt.CursorShape.PointingHandCursor)
             chip.clicked.connect(lambda checked, e=entry: self._apply_history_entry(e))
@@ -21185,7 +21141,7 @@ class _MiniControlBar(QWidget):
         self._bg = bg
         lay = QHBoxLayout(bg); lay.setContentsMargins(8, 4, 8, 4); lay.setSpacing(6)
 
-        self._bplay = QPushButton("▶"); self._bplay.setFixedWidth(22)
+        self._bplay = _tv_ui.TVPushButton("▶"); self._bplay.setFixedWidth(22)
         self._bplay.clicked.connect(self._toggle_play)
         lay.addWidget(self._bplay)
 
@@ -21199,7 +21155,7 @@ class _MiniControlBar(QWidget):
         self._ltot = QLabel("00:00")
         lay.addWidget(self._ltot)
 
-        self._bvol = QPushButton("🔊"); self._bvol.setFixedWidth(22)
+        self._bvol = _tv_ui.TVPushButton("🔊"); self._bvol.setFixedWidth(22)
         self._bvol.clicked.connect(self._toggle_mute)
         lay.addWidget(self._bvol)
 
@@ -21209,22 +21165,22 @@ class _MiniControlBar(QWidget):
         self._vol_sl.valueChanged.connect(self._on_vol)
         lay.addWidget(self._vol_sl)
 
-        self._bshot = QPushButton("📷"); self._bshot.setFixedWidth(22)
+        self._bshot = _tv_ui.TVPushButton("📷"); self._bshot.setFixedWidth(22)
         self._bshot.setToolTip("Screenshot")
         self._bshot.clicked.connect(self._do_screenshot)
         lay.addWidget(self._bshot)
 
-        self._bsleep = QPushButton("⏰"); self._bsleep.setFixedWidth(22)
+        self._bsleep = _tv_ui.TVPushButton("⏰"); self._bsleep.setFixedWidth(22)
         self._bsleep.setToolTip("Sleep timer")
         self._bsleep.clicked.connect(self._show_sleep_dialog)
         lay.addWidget(self._bsleep)
 
-        self._bmax = QPushButton("🗗"); self._bmax.setFixedWidth(22)
+        self._bmax = _tv_ui.TVPushButton("🗗"); self._bmax.setFixedWidth(22)
         self._bmax.setToolTip("Fullscreen")
         self._bmax.clicked.connect(lambda: self._fs._toggle_max_restore())
         lay.addWidget(self._bmax)
 
-        self._bclose = QPushButton("✕"); self._bclose.setFixedWidth(22)
+        self._bclose = _tv_ui.TVPushButton("✕"); self._bclose.setFixedWidth(22)
         self._bclose.clicked.connect(lambda: self._fs._on_wctrl_close())
         lay.addWidget(self._bclose)
 
@@ -21233,6 +21189,7 @@ class _MiniControlBar(QWidget):
 
         self._tick_t = QTimer(self); self._tick_t.setInterval(400)
         self._tick_t.timeout.connect(self._tick); self._tick_t.start()
+        _tv_ui.style_mini_bar(self)
 
     def resizeEvent(self, e):
         self._bg.setGeometry(0, 0, self.width(), self.height())
@@ -21376,20 +21333,20 @@ class _MiniOSDBar(QWidget):
         bg = QWidget(self); bg.setObjectName("_miniOsdBg"); self._bg = bg
         lay = QHBoxLayout(bg); lay.setContentsMargins(8, 3, 5, 3); lay.setSpacing(3)
 
-        self._btn_prev = QPushButton("⏮"); self._btn_prev.setFixedWidth(20)
+        self._btn_prev = _tv_ui.TVPushButton("⏮"); self._btn_prev.setFixedWidth(20)
         self._btn_prev.setToolTip("Previous channel")
         self._btn_prev.clicked.connect(self._prev)
         lay.addWidget(self._btn_prev)
 
-        self._lbl = QLabel("—")
+        self._lbl = _tv_ui.TVLabel("—")
         lay.addWidget(self._lbl, 1)
 
-        self._btn_next = QPushButton("⏭"); self._btn_next.setFixedWidth(20)
+        self._btn_next = _tv_ui.TVPushButton("⏭"); self._btn_next.setFixedWidth(20)
         self._btn_next.setToolTip("Next channel")
         self._btn_next.clicked.connect(self._next)
         lay.addWidget(self._btn_next)
 
-        self._btn_close = QPushButton("✕"); self._btn_close.setFixedWidth(18)
+        self._btn_close = _tv_ui.TVPushButton("✕"); self._btn_close.setFixedWidth(18)
         self._btn_close.setToolTip("Close")
         self._btn_close.clicked.connect(self.hide)
         lay.addWidget(self._btn_close)
@@ -21556,6 +21513,7 @@ class _FloatingControlBar(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
         self.setMouseTracking(True)
         self.hide()
+        _tv_ui.modernize_transport(self)
 
 
     # ─── builder ────────────────────────────────────────────────────────────
@@ -21644,7 +21602,7 @@ class _FloatingControlBar(QWidget):
             pass
 
     def _btn(self, text, tip="", sz=34, min_size=20):
-        b = QPushButton(text); b.setFixedSize(sz, sz); b.setToolTip(tip)
+        b = _tv_ui.TVPushButton(text); b.setFixedSize(sz, sz); b.setToolTip(tip)
         def _style(s, _sz=sz, _min=min_size):
             ssz = max(_min, round(_sz * s))
             fnt = max(max(9, _min - 8), round(14 * s))
@@ -21665,14 +21623,7 @@ class _FloatingControlBar(QWidget):
     _NOTCH = 32    # عرض برش مایل
 
     # نقاط نرمال‌شدهٔ سیلوئت بیرونی نوار (هم برای رنگ‌آمیزی، هم برای mask استفاده می‌شود)
-    _SIL_PTS_NORM = [
-        (0.9883, 0.1848), (0.9525, 0.0212), (0.7117, 0.0212),
-        (0.7108, 0.1000), (0.0608, 0.1000), (0.0467, 0.1515),
-        (0.0108, 0.1758), (0.0108, 0.7485), (0.0475, 0.7727),
-        (0.0600, 0.8273), (0.3233, 0.8273), (0.3533, 0.9697),
-        (0.7892, 0.9697), (0.8250, 0.8273), (0.9125, 0.8242),
-        (0.9742, 0.5364), (0.9750, 0.4545), (0.9883, 0.4394),
-    ]
+    _SIL_PTS_NORM = [(0.01,0.01),(0.99,0.01),(0.99,0.99),(0.01,0.99)]
 
     @staticmethod
     def _rounded_polygon_path(points, radius=12) -> 'QPainterPath':
@@ -21775,79 +21726,7 @@ class _FloatingControlBar(QWidget):
         return path
 
     def _render_bg_pixmap(self, W, H):
-        """رندر کامل سیلوئت شیشه‌ای در یک QPixmap شفاف WxH. چون این رندر فقط به
-        W,H بستگی دارد (نه به موقعیت)، در paintEvent کش می‌شود تا حین
-        کشیدن/جابه‌جایی نوار (که فقط move است، نه resize) دوباره محاسبه نشود —
-        قبلاً همین محاسبه‌ی سنگین (path/gradient) در هر فریمِ حرکت دوباره اجرا
-        می‌شد و باعث می‌شد پس‌زمینه‌ی نوار با تأخیر نسبت به دکمه‌ها (که رندرشان
-        سبک است) جابه‌جا به نظر برسد."""
-        pm = QPixmap(max(1, W), max(1, H))
-        pm.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(pm)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-
-        def sp(nx, ny):
-            return QPoint(int(nx * W), int(ny * H))
-
-        # ── سیلوئت بیرونی یکپارچه — پر شده با گرادیان شیشه‌ای مایع ──────
-        silhouette_pts = [sp(nx, ny) for nx, ny in self._SIL_PTS_NORM]
-        silhouette_path = self._rounded_polygon_path(silhouette_pts, radius=12)
-
-        # ── آلفای واقعاً نیمه‌شفاف (هماهنگ با دیالوگ Settings: rgba(...,155)
-        # تا rgba(...,108)) — قبلاً آلفا ۲۵۵ (کاملاً غیرشفاف) بود که باعث
-        # می‌شد ویدیوی پشت نوار کنترل هیچ‌وقت دیده نشود ─────────────────────
-        glass_grad = QLinearGradient(0, 0, 0, H)
-        glass_grad.setColorAt(0.0, QColor(235, 243, 255, 80))   # نیمه‌شفاف — ویدیو از پشت دیده می‌شود
-        glass_grad.setColorAt(0.35, QColor(225, 238, 253, 60))
-        glass_grad.setColorAt(1.0, QColor(210, 228, 252, 40))
-        painter.setBrush(QBrush(glass_grad))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.drawPath(silhouette_path)
-
-        # ── درخشش بالای پنل — شبیه‌سازی انعکاس نور روی شیشه ──────────────
-        painter.save()
-        painter.setClipPath(silhouette_path)
-        highlight_rect = QRectF(W * 0.02, H * 0.02, W * 0.96, H * 0.30)
-        highlight_path = QPainterPath()
-        highlight_path.addRoundedRect(highlight_rect, 10, 10)
-        hl_grad = QLinearGradient(0, highlight_rect.top(), 0, highlight_rect.bottom())
-        hl_grad.setColorAt(0.0, QColor(255, 255, 255, 180))
-        hl_grad.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(hl_grad))
-        painter.drawPath(highlight_path)
-        painter.restore()
-
-        # ── لبهٔ نازک و روشن دور سیلوئت — حس شیشهٔ برجسته ─────────────────
-        edge_pen = QPen(QColor(66, 133, 244, 100))
-        edge_pen.setWidthF(1.2)
-        painter.setPen(edge_pen)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawPath(silhouette_path)
-
-        # ── خطوط accent روی سیلوئت (کمرنگ‌تر، هماهنگ با حس شیشه‌ای) ──────
-        accent_pen = QPen(QColor(20, 60, 150, 110))
-        accent_pen.setWidth(1)
-        painter.setPen(accent_pen)
-
-        # درز کپ چپ (اکتاگون → بدنه)
-        seam = QPainterPath()
-        seam.moveTo(W * 0.2883, H * 0.1000)
-        seam.lineTo(W * 0.3158, H * 0.3030)
-        seam.lineTo(W * 0.3158, H * 0.7273)
-        seam.lineTo(W * 0.2883, H * 0.8273)
-        painter.drawPath(seam)
-
-        # دو خط افقی بلند داخل پنل
-        painter.drawLine(
-            QPointF(W * 0.3400, H * 0.4364),
-            QPointF(W * 0.8008, H * 0.4364))
-        painter.drawLine(
-            QPointF(W * 0.3483, H * 0.7455),
-            QPointF(W * 0.6675, H * 0.7455))
-
-        painter.end()
-        return pm
+        return _tv_ui.transport_bg(W, H)
 
     def paintEvent(self, event):
         """رندر: CyberPanel — سیلوئت یکپارچه + خطوط accent، مختصات نرمال‌شده — افکت Liquid Glass.
@@ -21868,6 +21747,7 @@ class _FloatingControlBar(QWidget):
         """موقعیت لیبل اطلاعات کدک را دقیقاً روی badge strip بالا-راست قرار می‌دهد.
         Badge strip: x از 0.7117×W تا 0.9525×W، y از 0.0212×H تا 0.20×H.
         """
+        if getattr(self, '_tv_transport_done', False): return _tv_ui.reflow_transport(self)
         try:
             W = self.width(); H = self.height()
             x0 = int(0.6843 * W)              # لبه چپ strip (۵٪ راست‌تر)
@@ -21960,45 +21840,7 @@ class _FloatingControlBar(QWidget):
     _GRIP_TH = 14   # ضخامت گیره‌های تغییر‌سایز (px) — بزرگ‌تر از _EDGE برای هدف‌گیری راحت‌تر
 
     def _reposition_edge_grips(self):
-        """گیره‌های تغییر‌سایز را دقیقاً روی لبه‌های راستِ سیلوئت (نه مستطیل
-        فرضی) قرار می‌دهد تا داخل mask غیرمستطیلی نوار باقی بمانند، سپس
-        همه را raise_() می‌کند تا همیشه بالاترین لایه (قابل کلیک) باشند."""
-        try:
-            W, H, E = self.width(), self.height(), self._GRIP_TH
-            half = E // 2
-
-            def sp(nx, ny):
-                return (nx * W, ny * H)
-
-            P = [sp(nx, ny) for nx, ny in self._SIL_PTS_NORM]
-            g = self._edge_grips
-
-            # لبهٔ چپ — بخش عمودی رأس‌های ۶→۷
-            x_l = P[6][0]; y_l0, y_l1 = P[6][1], P[7][1]
-            g["left"].setGeometry(int(x_l - half), int(y_l0), E, max(1, int(y_l1 - y_l0)))
-
-            # لبهٔ راست — بخش عمودی رأس‌های ۱۷→۰
-            x_r = P[17][0]; y_r0, y_r1 = P[17][1], P[0][1]
-            g["right"].setGeometry(int(x_r - half), int(y_r0), E, max(1, int(y_r1 - y_r0)))
-
-            # لبهٔ بالا — بلندترین پارهٔ افقی بالا (رأس‌های ۳→۴)
-            y_t = P[3][1]; x_t0, x_t1 = P[4][0], P[3][0]
-            g["top"].setGeometry(int(x_t0), int(y_t - half), max(1, int(x_t1 - x_t0)), E)
-
-            # لبهٔ پایین — بلندترین پارهٔ افقی پایین (رأس‌های ۱۱→۱۲)
-            y_b = P[11][1]; x_b0, x_b1 = P[11][0], P[12][0]
-            g["bottom"].setGeometry(int(x_b0), int(y_b - half), max(1, int(x_b1 - x_b0)), E)
-
-            # گوشه‌ها — روی رأس‌های اریب اصلی، برای تغییر‌سایز قطری
-            g["top-left"].setGeometry(int(P[4][0] - half), int(P[3][1] - half), E, E)
-            g["top-right"].setGeometry(int(P[2][0] - half), int(P[2][1] - half), E, E)
-            g["bottom-left"].setGeometry(int(P[9][0] - half), int(P[9][1] - half), E, E)
-            g["bottom-right"].setGeometry(int(P[13][0] - half), int(P[13][1] - half), E, E)
-
-            for _w in g.values():
-                _w.raise_()
-        except Exception:
-            pass
+        return _tv_ui.rect_grips(self)
 
     def _rsz_begin(self, direction, global_pos):
         """شروع مشترک تغییر‌سایز — هم از گیره‌های لبه و هم از خودِ نوار قابل فراخوانی است."""
@@ -22091,6 +21933,7 @@ class _FloatingControlBar(QWidget):
         """label افقی عنوان (نام Movies/کانال) را در ناحیه سبز (زیر transport) قرار می‌دهد.
         در نسخه‌ی نیم‌صفحه (پنجره کوچک) این ردیف (و لینک زیرش) ۲۰٪ ارتفاع
         نوار بالاتر از موقعیت معمول قرار می‌گیرد — طبق درخواست کاربر."""
+        if getattr(self, '_tv_transport_done', False): return _tv_ui.reflow_transport(self)
         try:
             if not hasattr(self, '_htitle'):
                 return
@@ -22135,6 +21978,7 @@ class _FloatingControlBar(QWidget):
         کادر/پس‌زمینه، به داخل ستون آیکون‌های سمت چپ (_btn_col_lay) منتقل شده
         و موقعیتش را همان چیدمان (کنار CC/📐/⏺/🎵) مدیریت می‌کند. این تابع
         فقط برای سازگاری با فراخوانی‌های قدیمی نگه داشته شده و کاری نمی‌کند."""
+        if getattr(self, '_tv_transport_done', False): return _tv_ui.reflow_transport(self)
         try:
             if not hasattr(self, '_clock_lbl'):
                 return
@@ -22145,6 +21989,7 @@ class _FloatingControlBar(QWidget):
 
     def _reposition_lbl_url(self):
         """لینک دائمی را دقیقاً زیر _htitle قرار می‌دهد."""
+        if getattr(self, '_tv_transport_done', False): return _tv_ui.reflow_transport(self)
         try:
             if not hasattr(self, '_lbl_url'):
                 return
@@ -22181,6 +22026,7 @@ class _FloatingControlBar(QWidget):
         """عرض ناحیه thumbnail، لوگو و ستون عنوان عمودی را با self._ui_scale
         بازاندازه می‌کند تا نسبت لوگو به کل نوار در هر عرضی مثل سایز طراحی
         (۸۶۰px) بماند — نه بزرگ‌تر/شلوغ‌تر در نوارهای باریک‌تر."""
+        if getattr(self, '_tv_transport_done', False): return _tv_ui.reflow_transport(self)
         try:
             if not hasattr(self, '_thumb_wrap'):
                 return
@@ -22206,6 +22052,7 @@ class _FloatingControlBar(QWidget):
 
     def _reposition_btn_col(self):
         """ستون ۴ دکمه را ۱۷۴px (۶۰٪ از ۲۹۰px) به چپ از موقعیت مرکزی قبلی قرار می‌دهد."""
+        if getattr(self, '_tv_transport_done', False): return _tv_ui.reflow_transport(self)
         try:
             if not hasattr(self, '_btn_col_w'):
                 return
@@ -22230,6 +22077,7 @@ class _FloatingControlBar(QWidget):
         """اسلایدر audio (🔊) — طبق درخواست کاربر از سمت چپ محل قبلی دکمه audio
         به سمت راست آن (بعد از درز کپ لوگو) منتقل شد.
         """
+        if getattr(self, '_tv_transport_done', False): return _tv_ui.reflow_transport(self)
         try:
             if not hasattr(self, '_vol_col_w'):
                 return
@@ -22247,6 +22095,7 @@ class _FloatingControlBar(QWidget):
     def _reposition_img_panel(self):
         """پنل Settings تصویر (☀ ◑ 🌈 γ 🎨) — دائمی و کوچک، درست زیر seek bar/transport،
         هم‌راستا با آن‌ها، طبق درخواست کاربر."""
+        if getattr(self, '_tv_transport_done', False): return _tv_ui.reflow_transport(self)
         try:
             if not hasattr(self, '_img_panel'):
                 return
@@ -22277,6 +22126,7 @@ class _FloatingControlBar(QWidget):
 
     def _reposition_seek(self):
         """سیک‌بار را دقیقاً روی خط سبز (لبه بالای پنل اصلی، y≈10%H) قرار می‌دهد."""
+        if getattr(self, '_tv_transport_done', False): return _tv_ui.reflow_transport(self)
         try:
             if not hasattr(self, '_seek_container'):
                 return
@@ -22294,6 +22144,7 @@ class _FloatingControlBar(QWidget):
 
     def _reposition_transport(self):
         """ردیف دکمه‌های پخش را دقیقاً زیر seek bar قرار می‌دهد."""
+        if getattr(self, '_tv_transport_done', False): return _tv_ui.reflow_transport(self)
         try:
             if not hasattr(self, '_transport_container'):
                 return
@@ -22360,7 +22211,7 @@ class _FloatingControlBar(QWidget):
         # می‌زد؛ با کف کوچک‌تر همه در فضای موجود جا می‌شوند ──────────────
         _COL_MIN = 14
 
-        self._bsub = QPushButton("CC"); self._bsub.setFixedSize(26, 22)
+        self._bsub = _tv_ui.TVPushButton("CC"); self._bsub.setFixedSize(26, 22)
         self._bsub.setToolTip("Subtitle — select or load")
         def _bsub_style(s):
             r = max(1, round(10 * s)); f = max(7, round(8 * s))
@@ -22378,7 +22229,7 @@ class _FloatingControlBar(QWidget):
         self._basp.clicked.connect(self._cycle_asp)
         _btn_col.addWidget(self._basp)
 
-        self._brec = QPushButton("⏺"); self._brec.setFixedSize(26, 26)
+        self._brec = _tv_ui.TVPushButton("⏺"); self._brec.setFixedSize(26, 26)
         self._brec.setToolTip("Start / Stop recording  [R]")
         def _brec_style(s):
             r = max(6, round(9 * s)); f = max(9, round(12 * s))
@@ -22493,7 +22344,7 @@ class _FloatingControlBar(QWidget):
         _vol_lay.setContentsMargins(2, 6, 2, 6)
         _vol_lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self._lv = QLabel("🔊")
+        self._lv = _tv_ui.TVLabel("🔊")
         def _lv_style(s):
             f = max(7, round(10 * s))
             return f"color:#14367D;font-size:{f}px;background:transparent;"
@@ -22561,7 +22412,7 @@ class _FloatingControlBar(QWidget):
         # ── Row 1: عنوان + نشانگرها + دکمه‌های کوچک ─────────────────────────
         r1 = QHBoxLayout(); r1.setSpacing(5)
 
-        self._title = QLabel("—")
+        self._title = _tv_ui.TVLabel("—")
         self._title.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self._title.setStyleSheet(
             "color:#14367D;font-size:12px;font-weight:600;"
@@ -22569,7 +22420,7 @@ class _FloatingControlBar(QWidget):
         self._title.setCursor(Qt.CursorShape.SizeAllCursor)
         self._title.hide()   # عنوان از ردیف بالا حذف شد — نمایش عمودی در پنل چپ
 
-        self._ts_badge = QLabel("⏺ REC")
+        self._ts_badge = _tv_ui.TVLabel("⏺ REC")
         self._ts_badge.setStyleSheet(
             "background:rgba(210,40,40,175);color:#fff;border-radius:5px;"
             "padding:1px 6px;font-size:9px;font-weight:bold;")
@@ -22610,7 +22461,7 @@ class _FloatingControlBar(QWidget):
         _sc_lay.addWidget(self._ltot)
 
         # ── LIVE button — تعریف پیش از transport container ──────────────────────
-        self._blive = QPushButton("● LIVE"); self._blive.setMaximumWidth(70)
+        self._blive = _tv_ui.TVPushButton("● LIVE"); self._blive.setMaximumWidth(70)
         def _blive_style(s):
             f = max(7, round(9 * s)); r = max(6, round(11 * s))
             pad = max(3, round(7 * s))
@@ -22641,7 +22492,7 @@ class _FloatingControlBar(QWidget):
         self._bb.clicked.connect(lambda: self._seek_d(-5_000))
         _tc_lay.addWidget(self._bb)
 
-        self._bplay = QPushButton("⏸"); self._bplay.setFixedSize(32, 32)
+        self._bplay = _tv_ui.TVPushButton("⏸"); self._bplay.setFixedSize(32, 32)
         def _bplay_style(s):
             r = max(10, round(16 * s)); f = max(13, round(15 * s))
             return (
@@ -22672,7 +22523,7 @@ class _FloatingControlBar(QWidget):
             pass
         self._autoplay_enabled = _saved_ap
         self._autoplay_triggered = False
-        self._bautoplay = QPushButton("🔁"); self._bautoplay.setFixedSize(26, 26)
+        self._bautoplay = _tv_ui.TVPushButton("🔁"); self._bautoplay.setFixedSize(26, 26)
         self._bautoplay.setCheckable(True); self._bautoplay.setChecked(_saved_ap)
         self._bautoplay.setToolTip("Auto-play")
         def _bautoplay_style(s):
@@ -22690,7 +22541,7 @@ class _FloatingControlBar(QWidget):
         _tc_lay.addWidget(self._bautoplay)
 
         # ── جداکننده ─────────────────────────────────────────────────────────
-        _sub_sep = QLabel("│"); _sub_sep.setStyleSheet(
+        _sub_sep = _tv_ui.TVLabel("│"); _sub_sep.setStyleSheet(
             "color:rgba(66,133,244,40);font-size:16px;background:transparent;")
         _tc_lay.addWidget(_sub_sep)
 
@@ -22752,7 +22603,7 @@ class _FloatingControlBar(QWidget):
         # CC / 🎵 / 📐 به کپ چپ (thumb_wrap) منتقل شدند — اینجا تعریف نمی‌شوند
 
         # ── تعریف _bspeed و _bpip — به r3 (ناحیه سبز) منتقل شدند ────────────
-        self._bspeed = QPushButton("1×"); self._bspeed.setFixedSize(30, 20)
+        self._bspeed = _tv_ui.TVPushButton("1×"); self._bspeed.setFixedSize(30, 20)
         self._bspeed.setToolTip("Playback speed")
         def _bspeed_style(s):
             r = max(1, round(9 * s)); f = max(8, round(10 * s))
@@ -22777,7 +22628,7 @@ class _FloatingControlBar(QWidget):
 
         # ── Row 2: حذف شد — اسلایدر audio به ستون چپ منتقل شد ─────────────────
         # stub های مورد نیاز برای سازگاری با کدهای دیگر
-        self._bosd = QPushButton(); self._bosd.hide()
+        self._bosd = _tv_ui.TVPushButton(); self._bosd.hide()
 
         # ── Row 3 (پایین): کنترل پخش + ابزارها + سرعت + PiP + fullscreen ──────
         r_bottom = QHBoxLayout(); r_bottom.setSpacing(0 if self._fixed_scale is not None else 2)
@@ -22799,13 +22650,13 @@ class _FloatingControlBar(QWidget):
         r_bottom.addWidget(self._bpip)
         r_bottom.addWidget(_sep())
 
-        self._bfs_btn = QPushButton(); self._bfs_btn.hide()  # حذف شد
+        self._bfs_btn = _tv_ui.TVPushButton(); self._bfs_btn.hide()  # حذف شد
 
         # ── 🎛 Equalizer و 🎨 Video filters — طبق درخواست کاربر از نوار حذف شدند ──
-        self._beq = QPushButton(); self._beq.hide()
-        self._bvf = QPushButton(); self._bvf.hide()
+        self._beq = _tv_ui.TVPushButton(); self._beq.hide()
+        self._bvf = _tv_ui.TVPushButton(); self._bvf.hide()
 
-        self._binfo = QPushButton(); self._binfo.hide()   # حذف شد — لینک دائماً زیر نام فایل نمایش داده می‌شود
+        self._binfo = _tv_ui.TVPushButton(); self._binfo.hide()   # حذف شد — لینک دائماً زیر نام فایل نمایش داده می‌شود
 
         self._bshot = self._btn("📸", "Screenshot  [S]", 22)
         self._bshot.clicked.connect(self._do_screenshot)
@@ -22905,13 +22756,13 @@ class _FloatingControlBar(QWidget):
             _add_readability_glow(lb)
             return lb
         def _img_div():
-            d = QLabel("│")
+            d = _tv_ui.TVLabel("│")
             d.setStyleSheet("color:rgba(255,255,255,160);font-size:11px;background:transparent;")
             _add_readability_glow(d)
             return d
         def _mkrst(tip):
             _bw = max(9, round(18 * _panel_shrink)); _bh = max(9, round(16 * _panel_shrink))
-            b = QPushButton("↺"); b.setFixedSize(_bw, _bh)
+            b = _tv_ui.TVPushButton("↺"); b.setFixedSize(_bw, _bh)
             b.setToolTip(tip)
             def _rst_style(s):
                 r = max(1, round(3 * s)); f = max(7, round(9 * s))
@@ -23013,7 +22864,7 @@ class _FloatingControlBar(QWidget):
 
         # ── پنل اطلاعات لینک — حذف شد؛ dummy برای جلوگیری از خطا ──────────────
         self._info_panel = QWidget(); self._info_panel.hide()
-        self._info_lbl = QLabel("—"); self._info_lbl.hide()   # dummy — لینک در _lbl_url نمایش داده می‌شود
+        self._info_lbl = _tv_ui.TVLabel("—"); self._info_lbl.hide()   # dummy — لینک در _lbl_url نمایش داده می‌شود
 
         # ── لینک دائمی — overlay زیر _htitle (قابل انتخاب با ماوس) ────────────
         self._lbl_url = QLabel("", self)
@@ -23050,10 +22901,10 @@ class _FloatingControlBar(QWidget):
         QTimer.singleShot(0, self._reposition_lbl_url)
 
         # ── داده‌های سیگنال (نگه‌دارنده، بدون layout مستقیم) ─────────────────
-        self._sr_res    = QLabel("📺  —"); self._sr_vcodec = QLabel("🎥  —")
-        self._sr_audio  = QLabel("🔊  —"); self._sr_fps    = QLabel("🎬  —")
-        self._sr_bw     = QLabel("⚡  —"); self._sr_loss   = QLabel("📉  —")
-        self._sr_buf    = QLabel("📦  —")
+        self._sr_res    = _tv_ui.TVLabel("📺  —"); self._sr_vcodec = _tv_ui.TVLabel("🎥  —")
+        self._sr_audio  = _tv_ui.TVLabel("🔊  —"); self._sr_fps    = _tv_ui.TVLabel("🎬  —")
+        self._sr_bw     = _tv_ui.TVLabel("⚡  —"); self._sr_loss   = _tv_ui.TVLabel("📉  —")
+        self._sr_buf    = _tv_ui.TVLabel("📦  —")
 
         self._sig_timer = QTimer(self); self._sig_timer.setInterval(2000)
         self._sig_timer.timeout.connect(self._refresh_signal)
@@ -23067,7 +22918,7 @@ class _FloatingControlBar(QWidget):
         QTimer.singleShot(0, self._reposition_vinfo)
 
         # ── label افقی عنوان — ناحیه سبز (زیر transport، وسط پنل) ──────────────
-        self._htitle = QLabel("—", self)
+        self._htitle = _tv_ui.TVLabel("—", self)
         self._htitle.setWordWrap(False)
         self._htitle.setTextFormat(Qt.TextFormat.PlainText)
         # ۵۰٪ بزرگ‌تر طبق درخواست کاربر (قبلاً ۱۰px بود) — فقط روی نوار
@@ -23799,22 +23650,22 @@ class _FloatingControlBar(QWidget):
             "QLabel{color:#202020;background:transparent;border:none;"
             "font-size:12px;font-family:'Google Sans','Segoe UI',sans-serif;}")
         lay = QVBoxLayout(dlg); lay.setContentsMargins(18, 14, 18, 14); lay.setSpacing(10)
-        hdr = QLabel("⏰  Playback will stop after:")
+        hdr = _tv_ui.TVLabel("⏰  Playback will stop after:")
         hdr.setAlignment(Qt.AlignmentFlag.AlignCenter)
         hdr.setStyleSheet("color:#202020;font-size:13px;font-weight:600;background:transparent;border:none;")
         lay.addWidget(hdr)
         row = QHBoxLayout(); row.setSpacing(6)
         for mins in [15, 30, 45, 60, 90]:
-            b = QPushButton(f"{mins}m")
+            b = _tv_ui.TVPushButton(f"{mins}m")
             b.clicked.connect(lambda _, m=mins: (self._set_sleep(m), dlg.accept()))
             row.addWidget(b)
         lay.addLayout(row)
         if getattr(self, '_sleep_timer', None) and self._sleep_timer.isActive():
             rem_min = max(0, self._sleep_timer.remainingTime() // 60000)
-            bc = QPushButton(f"❌ Cancel active timer  (remaining: {rem_min}m)")
+            bc = _tv_ui.TVPushButton(f"❌ Cancel active timer  (remaining: {rem_min}m)")
             bc.clicked.connect(lambda: (self._cancel_sleep(), dlg.accept()))
             lay.addWidget(bc)
-        bcl = QPushButton("Close"); bcl.clicked.connect(dlg.reject); lay.addWidget(bcl)
+        bcl = _tv_ui.TVPushButton("Close"); bcl.clicked.connect(dlg.reject); lay.addWidget(bcl)
         dlg.adjustSize(); dlg.exec()
 
     def _set_sleep(self, minutes: int):
@@ -23903,7 +23754,7 @@ class _FloatingControlBar(QWidget):
             #  با سایز واقعی لوگوهای تصویری همخوانی نداشته باشد)
             _fb_emoji = _get_channel_fallback_emoji(self._ch) if ch_type == "live" else "🎬"
             _sz = self._logo.width() or int(52 * 3.24)
-            self._logo.setPixmap(_emoji_to_pixmap(_fb_emoji, _sz))
+            self._logo.setPixmap(_tv_ui.catalog_fallback(ch_type,self._ch,_sz).pixmap(_sz,_sz))
 
     def _probe_net_speed_async(self):
         """اندازه‌گیری سرعت اینترنت از طریق سرور CDN خنثی Cloudflare.
@@ -24278,7 +24129,7 @@ class _FloatingControlBar(QWidget):
         menu.addSection("Subtitle Delay")
         dw = QWidget(); dl = QHBoxLayout(dw); dl.setContentsMargins(8, 3, 8, 3); dl.setSpacing(6)
         def _mk_db(txt, delta):
-            b = QPushButton(txt); b.setFixedHeight(24)
+            b = _tv_ui.TVPushButton(txt); b.setFixedHeight(24)
             b.setStyleSheet(
                 "QPushButton{background:rgba(248,251,255,148);border:1px solid rgba(66,133,244,55);"
                 "border-radius:8px;color:#14367D;font-size:11px;padding:0 10px;}"
@@ -24687,11 +24538,11 @@ class _SignalInfoOverlay(QWidget):
         lay.setContentsMargins(12, 8, 12, 8)
         lay.setSpacing(2)
         _ls = "color:#8AB4F8;background:transparent;border:none;font-size:11px;font-family:'Consolas','Courier New',monospace;"
-        self._lbl_res  = QLabel("📺 —"); self._lbl_res.setStyleSheet(_ls); lay.addWidget(self._lbl_res)
-        self._lbl_bw   = QLabel("⚡ —"); self._lbl_bw.setStyleSheet(_ls);  lay.addWidget(self._lbl_bw)
-        self._lbl_fps  = QLabel("🎬 —"); self._lbl_fps.setStyleSheet(_ls); lay.addWidget(self._lbl_fps)
-        self._lbl_loss = QLabel("📉 —"); self._lbl_loss.setStyleSheet(_ls);lay.addWidget(self._lbl_loss)
-        self._lbl_buf  = QLabel("📦 —"); self._lbl_buf.setStyleSheet(_ls); lay.addWidget(self._lbl_buf)
+        self._lbl_res  = _tv_ui.TVLabel("📺 —"); self._lbl_res.setStyleSheet(_ls); lay.addWidget(self._lbl_res)
+        self._lbl_bw   = _tv_ui.TVLabel("⚡ —"); self._lbl_bw.setStyleSheet(_ls);  lay.addWidget(self._lbl_bw)
+        self._lbl_fps  = _tv_ui.TVLabel("🎬 —"); self._lbl_fps.setStyleSheet(_ls); lay.addWidget(self._lbl_fps)
+        self._lbl_loss = _tv_ui.TVLabel("📉 —"); self._lbl_loss.setStyleSheet(_ls);lay.addWidget(self._lbl_loss)
+        self._lbl_buf  = _tv_ui.TVLabel("📦 —"); self._lbl_buf.setStyleSheet(_ls); lay.addWidget(self._lbl_buf)
         self._mp = None
         self._timer = QTimer(self); self._timer.setInterval(1500)
         self._timer.timeout.connect(self._refresh)
@@ -25842,8 +25693,8 @@ class ThemeDialog(QDialog):
         lay = QVBoxLayout(p); lay.setContentsMargins(20, 20, 20, 20); lay.setSpacing(12)
 
         h = QHBoxLayout()
-        t = QLabel("🎨 Select Theme"); t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
-        cb = QPushButton("✕"); cb.setFixedSize(28, 28)
+        t = _tv_ui.TVLabel("🎨 Select Theme"); t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject)
         h.addWidget(t); h.addStretch(); h.addWidget(cb)
@@ -25857,15 +25708,15 @@ class ThemeDialog(QDialog):
             self.lw.addItem(it)
         lay.addWidget(self.lw, 1)
 
-        note = QLabel("⚠ The theme is applied immediately and persists after restart.")
+        note = _tv_ui.TVLabel("⚠ The theme is applied immediately and persists after restart.")
         note.setStyleSheet("color:rgba(251,188,5,180);font-size:11px;"); note.setWordWrap(True)
         lay.addWidget(note)
 
         btns = QHBoxLayout()
-        btn_a = QPushButton("✅ Apply Theme")
+        btn_a = _tv_ui.TVPushButton("✅ Apply Theme")
         btn_a.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
         btn_a.clicked.connect(self._apply)
-        btn_c = QPushButton("Close"); btn_c.clicked.connect(self.reject)
+        btn_c = _tv_ui.TVPushButton("Close"); btn_c.clicked.connect(self.reject)
         btns.addWidget(btn_a); btns.addStretch(); btns.addWidget(btn_c)
         lay.addLayout(btns)
 
@@ -25958,9 +25809,9 @@ class WatchHistoryDialog(QDialog):
         lay = QVBoxLayout(p); lay.setContentsMargins(20, 20, 20, 20); lay.setSpacing(12)
 
         h = QHBoxLayout()
-        t = QLabel("📜 Watch History"); t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
-        btn_clear = QPushButton("🗑 Clear All"); btn_clear.clicked.connect(self._clear_all)
-        cb = QPushButton("✕"); cb.setFixedSize(28, 28)
+        t = _tv_ui.TVLabel("📜 Watch History"); t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
+        btn_clear = _tv_ui.TVPushButton("🗑 Clear All"); btn_clear.clicked.connect(self._clear_all)
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject)
         h.addWidget(t); h.addStretch(); h.addWidget(btn_clear); h.addWidget(cb)
@@ -25974,10 +25825,10 @@ class WatchHistoryDialog(QDialog):
         lay.addWidget(self.lw, 1)
 
         btns = QHBoxLayout()
-        btn_play = QPushButton("▶ Play")
+        btn_play = _tv_ui.TVPushButton("▶ Play")
         btn_play.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
         btn_play.clicked.connect(self._play_selected)
-        btn_del = QPushButton("🗑 Delete"); btn_del.clicked.connect(self._delete_selected)
+        btn_del = _tv_ui.TVPushButton("🗑 Delete"); btn_del.clicked.connect(self._delete_selected)
         btns.addWidget(btn_play); btns.addWidget(btn_del)
         lay.addLayout(btns)
 
@@ -26095,8 +25946,8 @@ class StatsDialog(QDialog):
         lay = QVBoxLayout(p); lay.setContentsMargins(20, 20, 20, 20); lay.setSpacing(12)
 
         h = QHBoxLayout()
-        t = QLabel("📊 Watch Stats"); t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
-        cb = QPushButton("✕"); cb.setFixedSize(28, 28)
+        t = _tv_ui.TVLabel("📊 Watch Stats"); t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject)
         h.addWidget(t); h.addStretch(); h.addWidget(cb); lay.addLayout(h)
@@ -26114,7 +25965,7 @@ class StatsDialog(QDialog):
             vb.addWidget(lbl); vb.addWidget(val_lbl); sl.addLayout(vb); sl.addStretch()
         lay.addWidget(summary)
 
-        lay.addWidget(QLabel("🏆 Most watched channels:"))
+        lay.addWidget(_tv_ui.TVLabel("🏆 Most watched channels:"))
         lw = QListWidget()
         for i, (name, secs) in enumerate(stats_mgr.get_top_channels(15), 1):
             h2, m2 = divmod(secs // 60, 60)
@@ -26122,7 +25973,7 @@ class StatsDialog(QDialog):
         lay.addWidget(lw, 1)
         # دکمه‌های عملیات
         btns = QHBoxLayout()
-        btn_sched = QPushButton("📅 Auto Record from EPG")
+        btn_sched = _tv_ui.TVPushButton("📅 Auto Record from EPG")
         btn_sched.setStyleSheet("background:rgba(234,67,53,35);border-color:rgba(234,67,53,80);")
         btn_sched.setToolTip("Schedule recording based on EPG program (current or next)")
         btn_sched.setEnabled(bool(epg_mgr and channel_name))
@@ -26150,7 +26001,7 @@ class StatsDialog(QDialog):
                 f"برنامه: {prog.get('title','')}\nشروع: {dt_s.strftime('%H:%M')}  —  {dur_min} min")
         btn_sched.clicked.connect(_do_epg_sched)
         btns.addWidget(btn_sched)
-        btn_c = QPushButton("Close"); btn_c.clicked.connect(self.accept)
+        btn_c = _tv_ui.TVPushButton("Close"); btn_c.clicked.connect(self.accept)
         btns.addStretch(); btns.addWidget(btn_c)
         lay.addLayout(btns)
 
@@ -26250,9 +26101,9 @@ class BandwidthStatsDialog(QDialog):
 
         # ── هدر ──────────────────────────────────────────────────────────────
         h = QHBoxLayout()
-        t = QLabel("📶 Bandwidth Stats")
+        t = _tv_ui.TVLabel("📶 Bandwidth Stats")
         t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
-        cb = QPushButton("✕"); cb.setFixedSize(28, 28)
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
         cb.setStyleSheet(
             "QPushButton{background:rgba(220,55,55,60);border-radius:14px;}"
             "QPushButton:hover{background:rgba(220,55,55,150);}")
@@ -26275,7 +26126,7 @@ class BandwidthStatsDialog(QDialog):
 
         # نمودار خطی
         right = QVBoxLayout()
-        self._chart_title = QLabel("—")
+        self._chart_title = _tv_ui.TVLabel("—")
         self._chart_title.setStyleSheet(
             "font-size:12px;color:#1A4FBF;font-weight:600;")
         right.addWidget(self._chart_title)
@@ -26296,7 +26147,7 @@ class BandwidthStatsDialog(QDialog):
         inner.addLayout(content, 1)
 
         # دکمه Close
-        btn_c = QPushButton("Close"); btn_c.clicked.connect(self.accept)
+        btn_c = _tv_ui.TVPushButton("Close"); btn_c.clicked.connect(self.accept)
         inner.addWidget(btn_c)
 
         # پر کردن لیست
@@ -26498,8 +26349,8 @@ class ScheduleDialog(QDialog):
         lay = QVBoxLayout(p); lay.setContentsMargins(20, 20, 20, 20); lay.setSpacing(12)
 
         h = QHBoxLayout()
-        t = QLabel("⏰ ضبط زمانبندی‌شده"); t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
-        cb = QPushButton("✕"); cb.setFixedSize(28, 28)
+        t = _tv_ui.TVLabel("⏰ ضبط زمانبندی‌شده"); t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject)
         h.addWidget(t); h.addStretch(); h.addWidget(cb); lay.addLayout(h)
@@ -26507,7 +26358,7 @@ class ScheduleDialog(QDialog):
         ff = QWidget()
         ff.setStyleSheet("background:rgba(66,133,244,8);border-radius:12px;border:1px solid rgba(66,133,244,25);")
         fl = QVBoxLayout(ff); fl.setContentsMargins(14, 14, 14, 14); fl.setSpacing(8)
-        fl.addWidget(QLabel("➕ افزودن ضبط جدید:"))
+        fl.addWidget(_tv_ui.TVLabel("➕ افزودن ضبط جدید:"))
         self.inp_name = QLineEdit(); self.inp_name.setPlaceholderText("نام کانال / برنامه")
         if current_channel: self.inp_name.setText(current_channel.get("name",""))
         fl.addWidget(self.inp_name)
@@ -26521,17 +26372,17 @@ class ScheduleDialog(QDialog):
         dur_r = QHBoxLayout(); dur_r.addWidget(QLabel("مدت (min):"))
         self.spin_dur = QSpinBox(); self.spin_dur.setRange(1, 360); self.spin_dur.setValue(60)
         dur_r.addWidget(self.spin_dur); fl.addLayout(dur_r)
-        btn_add = QPushButton("➕ Add")
+        btn_add = _tv_ui.TVPushButton("➕ Add")
         btn_add.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
         btn_add.clicked.connect(self._add); fl.addWidget(btn_add)
         lay.addWidget(ff)
 
-        lay.addWidget(QLabel("📋 برنامه‌های ضبط:"))
+        lay.addWidget(_tv_ui.TVLabel("📋 برنامه‌های ضبط:"))
         self.lw = QListWidget(); lay.addWidget(self.lw, 1)
 
         btns = QHBoxLayout()
-        btn_del = QPushButton("🗑 Delete"); btn_del.clicked.connect(self._del)
-        btn_c = QPushButton("Close"); btn_c.clicked.connect(self.accept)
+        btn_del = _tv_ui.TVPushButton("🗑 Delete"); btn_del.clicked.connect(self._del)
+        btn_c = _tv_ui.TVPushButton("Close"); btn_c.clicked.connect(self.accept)
         btns.addWidget(btn_del); btns.addStretch(); btns.addWidget(btn_c); lay.addLayout(btns)
         self._refresh()
 
@@ -26580,8 +26431,9 @@ class EPGFetchWorker(QObject):
             epg: dict = {}
             for prog in root.findall('programme'):
                 ch_id = prog.get('channel','')
-                start = prog.get('start','')[:12]
-                stop  = prog.get('stop','')[:12]
+                start = _tv_ui.normalize_xmltv_time(prog.get('start',''))
+                stop  = _tv_ui.normalize_xmltv_time(prog.get('stop',''))
+                if not start or not stop: continue
                 title_el = prog.find('title'); title = (title_el.text or '') if title_el is not None else ''
                 desc_el  = prog.find('desc');  desc  = (desc_el.text  or '') if desc_el  is not None else ''
                 if ch_id not in epg: epg[ch_id] = []
@@ -26682,7 +26534,7 @@ class EPGChannelDialog(QDialog):
 
         h = QHBoxLayout()
         t = QLabel(f"📺 {channel_name}"); t.setStyleSheet("font-size:14px;font-weight:bold;color:#4285F4;")
-        cb = QPushButton("✕"); cb.setFixedSize(28, 28)
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject)
         h.addWidget(t); h.addStretch(); h.addWidget(cb); lay.addLayout(h)
@@ -26694,7 +26546,7 @@ class EPGChannelDialog(QDialog):
             cf = QWidget()
             cf.setStyleSheet("background:rgba(66,133,244,15);border-radius:10px;border:1px solid rgba(66,133,244,40);")
             cfl = QVBoxLayout(cf); cfl.setContentsMargins(12,10,12,10)
-            cfl.addWidget(QLabel("▶ در حال پخش:"))
+            cfl.addWidget(_tv_ui.TVLabel("▶ در حال پخش:"))
             lbl = QLabel(f"  {cur.get('title','')}"); lbl.setStyleSheet("font-size:15px;font-weight:bold;color:#fff;")
             cfl.addWidget(lbl)
             if cur.get('desc'): cfl.addWidget(QLabel(f"  {cur['desc'][:140]}"))
@@ -26705,7 +26557,7 @@ class EPGChannelDialog(QDialog):
             lay.addWidget(nl)
 
         if not cur and not nxt:
-            lay.addWidget(QLabel("⚠ اطلاعات EPG یافت نشد.\nدر Settings، آدرس EPG را وارد و بارگذاری کنید."))
+            lay.addWidget(_tv_ui.TVLabel("⚠ اطلاعات EPG یافت نشد.\nدر Settings، آدرس EPG را وارد و بارگذاری کنید."))
 
         lay.addWidget(QLabel("برنامه‌های Today:"))
         lw = QListWidget()
@@ -26715,7 +26567,7 @@ class EPGChannelDialog(QDialog):
                 start = pr['start'][8:10] + ":" + pr['start'][10:12]
                 lw.addItem(QListWidgetItem(f"  {start}  —  {pr.get('title','')}"))
         lay.addWidget(lw, 1)
-        btn_c = QPushButton("Close"); btn_c.clicked.connect(self.accept); lay.addWidget(btn_c)
+        btn_c = _tv_ui.TVPushButton("Close"); btn_c.clicked.connect(self.accept); lay.addWidget(btn_c)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -26757,15 +26609,15 @@ class EPGTimelineDialog(QDialog):
         outer = QVBoxLayout(self); outer.setContentsMargins(0,0,0,0); outer.addWidget(p)
         lay = QVBoxLayout(p); lay.setContentsMargins(16,14,16,14); lay.setSpacing(10)
         hdr = QHBoxLayout()
-        lbl_t = QLabel("📅 راهنمای برنامه TV (EPG Timeline)")
+        lbl_t = _tv_ui.TVLabel("📅 راهنمای برنامه TV (EPG Timeline)")
         lbl_t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
         hdr.addWidget(lbl_t); hdr.addStretch()
-        self._bt = QPushButton("Today"); self._bt.setCheckable(True); self._bt.setChecked(True)
-        self._bm = QPushButton("فردا");  self._bm.setCheckable(True)
+        self._bt = _tv_ui.TVPushButton("Today"); self._bt.setCheckable(True); self._bt.setChecked(True)
+        self._bm = _tv_ui.TVPushButton("فردا");  self._bm.setCheckable(True)
         self._bt.clicked.connect(lambda: self._set_day(0))
         self._bm.clicked.connect(lambda: self._set_day(1))
-        btn_now = QPushButton("⏱ Now"); btn_now.clicked.connect(self._scroll_now)
-        cb = QPushButton("✕"); cb.setFixedSize(28,28)
+        btn_now = _tv_ui.TVPushButton("⏱ Now"); btn_now.clicked.connect(self._scroll_now)
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28,28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject)
         for b in (self._bt, self._bm, btn_now, cb): hdr.addWidget(b)
@@ -26820,7 +26672,7 @@ class EPGTimelineDialog(QDialog):
         now_day = (datetime.date.today()+datetime.timedelta(days=self._day)).strftime("%Y%m%d")
         for ri, ch in enumerate(self._chs):
             y=ri*self._ROW_H; ch_name=ch.get("name","")
-            cb=QPushButton(ch_name[:22], self._ch_col_w)
+            cb=_tv_ui.TVPushButton(ch_name[:22], self._ch_col_w)
             cb.setGeometry(0,y,self._CH_W-2,self._ROW_H-1)
             cb.setStyleSheet("QPushButton{background:rgba(255,255,255,5);color:rgba(215,230,255,210);"
                 "border:none;border-bottom:1px solid rgba(255,255,255,8);"
@@ -26829,7 +26681,7 @@ class EPGTimelineDialog(QDialog):
             _c=ch; cb.clicked.connect(lambda _,c=_c: self._play_ch(c)); cb.show()
             progs=[p for p in self._epg.get_programs(ch_name) if p.get("start","")[:8]==now_day]
             if not progs:
-                bar=QLabel("—",self._canvas)
+                bar=_tv_ui.TVLabel("—",self._canvas)
                 bar.setGeometry(0,y,total_w,self._ROW_H-1)
                 bar.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 bar.setStyleSheet("background:rgba(255,255,255,3);color:rgba(138,180,248,50);"
@@ -26849,7 +26701,7 @@ class EPGTimelineDialog(QDialog):
                     col="rgba(66,133,244,55)" if is_cur else "rgba(255,255,255,7)"
                     brd="rgba(66,133,244,200)" if is_cur else "rgba(255,255,255,14)"
                     title=prog.get("title","")
-                    btn=QPushButton(title[:40] if px_w>60 else "",self._canvas)
+                    btn=_tv_ui.TVPushButton(title[:40] if px_w>60 else "",self._canvas)
                     btn.setGeometry(px_x+1,y+1,px_w-2,self._ROW_H-3)
                     btn.setStyleSheet(f"QPushButton{{background:{col};color:rgba(215,230,255,210);"
                         f"border:1px solid {brd};border-radius:4px;font-size:10px;text-align:left;padding-left:4px;}}"
@@ -26919,7 +26771,7 @@ _PIP_STYLE = (
 )
 
 def _pip_close_btn(size=22):
-    b = QPushButton("✕"); b.setFixedSize(size, size)
+    b = _tv_ui.TVPushButton("✕"); b.setFixedSize(size, size)
     b.setStyleSheet(
         f"QPushButton{{background:rgba(220,50,50,160);color:#fff;"
         f"border-radius:{size//2}px;border:none;font-size:10px;font-weight:bold;}}"
@@ -26957,7 +26809,7 @@ class _PiPChannelPicker(QWidget):
         lr = QHBoxLayout(); lr.setSpacing(6)
         self._url_edit = QLineEdit()
         self._url_edit.setPlaceholderText("▶  پخش از لینک:  https://  یا  rtsp://  …")
-        btn_url = QPushButton("▶ Play")
+        btn_url = _tv_ui.TVPushButton("▶ Play")
         btn_url.setFixedWidth(64)
         btn_url.clicked.connect(self._play_url)
         lr.addWidget(self._url_edit, 1); lr.addWidget(btn_url)
@@ -27004,7 +26856,7 @@ class _PiPChannelPicker(QWidget):
 
             # نوار بازگشت
             nav = QHBoxLayout()
-            btn_back = QPushButton("← بازگشت به دسته‌ها")
+            btn_back = _tv_ui.TVPushButton("← بازگشت به دسته‌ها")
             btn_back.setStyleSheet(
                 "QPushButton{background:rgba(66,133,244,20);border:1px solid rgba(66,133,244,50);"
                 "border-radius:7px;color:#1A4FBF;font-size:11px;padding:4px 10px;}"
@@ -27033,7 +26885,7 @@ class _PiPChannelPicker(QWidget):
             self._tab_bar.addTab(stack, label)
 
         # ── دکمه انتخاب ─────────────────────────────────────────────────────
-        btn_ok = QPushButton("✔  انتخاب کانال")
+        btn_ok = _tv_ui.TVPushButton("✔  انتخاب کانال")
         btn_ok.setStyleSheet(
             "QPushButton{background:rgba(66,133,244,40);border:1px solid rgba(66,133,244,90);"
             "border-radius:8px;color:#1A4FBF;font-size:12px;padding:6px 14px;font-weight:600;}"
@@ -27194,13 +27046,13 @@ class PiPSingleWindow(QWidget):
                                    "background:transparent;border:none;")
         hl.addWidget(self._lbl_ch, 1)
 
-        btn_swap = QPushButton("🔄"); btn_swap.setFixedSize(44,44)
+        btn_swap = _tv_ui.TVPushButton("🔄"); btn_swap.setFixedSize(44,44)
         btn_swap.setToolTip("Change channel")
         btn_swap.setStyleSheet(self._BTN_SS_BIG.format(r=22))
         btn_swap.clicked.connect(lambda: self.change_channel_requested.emit(self))
         hl.addWidget(btn_swap)
 
-        btn_main = QPushButton("⇄"); btn_main.setFixedSize(44,44)
+        btn_main = _tv_ui.TVPushButton("⇄"); btn_main.setFixedSize(44,44)
         btn_main.setToolTip("جابه‌جایی با ویدیوی اصلی")
         btn_main.setStyleSheet(self._BTN_SS_BIG.format(r=22))
         btn_main.clicked.connect(lambda: self.become_main_requested.emit(self))
@@ -27223,7 +27075,7 @@ class PiPSingleWindow(QWidget):
         lay.addWidget(self._video, 1)
 
         # grip تغییر سایز
-        self._grip = QLabel("◢", self)
+        self._grip = _tv_ui.TVLabel("◢", self)
         self._grip.setStyleSheet(
             "color:rgba(255,255,255,55);font-size:11px;"
             "background:transparent;border:none;")
@@ -27365,10 +27217,10 @@ class _PiPManagerDialog(QDialog):
 
         # ── هدر ─────────────────────────────────────────────────────────────────
         h = QHBoxLayout()
-        t = QLabel("⧉  مدیریت PiP")
+        t = _tv_ui.TVLabel("⧉  مدیریت PiP")
         t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;"
                         "background:transparent;border:none;")
-        cb = QPushButton("✕"); cb.setFixedSize(28, 28)
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
         cb.setStyleSheet(
             "QPushButton{background:rgba(220,55,55,60);border-radius:14px;border:none;color:#fff;}"
             "QPushButton:hover{background:rgba(220,55,55,180);}")
@@ -27410,7 +27262,7 @@ class _PiPManagerDialog(QDialog):
         sep.setStyleSheet("background:rgba(66,133,244,40);max-height:1px;border:none;")
         t1.addWidget(sep)
 
-        sz_lbl = QLabel("↔  تغییر سایز همه پنجره‌ها:")
+        sz_lbl = _tv_ui.TVLabel("↔  تغییر سایز همه پنجره‌ها:")
         sz_lbl.setStyleSheet("color:#555;font-size:12px;font-weight:600;")
         t1.addWidget(sz_lbl)
 
@@ -27427,7 +27279,7 @@ class _PiPManagerDialog(QDialog):
         self._sz_val_lbl.setStyleSheet("color:#4285F4;font-size:11px;")
         t1.addWidget(self._sz_val_lbl)
 
-        self._btn_close_all = QPushButton("✕  بستن همه پنجره‌های PiP")
+        self._btn_close_all = _tv_ui.TVPushButton("✕  بستن همه پنجره‌های PiP")
         self._btn_close_all.setStyleSheet(
             "QPushButton{background:rgba(220,50,50,18);border:1px solid rgba(220,50,50,60);"
             "border-radius:8px;color:rgba(200,40,40,220);font-size:12px;padding:6px 14px;}"
@@ -27444,7 +27296,7 @@ class _PiPManagerDialog(QDialog):
         t2 = QVBoxLayout(tab2)
         t2.setContentsMargins(4, 8, 4, 4); t2.setSpacing(6)
 
-        self._picker_ctx_lbl = QLabel("➕  انتخاب کانال برای PiP جدید:")
+        self._picker_ctx_lbl = _tv_ui.TVLabel("➕  انتخاب کانال برای PiP جدید:")
         self._picker_ctx_lbl.setStyleSheet(
             "color:#4285F4;font-size:12px;font-weight:600;")
         t2.addWidget(self._picker_ctx_lbl)
@@ -27477,7 +27329,7 @@ class _PiPManagerDialog(QDialog):
             lbl = QLabel(f"PiP {w._pip_id}:  {w._ch.get('name','—')[:32]}")
             lbl.setStyleSheet("color:#202020;font-size:11px;")
             row.addWidget(lbl, 1)
-            btn_ch = QPushButton("🔄"); btn_ch.setFixedSize(26, 26)
+            btn_ch = _tv_ui.TVPushButton("🔄"); btn_ch.setFixedSize(26, 26)
             btn_ch.setToolTip("تغییر کانال")
             btn_ch.setStyleSheet(
                 "QPushButton{background:rgba(66,133,244,25);border:1px solid rgba(66,133,244,70);"
@@ -27651,8 +27503,8 @@ class DownloadManagerDialog(QDialog):
         lay = QVBoxLayout(p); lay.setContentsMargins(20, 20, 20, 20); lay.setSpacing(12)
 
         h = QHBoxLayout()
-        t = QLabel("⬇ Download Manager"); t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
-        cb = QPushButton("✕"); cb.setFixedSize(28, 28)
+        t = _tv_ui.TVLabel("⬇ Download Manager"); t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject)
         h.addWidget(t); h.addStretch(); h.addWidget(cb); lay.addLayout(h)
@@ -27660,14 +27512,14 @@ class DownloadManagerDialog(QDialog):
         self.lw = QListWidget(); lay.addWidget(self.lw, 1)
 
         btns = QHBoxLayout()
-        btn_cancel = QPushButton("⛔ Cancel"); btn_cancel.clicked.connect(self._cancel_selected)
-        btn_open   = QPushButton("📂 Open Folder")
+        btn_cancel = _tv_ui.TVPushButton("⛔ Cancel"); btn_cancel.clicked.connect(self._cancel_selected)
+        btn_open   = _tv_ui.TVPushButton("📂 Open Folder")
         btn_open.clicked.connect(lambda: subprocess.Popen(
             f'explorer "{DOWNLOADS_DIR}"' if sys.platform == "win32" else f'xdg-open "{DOWNLOADS_DIR}"',
             shell=True,
             creationflags=0x08000000 if sys.platform == "win32" else 0,
         ))
-        btn_c = QPushButton("Close"); btn_c.clicked.connect(self.reject)
+        btn_c = _tv_ui.TVPushButton("Close"); btn_c.clicked.connect(self.reject)
         btns.addWidget(btn_cancel); btns.addWidget(btn_open); btns.addStretch(); btns.addWidget(btn_c)
         lay.addLayout(btns)
 
@@ -27797,9 +27649,9 @@ class SubtitleSearchDialog(QDialog):
         lay = QVBoxLayout(p); lay.setContentsMargins(20, 20, 20, 20); lay.setSpacing(12)
 
         h = QHBoxLayout()
-        t = QLabel("💬 Subtitle Search (OpenSubtitles)")
+        t = _tv_ui.TVLabel("💬 Subtitle Search (OpenSubtitles)")
         t.setStyleSheet("font-size:14px;font-weight:bold;color:#4285F4;")
-        cb = QPushButton("✕"); cb.setFixedSize(28, 28)
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject)
         h.addWidget(t); h.addStretch(); h.addWidget(cb); lay.addLayout(h)
@@ -27811,7 +27663,7 @@ class SubtitleSearchDialog(QDialog):
         for lbl, code in [("Persian","fa"),("English","en"),("Persian+English","fa,en"),("Arabic","ar")]:
             self.inp_lang.addItem(lbl, code)
         self.inp_lang.setCurrentIndex(2)
-        btn_search = QPushButton("🔍 Search")
+        btn_search = _tv_ui.TVPushButton("🔍 Search")
         btn_search.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
         btn_search.clicked.connect(self._search)
         sr.addWidget(self.inp_query, 2); sr.addWidget(self.inp_lang); sr.addWidget(btn_search)
@@ -27821,10 +27673,10 @@ class SubtitleSearchDialog(QDialog):
         self.lw = QListWidget(); lay.addWidget(self.lw, 1)
 
         btns = QHBoxLayout()
-        btn_dl = QPushButton("⬇ Download & Load")
+        btn_dl = _tv_ui.TVPushButton("⬇ Download & Load")
         btn_dl.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
         btn_dl.clicked.connect(self._download)
-        btn_c = QPushButton("Close"); btn_c.clicked.connect(self.reject)
+        btn_c = _tv_ui.TVPushButton("Close"); btn_c.clicked.connect(self.reject)
         btns.addWidget(btn_dl); btns.addStretch(); btns.addWidget(btn_c); lay.addLayout(btns)
 
         if query: QTimer.singleShot(300, self._search)
@@ -28602,8 +28454,8 @@ class _SubscriptionManagerDialog(QDialog):
 
         # عنوان
         h = QHBoxLayout()
-        h.addWidget(QLabel("🔗  VPN Subscription Manager"))
-        cb = QPushButton("✕"); cb.setFixedSize(26, 26)
+        h.addWidget(_tv_ui.TVLabel("🔗  VPN Subscription Manager"))
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(26, 26)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:13px;}"
                          "QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject)
@@ -28620,7 +28472,7 @@ class _SubscriptionManagerDialog(QDialog):
         self._inp_url = QLineEdit()
         self._inp_url.setPlaceholderText("https://example.com/subscription?token=...")
         ur.addWidget(self._inp_url); ab.addLayout(ur)
-        btn_add = QPushButton("➕  Add")
+        btn_add = _tv_ui.TVPushButton("➕  Add")
         btn_add.setStyleSheet("background:rgba(52,199,89,40);")
         btn_add.clicked.connect(self._add_sub); ab.addWidget(btn_add)
         lay.addWidget(add_box)
@@ -28631,10 +28483,10 @@ class _SubscriptionManagerDialog(QDialog):
         lay.addWidget(self._list)
 
         btn_row = QHBoxLayout(); btn_row.setSpacing(8)
-        btn_del = QPushButton("🗑  Delete"); btn_del.clicked.connect(self._del_sub)
-        self._btn_upd = QPushButton("⬇  Update Selected")
+        btn_del = _tv_ui.TVPushButton("🗑  Delete"); btn_del.clicked.connect(self._del_sub)
+        self._btn_upd = _tv_ui.TVPushButton("⬇  Update Selected")
         self._btn_upd.clicked.connect(self._update_selected)
-        self._btn_upd_all = QPushButton("⬇  Update All")
+        self._btn_upd_all = _tv_ui.TVPushButton("⬇  Update All")
         self._btn_upd_all.clicked.connect(self._update_all)
         btn_row.addWidget(btn_del)
         btn_row.addStretch()
@@ -29055,9 +28907,9 @@ class ProxySettingsDialog(QDialog):
             "background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
             "stop:0 #4285F4,stop:1 #2a5fcc);border-radius:14px 14px 0 0;")
         hdr_lay = QHBoxLayout(hdr); hdr_lay.setContentsMargins(16, 0, 12, 0)
-        t_lbl = QLabel("🌐  VPN / Proxy Config Manager")
+        t_lbl = _tv_ui.TVLabel("🌐  VPN / Proxy Config Manager")
         t_lbl.setStyleSheet("font-size:15px;font-weight:bold;color:#ffffff;background:transparent;border:none;")
-        close_btn = QPushButton("✕"); close_btn.setFixedSize(32, 32)
+        close_btn = _tv_ui.TVPushButton("✕"); close_btn.setFixedSize(32, 32)
         close_btn.setStyleSheet(
             "QPushButton{background:#dc3545;color:#fff;font-size:15px;font-weight:bold;"
             "border-radius:16px;border:none;}"
@@ -29089,7 +28941,7 @@ class ProxySettingsDialog(QDialog):
 
         # ── لیست کانفیگ‌ها ─────────────────────────────────────────────────────
         list_hdr = QHBoxLayout()
-        lbl_list = QLabel("📋  Saved Configs:")
+        lbl_list = _tv_ui.TVLabel("📋  Saved Configs:")
         lbl_list.setStyleSheet("font-weight:bold;color:#1A4FBF;")
         list_hdr.addWidget(lbl_list); list_hdr.addStretch()
         self._lbl_active = QLabel("")
@@ -29116,22 +28968,22 @@ class ProxySettingsDialog(QDialog):
             ("✏ Rename",    self._rename_config),
             ("📋 Duplicate", self._dup_config),
         ]:
-            b = QPushButton(label); b.clicked.connect(slot); btns.addWidget(b)
+            b = _tv_ui.TVPushButton(label); b.clicked.connect(slot); btns.addWidget(b)
         btns.addStretch()
         lay.addLayout(btns)
 
         # ── ردیف دوم: پینگ و تأخیر واقعی ─────────────────────────────────────
         btns2 = QHBoxLayout(); btns2.setSpacing(6)
-        self._btn_ping_sel = QPushButton("📡 TCP Ping (Selected)")
+        self._btn_ping_sel = _tv_ui.TVPushButton("📡 TCP Ping (Selected)")
         self._btn_ping_sel.setToolTip("TCP connection latency to the selected VPN server (fast, no tunnel)")
         self._btn_ping_sel.clicked.connect(self._ping_selected)
-        self._btn_ping_all = QPushButton("📡 TCP Ping All")
+        self._btn_ping_all = _tv_ui.TVPushButton("📡 TCP Ping All")
         self._btn_ping_all.setToolTip("Ping all configs via TCP")
         self._btn_ping_all.clicked.connect(self._ping_all)
-        self._btn_real_sel = QPushButton("⏱ Real Delay (Selected)")
+        self._btn_real_sel = _tv_ui.TVPushButton("⏱ Real Delay (Selected)")
         self._btn_real_sel.setToolTip("Actual HTTP latency through the VPN tunnel (slower, accurate)")
         self._btn_real_sel.clicked.connect(self._real_delay_selected)
-        self._btn_real_all = QPushButton("⏱ Real Delay All")
+        self._btn_real_all = _tv_ui.TVPushButton("⏱ Real Delay All")
         self._btn_real_all.setToolTip("Measure real delay for all configs")
         self._btn_real_all.clicked.connect(self._real_delay_all)
         btns2.addWidget(self._btn_ping_sel)
@@ -29143,11 +28995,11 @@ class ProxySettingsDialog(QDialog):
 
         # ── سابسکریبشن ────────────────────────────────────────────────────────
         sub_row = QHBoxLayout()
-        lbl_sub = QLabel("📥  Subscriptions:")
+        lbl_sub = _tv_ui.TVLabel("📥  Subscriptions:")
         lbl_sub.setStyleSheet("color:rgba(20,60,150,200);font-size:12px;font-weight:bold;")
         self._lbl_sub_count = QLabel("")
         self._lbl_sub_count.setStyleSheet("color:rgba(66,133,244,180);font-size:11px;")
-        btn_sub = QPushButton("🔗 Manage Subscriptions…")
+        btn_sub = _tv_ui.TVPushButton("🔗 Manage Subscriptions…")
         btn_sub.setStyleSheet("font-size:12px;")
         btn_sub.clicked.connect(self._open_sub_manager)
         sub_row.addWidget(lbl_sub); sub_row.addWidget(self._lbl_sub_count, 1)
@@ -29162,7 +29014,7 @@ class ProxySettingsDialog(QDialog):
 
         # ── ادیتور کانفیگ ──────────────────────────────────────────────────────
         ed_hdr = QHBoxLayout()
-        lbl_ed = QLabel("✏️  Edit Config:")
+        lbl_ed = _tv_ui.TVLabel("✏️  Edit Config:")
         lbl_ed.setStyleSheet("font-weight:bold;color:#1A4FBF;")
         ed_hdr.addWidget(lbl_ed); ed_hdr.addStretch()
         lay.addLayout(ed_hdr)
@@ -29209,7 +29061,7 @@ class ProxySettingsDialog(QDialog):
         self.txt_wg = QTextEdit(); self.txt_wg.setFixedHeight(88)
         self.txt_wg.setPlaceholderText("[Interface]\nPrivateKey = ...\nAddress = 10.0.0.2/32\n\n[Peer]\nPublicKey = ...\nEndpoint = host:port\nAllowedIPs = 0.0.0.0/0")
         wg_lay.addWidget(self.txt_wg)
-        btn_wg = QPushButton("📂 Load .conf File"); btn_wg.clicked.connect(self._load_wg_file)
+        btn_wg = _tv_ui.TVPushButton("📂 Load .conf File"); btn_wg.clicked.connect(self._load_wg_file)
         wg_lay.addWidget(btn_wg); lay.addWidget(self.wg_group)
 
         # ── Transport ─────────────────────────────────────────────────────────
@@ -29238,19 +29090,19 @@ class ProxySettingsDialog(QDialog):
         self.progress_engine = QSlider(Qt.Orientation.Horizontal)
         self.progress_engine.setRange(0, 100); self.progress_engine.setValue(0); self.progress_engine.setEnabled(False)
         eg_lay.addWidget(self.progress_engine)
-        self.btn_engine_dl = QPushButton("⬇ Download Engine (sing-box)")
+        self.btn_engine_dl = _tv_ui.TVPushButton("⬇ Download Engine (sing-box)")
         self.btn_engine_dl.clicked.connect(self._start_engine_download)
         eg_lay.addWidget(self.btn_engine_dl); lay.addWidget(self.engine_group)
 
-        note = QLabel("⚠ Connections only tunnel this app's own traffic — your system is unaffected.")
+        note = _tv_ui.TVLabel("⚠ Connections only tunnel this app's own traffic — your system is unaffected.")
         note.setStyleSheet("color:rgba(251,188,5,180);font-size:11px;"); note.setWordWrap(True)
         lay.addWidget(note)
 
         # ── دکمه‌های عمل ──────────────────────────────────────────────────────
         action_row = QHBoxLayout(); action_row.setSpacing(8)
-        btn_save_cfg = QPushButton("💾 Save Config")
+        btn_save_cfg = _tv_ui.TVPushButton("💾 Save Config")
         btn_save_cfg.clicked.connect(self._save_current_config)
-        btn_connect = QPushButton("🔌 Set Active & Connect")
+        btn_connect = _tv_ui.TVPushButton("🔌 Set Active & Connect")
         btn_connect.setStyleSheet("background:rgba(66,133,244,55);color:#fff;font-weight:bold;")
         btn_connect.clicked.connect(self._connect_active)
         action_row.addWidget(btn_save_cfg); action_row.addWidget(btn_connect)
@@ -29767,19 +29619,19 @@ class CatchupDialog(QDialog):
         h = QHBoxLayout()
         name = channel.get("name","Channel")
         t = QLabel(f"⏪ Catchup: {name}"); t.setStyleSheet("font-size:14px;font-weight:bold;color:#4285F4;")
-        cb = QPushButton("✕"); cb.setFixedSize(28, 28)
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject)
         h.addWidget(t); h.addStretch(); h.addWidget(cb); lay.addLayout(h)
 
-        self.status = QLabel("⏳ Fetching program information..."); lay.addWidget(self.status)
+        self.status = _tv_ui.TVLabel("⏳ Fetching program information..."); lay.addWidget(self.status)
         self.lw = QListWidget(); lay.addWidget(self.lw, 1)
 
         btns = QHBoxLayout()
-        btn_play = QPushButton("▶ Play this program")
+        btn_play = _tv_ui.TVPushButton("▶ Play this program")
         btn_play.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
         btn_play.clicked.connect(self._play_selected)
-        btn_c = QPushButton("Close"); btn_c.clicked.connect(self.reject)
+        btn_c = _tv_ui.TVPushButton("Close"); btn_c.clicked.connect(self.reject)
         btns.addWidget(btn_play); btns.addStretch(); btns.addWidget(btn_c); lay.addLayout(btns)
 
         # استخراج stream_id
@@ -29914,8 +29766,8 @@ class CastDialog(QDialog):
         lay = QVBoxLayout(p); lay.setContentsMargins(20, 20, 20, 20); lay.setSpacing(12)
 
         h = QHBoxLayout()
-        t = QLabel("📡 Cast to TV"); t.setStyleSheet("font-size:14px;font-weight:bold;color:#4285F4;")
-        cb = QPushButton("✕"); cb.setFixedSize(28, 28)
+        t = _tv_ui.TVLabel("📡 Cast to TV"); t.setStyleSheet("font-size:14px;font-weight:bold;color:#4285F4;")
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject)
         h.addWidget(t); h.addStretch(); h.addWidget(cb); lay.addLayout(h)
@@ -29923,19 +29775,19 @@ class CastDialog(QDialog):
         lay.addWidget(QLabel("Stream link (copy for manual use):"))
         url_row = QHBoxLayout()
         self.lbl_url = QLineEdit(stream_url); self.lbl_url.setReadOnly(True)
-        btn_copy = QPushButton("📋 Copy")
+        btn_copy = _tv_ui.TVPushButton("📋 Copy")
         btn_copy.clicked.connect(lambda: QApplication.clipboard().setText(stream_url))
         url_row.addWidget(self.lbl_url, 1); url_row.addWidget(btn_copy); lay.addLayout(url_row)
 
-        self.status = QLabel("⏳ Scanning for devices..."); lay.addWidget(self.status)
+        self.status = _tv_ui.TVLabel("⏳ Scanning for devices..."); lay.addWidget(self.status)
         self.lw = QListWidget(); lay.addWidget(self.lw, 1)
 
         btns = QHBoxLayout()
-        btn_scan = QPushButton("🔄 Scan again"); btn_scan.clicked.connect(self._scan)
-        btn_cast = QPushButton("📺 Cast")
+        btn_scan = _tv_ui.TVPushButton("🔄 Scan again"); btn_scan.clicked.connect(self._scan)
+        btn_cast = _tv_ui.TVPushButton("📺 Cast")
         btn_cast.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
         btn_cast.clicked.connect(self._cast_to_selected)
-        btn_c = QPushButton("Close"); btn_c.clicked.connect(self.reject)
+        btn_c = _tv_ui.TVPushButton("Close"); btn_c.clicked.connect(self.reject)
         btns.addWidget(btn_scan); btns.addWidget(btn_cast); btns.addStretch(); btns.addWidget(btn_c)
         lay.addLayout(btns)
         QTimer.singleShot(300, self._scan)
@@ -30108,7 +29960,7 @@ class MiniPlayerWindow(QWidget):
               "color:rgba(138,180,248,220);font-size:9px;font-weight:600;"
               "background:transparent;border:none;")
           hl.addWidget(self._lbl, 1)
-          btn_x = QPushButton("\u2715"); btn_x.setFixedSize(18,18)
+          btn_x = _tv_ui.TVPushButton("\u2715"); btn_x.setFixedSize(18,18)
           btn_x.setStyleSheet(
               "QPushButton{background:rgba(220,50,50,150);color:#fff;border-radius:9px;border:none;font-size:9px;}"
               "QPushButton:hover{background:rgba(220,50,50,230);}")
@@ -30133,7 +29985,7 @@ class MiniPlayerWindow(QWidget):
           cl = QHBoxLayout(ctrl); cl.setContentsMargins(4,2,4,2); cl.setSpacing(3)
 
           def _b(txt, tip="", w=24):
-              btn = QPushButton(txt); btn.setFixedSize(w, 24); btn.setToolTip(tip)
+              btn = _tv_ui.TVPushButton(txt); btn.setFixedSize(w, 24); btn.setToolTip(tip)
               btn.setStyleSheet(
                   "QPushButton{background:rgba(66,133,244,18);border:1px solid rgba(66,133,244,50);"
                   "border-radius:5px;color:#8AB4F8;font-size:11px;}"
@@ -30147,7 +29999,7 @@ class MiniPlayerWindow(QWidget):
           cl.addStretch()
 
           # دکمه resize handle در کنار grip
-          grip_lbl = QLabel("\u2925")   # نماد resize (↥)
+          grip_lbl = _tv_ui.TVLabel("\u2925")   # نماد resize (↥)
           grip_lbl.setFixedSize(16,16)
           grip_lbl.setStyleSheet("color:rgba(138,180,248,120);font-size:10px;"
                                  "background:transparent;border:none;")
@@ -30346,7 +30198,7 @@ class StyledTextInputDialog(QDialog):
         hdr = QHBoxLayout()
         t = QLabel(title)
         t.setStyleSheet("font-size:14px;font-weight:bold;color:#1A4FBF;background:transparent;")
-        cb = QPushButton("✕"); cb.setFixedSize(26, 26)
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(26, 26)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:13px;border:none;}"
                           "QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject)
@@ -30364,8 +30216,8 @@ class StyledTextInputDialog(QDialog):
 
         lay.addStretch()
         btns = QHBoxLayout(); btns.addStretch()
-        btn_ok = QPushButton("OK"); btn_ok.clicked.connect(self.accept)
-        btn_cancel = QPushButton("Cancel"); btn_cancel.clicked.connect(self.reject)
+        btn_ok = _tv_ui.TVPushButton("OK"); btn_ok.clicked.connect(self.accept)
+        btn_cancel = _tv_ui.TVPushButton("Cancel"); btn_cancel.clicked.connect(self.reject)
         btns.addWidget(btn_ok); btns.addWidget(btn_cancel)
         lay.addLayout(btns)
 
@@ -30579,6 +30431,7 @@ class _ReorderableGrid(QListWidget):
 class ParazitPlayer(QMainWindow):
     def __init__(self):
         super().__init__()
+        self.setWindowIcon(_tv_ui.brand_icon())
         # ── قفل نمایش هنگام راه‌اندازی ──────────────────────────────────────
         # صرف‌نظر از این‌که کدام بخش از کد (showEvent، والپیپر ویدیویی،
         # restore وضعیت و غیره) سعی می‌کند این پنجره را در ابتدای اجرا نمایش
@@ -31137,9 +30990,9 @@ class ParazitPlayer(QMainWindow):
                "QPushButton:checked{background:#FFFFFF;"
                f"color:{GTV_BG};border:none;}}"
                "QPushButton:hover:!checked{background:rgba(255,255,255,10);color:rgba(255,255,255,210);}")
-        self.btn_mode_tv     = QPushButton("📺"); self.btn_mode_tv.setCheckable(True);     self.btn_mode_tv.setChecked(True)
-        self.btn_mode_web    = QPushButton("🌐"); self.btn_mode_web.setCheckable(True)
-        self.btn_mode_folder = QPushButton("📁"); self.btn_mode_folder.setCheckable(True)
+        self.btn_mode_tv     = _tv_ui.TVPushButton("📺"); self.btn_mode_tv.setCheckable(True);     self.btn_mode_tv.setChecked(True)
+        self.btn_mode_web    = _tv_ui.TVPushButton("🌐"); self.btn_mode_web.setCheckable(True)
+        self.btn_mode_folder = _tv_ui.TVPushButton("📁"); self.btn_mode_folder.setCheckable(True)
         for b in [self.btn_mode_tv, self.btn_mode_web, self.btn_mode_folder]:
             b.setStyleSheet(_ms); b.setFixedHeight(34); ml.addWidget(b, 1)
         self.btn_mode_tv.toggled.connect(lambda on: self._switch_mode("tv")     if on else None)
@@ -31301,7 +31154,7 @@ class ParazitPlayer(QMainWindow):
         hdr = QHBoxLayout()
         lbl_sites = QLabel("سایت‌های Save‌شده")
         lbl_sites.setStyleSheet("color:rgba(215,230,255,160);font-size:11px;")
-        btn_add_site = QPushButton("＋")
+        btn_add_site = _tv_ui.TVPushButton("＋")
         btn_add_site.setFixedSize(28, 28)
         btn_add_site.setToolTip("Add New Site")
         btn_add_site.setStyleSheet(
@@ -31321,7 +31174,7 @@ class ParazitPlayer(QMainWindow):
         wl.addStretch()
 
         if not WEBENGINE_OK:
-            warn = QLabel("⚠  مرورگر داخلی در دسترس نیست\nنصب خودکار PyQt6-WebEngine ناموفق بود\n(لاگ کنسول را ببینید یا دستی نصب کنید: pip install PyQt6-WebEngine)")
+            warn = _tv_ui.TVLabel("⚠  مرورگر داخلی در دسترس نیست\nنصب خودکار PyQt6-WebEngine ناموفق بود\n(لاگ کنسول را ببینید یا دستی نصب کنید: pip install PyQt6-WebEngine)")
             warn.setAlignment(Qt.AlignmentFlag.AlignCenter)
             warn.setStyleSheet("color:rgba(250,180,50,180);font-size:11px;")
             wl.addWidget(warn)
@@ -31373,7 +31226,7 @@ class ParazitPlayer(QMainWindow):
             hdr_lay = QHBoxLayout(hdr)
             hdr_lay.setContentsMargins(10, 4, 10, 4)
             # دکمه برگشت
-            btn_back = QPushButton("🔙  برگشت")
+            btn_back = _tv_ui.TVPushButton("🔙  برگشت")
             btn_back.setEnabled(False)
             btn_back.setFixedHeight(26)
             btn_back.setStyleSheet(
@@ -31487,16 +31340,16 @@ class ParazitPlayer(QMainWindow):
         # نوار کنترل قدیمی (ctrl_bar) کاملاً حذف شده است.
         # تنها رابط کاربری پخش، FloatingControlBar در پنجره تمام‌صفحه است.
         # این ویجت‌ها به هیچ لایه‌ای اضافه نمی‌شوند؛ صرفاً حالت منطقی برنامه را نگه می‌دارند.
-        self.btn_play     = QPushButton("⏸")
+        self.btn_play     = _tv_ui.TVPushButton("⏸")
         self.btn_play.clicked.connect(self.toggle_play_pause)
         self.video_slider = ClickableSlider(Qt.Orientation.Horizontal)
         self.video_slider.setRange(0, 1000)
         self.video_slider.sliderMoved.connect(self.set_video_position)
         self.video_slider.setEnabled(False)
         self.lbl_time     = QLabel("00:00 / 00:00")
-        self.btn_aspect   = QPushButton("📐")
+        self.btn_aspect   = _tv_ui.TVPushButton("📐")
         self.btn_aspect.clicked.connect(self.toggle_aspect_ratio)
-        self.btn_record   = QPushButton("⏺"); self.btn_record.setFixedSize(46, 38)
+        self.btn_record   = _tv_ui.TVPushButton("⏺"); self.btn_record.setFixedSize(46, 38)
         self.btn_record.setStyleSheet(
             "QPushButton{background:rgba(234,67,53,20);color:rgba(255,120,100,235);"
             "border:1px solid rgba(234,67,53,80);padding:0px;"
@@ -31506,14 +31359,14 @@ class ParazitPlayer(QMainWindow):
         self.vol_slider   = ClickableSlider(Qt.Orientation.Horizontal)
         self.vol_slider.setRange(0, 200); self.vol_slider.setValue(self.volume)
         self.vol_slider.sliderMoved.connect(self.set_volume)
-        self.vol_lbl      = QLabel("🔊")
+        self.vol_lbl      = _tv_ui.TVLabel("🔊")
         self.vol_num_lbl  = QLabel(f"{self.volume}%")
-        self.btn_speed    = QPushButton("1×")
+        self.btn_speed    = _tv_ui.TVPushButton("1×")
         self.btn_speed.clicked.connect(self.cycle_playback_speed)
         self.splitter.addWidget(self.right_panel); self.splitter.setSizes([9999, 0]); self.splitter.splitterMoved.connect(self._on_splitter_moved)
         # Now that right_stack exists, populate browser pages from config
         self._rebuild_browser_panels()
-        _tv_ui.apply_library(self, central, lambda: _tv_ui.guide_for(self, EPGTimelineDialog))
+        _tv_ui.apply_library(self, central, lambda: _tv_ui.guide_for(self, EPGTimelineDialog), ALL_CAT, FAV_CAT)
 
     def _check_stream(self):
         """Watchdog: اتصال مجدد هوشمند با back-off نمایی برای پخش زنده."""
@@ -33466,34 +33319,7 @@ class ParazitPlayer(QMainWindow):
     _GRID_TEXT_FONT_PT = 18    # ۴۰٪ کوچک‌تر از ۳۰ (طبق درخواست کاربر)
 
     def _size_list_items(self, tid):
-        """محاسبه اندازه کارت‌ها از عرض واقعی viewport و اعمال روی همه آیتم‌ها."""
-        lw = self.lists.get(tid)
-        if not lw: return
-        state = self.nav_state.get(tid, {})
-        lvl   = state.get("level", "cats")
-        vw    = lw.viewport().width()
-        if vw < 50: return                     # هنوز layout نگرفته
-
-        sp = self._GRID_SP
-        if lvl == "cats":
-            cols, item_h = self._GRID_CATS_COLS, self._GRID_CATS_H
-            lw.setIconSize(QSize(0, 0))
-        elif lvl == "items":
-            cols, item_h = self._GRID_ITEMS_COLS, self._GRID_ITEMS_H
-            lw.setIconSize(QSize(self._GRID_LOGO_SZ, self._GRID_LOGO_SZ))
-        elif lvl in ("seasons", "episodes"):
-            # ── دکمه‌های برگشت/فصل/قسمت — سایز بزرگ‌شده، هرگز مخفی نمی‌شوند ──
-            cols, item_h = self._GRID_TEXT_COLS, self._GRID_TEXT_H
-            lw.setIconSize(QSize(0, 0))
-        else:
-            return
-
-        item_w = max(80, (vw - sp * (cols + 1)) // cols)
-        lw.setGridSize(QSize(item_w + sp, item_h + sp))
-        for i in range(lw.count()):
-            it = lw.item(i)
-            if it: it.setSizeHint(QSize(item_w, item_h))
-        lw.scheduleDelayedItemsLayout()
+        return _tv_ui.size_catalog(self, tid)
 
     def render_list(self, tid, filter_text=""):
         # نوار علاقه‌مندی فقط در تب Live مجاز است
@@ -33651,10 +33477,12 @@ class ParazitPlayer(QMainWindow):
                     lu=ch.get("logo","")
                     # ── همیشه ایموجی fallback را اول ست کن — اگر لوگو لود شد جایگزین می‌شود ──
                     _fb_emoji = "🎞" if tid == "series" else _get_channel_fallback_emoji(ch)
-                    it.setIcon(_get_cached_fallback_icon(_fb_emoji, _LOGO))
+                    it.setIcon(_tv_ui.catalog_fallback(tid,ch,_LOGO))
                     if lu:
                         def si(px, item=it, sz=_LOGO):
                             try:
+                                if tid != "live":
+                                    item.setIcon(QIcon(px)); return
                                 canvas = QPixmap(sz, sz)
                                 canvas.fill(QColor(0, 0, 0, 0))
                                 scaled = px.scaled(sz, sz,
@@ -33669,7 +33497,7 @@ class ParazitPlayer(QMainWindow):
                                 item.setIcon(QIcon(canvas))
                             except RuntimeError:
                                 pass
-                        global_image_cache.request_image(lu, si, size=(_LOGO, _LOGO))
+                        global_image_cache.request_image(lu, si, size=(180,260) if tid != "live" else (_LOGO, _LOGO))
                     lw.addItem(it)
                 if end < len(_pairs):
                     QTimer.singleShot(15, lambda: _add_items_batch(end))
@@ -33733,9 +33561,9 @@ class ParazitPlayer(QMainWindow):
 
         _CARD_W, _CARD_H, _LOGO = 150, 160, 90
         _frame_style = (
-            "QFrame{background:transparent;border:1.5px solid transparent;"
+            "QFrame{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #283c63,stop:1 #221e43);border:1px solid #536897;"
             "border-radius:16px;}"
-            "QFrame:hover{background:rgba(66,133,244,20);border:1.5px solid rgba(66,133,244,200);}")
+            "QFrame:hover{background:#374f83;border:2px solid #a6c4ff;}")
 
         for idx, ch in enumerate(favs):
             name = ch.get("name", "Unnamed")
@@ -33771,7 +33599,7 @@ class ParazitPlayer(QMainWindow):
 
             lu = ch.get("logo", "")
             # ── همیشه ایموجی fallback را اول ست کن — اگر لوگو لود شد جایگزین می‌شود ──
-            logo_lbl.setText(_get_channel_fallback_emoji(ch))
+            logo_lbl.setPixmap(_tv_ui.catalog_fallback("live",ch,_LOGO).pixmap(_LOGO, _LOGO))
             logo_lbl.setStyleSheet(
                 "background:transparent;border:none;"
                 "color:rgba(255,255,255,240);font-size:44px;")
@@ -34578,7 +34406,7 @@ class ParazitPlayer(QMainWindow):
                     except RuntimeError: pass
                 global_image_cache.request_image(favicon_url, _set_logo, size=(26, 26))
 
-            btn = QPushButton(site.get("label", site.get("url", "")))
+            btn = _tv_ui.TVPushButton(site.get("label", site.get("url", "")))
             btn.setCheckable(True)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setStyleSheet(
@@ -34590,8 +34418,8 @@ class ParazitPlayer(QMainWindow):
             btn.clicked.connect(lambda _, idx=i: self._open_browser_site(idx))
 
             # ── Up / Down move arrows ─────────────────────────────────────────
-            btn_up   = QPushButton("▲"); btn_up.setFixedSize(22, 22)
-            btn_down = QPushButton("▼"); btn_down.setFixedSize(22, 22)
+            btn_up   = _tv_ui.TVPushButton("▲"); btn_up.setFixedSize(22, 22)
+            btn_down = _tv_ui.TVPushButton("▼"); btn_down.setFixedSize(22, 22)
             for mb in (btn_up, btn_down):
                 mb.setStyleSheet(_move_ss)
                 mb.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -34609,13 +34437,13 @@ class ParazitPlayer(QMainWindow):
             # ── Bottom row: Edit + Delete ─────────────────────────────────────
             bot = QHBoxLayout(); bot.setContentsMargins(0,0,0,0); bot.setSpacing(6)
 
-            btn_edit = QPushButton("✏  Edit")
+            btn_edit = _tv_ui.TVPushButton("✏  Edit")
             btn_edit.setFixedHeight(26)
             btn_edit.setStyleSheet(_edit_ss)
             btn_edit.setCursor(Qt.CursorShape.PointingHandCursor)
             btn_edit.clicked.connect(lambda _, idx=i: self._edit_browser_site(idx))
 
-            btn_del = QPushButton("🗑  Delete")
+            btn_del = _tv_ui.TVPushButton("🗑  Delete")
             btn_del.setFixedHeight(26)
             btn_del.setStyleSheet(_del_ss)
             btn_del.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -36217,9 +36045,9 @@ class ParazitPlayer(QMainWindow):
         p.setStyleSheet("QWidget{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 rgba(248,251,255,155),stop:1 rgba(225,235,250,108));border:1px solid rgba(66,133,244,50);border-radius:20px;}QLabel{color:#202020;}QCheckBox{color:#202020;}QRadioButton{color:#202020;}")
         lay = QVBoxLayout(p); lay.setContentsMargins(22, 20, 22, 20); lay.setSpacing(12)
         h = QHBoxLayout()
-        t = QLabel("🔑  کلید API — OpenSubtitles")
+        t = _tv_ui.TVLabel("🔑  کلید API — OpenSubtitles")
         t.setStyleSheet("font-size:14px;font-weight:bold;color:#4285F4;")
-        cb = QPushButton("✕"); cb.setFixedSize(28, 28)
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(dlg.reject)
         h.addWidget(t); h.addStretch(); h.addWidget(cb); lay.addLayout(h)
@@ -36230,7 +36058,7 @@ class ParazitPlayer(QMainWindow):
         hint = QLabel("Free key from opensubtitles.com/consumers")
         hint.setStyleSheet("color:rgba(138,180,248,160);font-size:10px;")
         lay.addWidget(hint)
-        btn_save = QPushButton("💾  Save")
+        btn_save = _tv_ui.TVPushButton("💾  Save")
         btn_save.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
         def _save():
             key = inp.text().strip()
@@ -36371,11 +36199,11 @@ class AudioEqualizerDialog(QDialog):
 
         # هدر
         hdr = QHBoxLayout()
-        t = QLabel("🎛️  Audio Equalizer"); t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
+        t = _tv_ui.TVLabel("🎛️  Audio Equalizer"); t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
         self.chk_enable = QCheckBox("Enabled")
         self.chk_enable.setChecked(True)
         self.chk_enable.stateChanged.connect(self._on_enable_changed)
-        cb = QPushButton("✕"); cb.setFixedSize(28, 28)
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject)
         hdr.addWidget(t); hdr.addStretch(); hdr.addWidget(self.chk_enable); hdr.addWidget(cb)
@@ -36415,8 +36243,8 @@ class AudioEqualizerDialog(QDialog):
 
         # دکمه‌های پایین
         btns = QHBoxLayout()
-        btn_reset = QPushButton("🔄 ریست"); btn_reset.clicked.connect(self._reset)
-        btn_apply = QPushButton("✅ اعمال"); btn_apply.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
+        btn_reset = _tv_ui.TVPushButton("🔄 ریست"); btn_reset.clicked.connect(self._reset)
+        btn_apply = _tv_ui.TVPushButton("✅ اعمال"); btn_apply.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
         btn_apply.clicked.connect(self._apply_and_close)
         btns.addWidget(btn_reset); btns.addStretch(); btns.addWidget(btn_apply)
         lay.addLayout(btns)
@@ -36492,8 +36320,8 @@ class VideoFilterDialog(QDialog):
         lay = QVBoxLayout(p); lay.setContentsMargins(20, 20, 20, 20); lay.setSpacing(12)
 
         hdr = QHBoxLayout()
-        t = QLabel("🎨  Video Filters"); t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
-        cb = QPushButton("✕"); cb.setFixedSize(28, 28)
+        t = _tv_ui.TVLabel("🎨  Video Filters"); t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject)
         hdr.addWidget(t); hdr.addStretch(); hdr.addWidget(cb); lay.addLayout(hdr)
@@ -36519,9 +36347,9 @@ class VideoFilterDialog(QDialog):
             self._sliders[key] = sl
 
         btns = QHBoxLayout()
-        btn_reset = QPushButton("🔄 ریست")
+        btn_reset = _tv_ui.TVPushButton("🔄 ریست")
         btn_reset.clicked.connect(self._reset)
-        btn_apply = QPushButton("💾 Save")
+        btn_apply = _tv_ui.TVPushButton("💾 Save")
         btn_apply.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
         btn_apply.clicked.connect(self._save)
         btns.addWidget(btn_reset); btns.addStretch(); btns.addWidget(btn_apply)
@@ -36597,7 +36425,7 @@ class ParentalPinDialog(QDialog):
         p.setStyleSheet("QWidget{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 rgba(248,251,255,155),stop:1 rgba(225,235,250,108));border:1px solid rgba(66,133,244,50);border-radius:20px;}QLabel{color:#202020;}QCheckBox{color:#202020;}QRadioButton{color:#202020;}")
         lay = QVBoxLayout(p); lay.setContentsMargins(24, 24, 24, 24); lay.setSpacing(14)
 
-        lbl_icon = QLabel("🔒"); lbl_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lbl_icon = _tv_ui.TVLabel("🔒"); lbl_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lbl_icon.setStyleSheet("font-size:32px;background:transparent;border:none;")
         lbl_msg = QLabel(message); lbl_msg.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lbl_msg.setWordWrap(True)
@@ -36612,9 +36440,9 @@ class ParentalPinDialog(QDialog):
         self.lbl_err.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         btns = QHBoxLayout()
-        btn_ok = QPushButton("✅ تأیید"); btn_ok.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
+        btn_ok = _tv_ui.TVPushButton("✅ تأیید"); btn_ok.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
         btn_ok.clicked.connect(self._confirm)
-        btn_c  = QPushButton("Cancel"); btn_c.clicked.connect(self.reject)
+        btn_c  = _tv_ui.TVPushButton("Cancel"); btn_c.clicked.connect(self.reject)
         btns.addWidget(btn_c); btns.addWidget(btn_ok)
 
         lay.addWidget(lbl_icon); lay.addWidget(lbl_msg); lay.addWidget(self.inp_pin)
@@ -36661,8 +36489,8 @@ class ParentalControlDialog(QDialog):
         lay = QVBoxLayout(p); lay.setContentsMargins(20, 20, 20, 20); lay.setSpacing(10)
 
         hdr = QHBoxLayout()
-        t = QLabel("🔒  Parental Controls"); t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
-        cb_btn = QPushButton("✕"); cb_btn.setFixedSize(28, 28)
+        t = _tv_ui.TVLabel("🔒  Parental Controls"); t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
+        cb_btn = _tv_ui.TVPushButton("✕"); cb_btn.setFixedSize(28, 28)
         cb_btn.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb_btn.clicked.connect(self.reject)
         hdr.addWidget(t); hdr.addStretch(); hdr.addWidget(cb_btn); lay.addLayout(hdr)
@@ -36708,10 +36536,10 @@ class ParentalControlDialog(QDialog):
         lay.addWidget(self.lbl_status)
 
         btns = QHBoxLayout()
-        btn_save = QPushButton("💾 Save")
+        btn_save = _tv_ui.TVPushButton("💾 Save")
         btn_save.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
         btn_save.clicked.connect(self._save)
-        btn_c = QPushButton("Cancel"); btn_c.clicked.connect(self.reject)
+        btn_c = _tv_ui.TVPushButton("Cancel"); btn_c.clicked.connect(self.reject)
         btns.addWidget(btn_c); btns.addStretch(); btns.addWidget(btn_save)
         lay.addLayout(btns)
 
@@ -36772,17 +36600,17 @@ class MultiViewWindow(QWidget):
         toolbar = QWidget(); toolbar.setFixedHeight(40)
         toolbar.setStyleSheet("background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 rgba(248,251,255,155),stop:1 rgba(225,235,250,108));border-bottom:1px solid rgba(255,255,255,10);")
         tb = QHBoxLayout(toolbar); tb.setContentsMargins(10, 4, 10, 4); tb.setSpacing(8)
-        lbl = QLabel("📺  Multi-View"); lbl.setStyleSheet("color:#4285F4;font-weight:bold;font-size:13px;")
+        lbl = _tv_ui.TVLabel("📺  Multi-View"); lbl.setStyleSheet("color:#4285F4;font-weight:bold;font-size:13px;")
         self.combo_layout = QComboBox()
         for s in self._GRID_STYLES: self.combo_layout.addItem(s)
         self.combo_layout.currentIndexChanged.connect(self._rebuild_grid)
         self.combo_layout.setStyleSheet(
             "QComboBox{background:rgba(255,255,255,10);color:#fff;border:1px solid rgba(255,255,255,20);"
             "border-radius:6px;padding:2px 6px;}")
-        btn_mute_all = QPushButton("🔇 Mute All")
+        btn_mute_all = _tv_ui.TVPushButton("🔇 Mute All")
         btn_mute_all.setStyleSheet("QPushButton{background:rgba(255,255,255,8);color:#ccc;border:1px solid rgba(255,255,255,15);border-radius:6px;padding:4px 10px;}QPushButton:hover{background:rgba(66,133,244,30);}")
         btn_mute_all.clicked.connect(self._mute_all)
-        btn_close = QPushButton("✕ Close")
+        btn_close = _tv_ui.TVPushButton("✕ Close")
         btn_close.setStyleSheet("QPushButton{background:rgba(220,55,55,40);color:#ff7070;border:1px solid rgba(220,55,55,80);border-radius:6px;padding:4px 10px;}QPushButton:hover{background:rgba(220,55,55,120);color:#fff;}")
         btn_close.clicked.connect(self.close)
         tb.addWidget(lbl); tb.addWidget(self.combo_layout); tb.addStretch()
@@ -36828,9 +36656,9 @@ class MultiViewWindow(QWidget):
             bar.setStyleSheet("background:rgba(30,40,70,120);border-top:1px solid rgba(255,255,255,8);")
             bl = QHBoxLayout(bar); bl.setContentsMargins(6, 2, 6, 2); bl.setSpacing(6)
             lbl_name = QLabel(f"Channel {ci+1}"); lbl_name.setStyleSheet("color:rgba(180,200,255,180);font-size:11px;")
-            btn_ch = QPushButton("🔄 Select Channel")
+            btn_ch = _tv_ui.TVPushButton("🔄 Select Channel")
             btn_ch.setStyleSheet("QPushButton{background:rgba(66,133,244,30);color:#8AB4F8;border:1px solid rgba(66,133,244,60);border-radius:5px;font-size:10px;padding:2px 8px;}QPushButton:hover{background:rgba(66,133,244,70);color:#fff;}")
-            btn_vol = QPushButton("🔊"); btn_vol.setFixedSize(28, 24)
+            btn_vol = _tv_ui.TVPushButton("🔊"); btn_vol.setFixedSize(28, 24)
             btn_vol.setStyleSheet("QPushButton{background:rgba(255,255,255,10);color:#ccc;border:none;border-radius:5px;font-size:11px;}QPushButton:hover{background:rgba(66,133,244,40);}")
             bl.addWidget(lbl_name, 1); bl.addWidget(btn_ch); bl.addWidget(btn_vol)
             cl.addWidget(bar)
@@ -36880,19 +36708,19 @@ class MultiViewWindow(QWidget):
                     it = QListWidgetItem(f"  {ch.get('name','?')}"); it.setData(Qt.ItemDataRole.UserRole, ch); lw.addItem(it)
         _fill(); srch.textChanged.connect(_fill)
         btn_bar = QHBoxLayout()
-        btn_ok2 = QPushButton("▶ Play")
+        btn_ok2 = _tv_ui.TVPushButton("▶ Play")
         btn_ok2.setStyleSheet("background:rgba(66,133,244,50);color:#fff;border:1px solid rgba(66,133,244,80);border-radius:6px;padding:5px 16px;")
         btn_ok2.clicked.connect(dlg.accept)
-        btn_cancel2 = QPushButton("Cancel"); btn_cancel2.clicked.connect(dlg.reject)
+        btn_cancel2 = _tv_ui.TVPushButton("Cancel"); btn_cancel2.clicked.connect(dlg.reject)
         btn_cancel2.setStyleSheet("background:rgba(255,255,255,8);color:#aaa;border:1px solid rgba(255,255,255,15);border-radius:6px;padding:5px 12px;")
         btn_bar.addWidget(btn_cancel2); btn_bar.addStretch(); btn_bar.addWidget(btn_ok2)
         dl.addLayout(btn_bar)
         # دکمه‌های پایین دیالوگ
         btn_bar = QHBoxLayout()
-        btn_ok_ch = QPushButton("▶ Play Channel")
+        btn_ok_ch = _tv_ui.TVPushButton("▶ Play Channel")
         btn_ok_ch.setStyleSheet("background:rgba(66,133,244,50);color:#fff;border:1px solid rgba(66,133,244,80);border-radius:6px;padding:5px 16px;")
         btn_ok_ch.clicked.connect(dlg.accept)
-        btn_cnl_ch = QPushButton("Cancel")
+        btn_cnl_ch = _tv_ui.TVPushButton("Cancel")
         btn_cnl_ch.setStyleSheet("background:rgba(255,255,255,8);color:#aaa;border:1px solid rgba(255,255,255,15);border-radius:6px;padding:5px 12px;")
         btn_cnl_ch.clicked.connect(dlg.reject)
         btn_bar.addWidget(btn_cnl_ch); btn_bar.addStretch(); btn_bar.addWidget(btn_ok_ch)
@@ -36963,7 +36791,7 @@ class CloudBackupPanel(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(12)
 
-        info = QLabel("⚙ Files included in backup:")
+        info = _tv_ui.TVLabel("⚙ Files included in backup:")
         info.setStyleSheet("color:#1A4FBF;font-size:11px;font-weight:600;")
         lay.addWidget(info)
 
@@ -36988,10 +36816,10 @@ class CloudBackupPanel(QWidget):
         lay.addWidget(self.lbl_status)
 
         # دکمه‌ها
-        btn_export = QPushButton("📦 Export ZIP")
+        btn_export = _tv_ui.TVPushButton("📦 Export ZIP")
         btn_export.setStyleSheet("background:rgba(52,168,83,40);font-weight:bold;border-color:rgba(52,168,83,80);")
         btn_export.clicked.connect(self._export)
-        btn_import = QPushButton("📂 Import ZIP")
+        btn_import = _tv_ui.TVPushButton("📂 Import ZIP")
         btn_import.setStyleSheet("background:rgba(66,133,244,40);font-weight:bold;")
         btn_import.clicked.connect(self._import)
         lay.addWidget(btn_export); lay.addWidget(btn_import)
@@ -37068,14 +36896,14 @@ class CloudBackupDialog(QDialog):
         lay = QVBoxLayout(p); lay.setContentsMargins(22, 22, 22, 22); lay.setSpacing(12)
 
         hdr = QHBoxLayout()
-        t = QLabel("☁️  Backup & Restore")
+        t = _tv_ui.TVLabel("☁️  Backup & Restore")
         t.setStyleSheet("font-size:15px;font-weight:bold;color:#4285F4;")
-        cb = QPushButton("✕"); cb.setFixedSize(28, 28)
+        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
         cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
         cb.clicked.connect(self.reject)
         hdr.addWidget(t); hdr.addStretch(); hdr.addWidget(cb); lay.addLayout(hdr)
 
-        info = QLabel("⚙ Files included in backup:")
+        info = _tv_ui.TVLabel("⚙ Files included in backup:")
         info.setStyleSheet("color:#1A4FBF;font-size:11px;font-weight:600;")
         lay.addWidget(info)
 
@@ -37100,10 +36928,10 @@ class CloudBackupDialog(QDialog):
         lay.addWidget(self.lbl_status)
 
         # دکمه‌ها
-        btn_export = QPushButton("📦 Export ZIP")
+        btn_export = _tv_ui.TVPushButton("📦 Export ZIP")
         btn_export.setStyleSheet("background:rgba(52,168,83,40);font-weight:bold;border-color:rgba(52,168,83,80);")
         btn_export.clicked.connect(self._export)
-        btn_import = QPushButton("📂 Import ZIP")
+        btn_import = _tv_ui.TVPushButton("📂 Import ZIP")
         btn_import.setStyleSheet("background:rgba(66,133,244,40);font-weight:bold;")
         btn_import.clicked.connect(self._import)
         lay.addWidget(btn_export); lay.addWidget(btn_import)
@@ -37173,7 +37001,7 @@ class ChannelPreviewCard(QWidget):
         self.lbl_epg = QLabel("")
         self.lbl_epg.setStyleSheet("color:rgba(30,126,52,220);font-size:10px;background:transparent;border:none;")
         self.lbl_epg.setWordWrap(True)
-        self.lbl_hint = QLabel("▶  Double-click or Enter to play")
+        self.lbl_hint = _tv_ui.TVLabel("▶  Double-click or Enter to play")
         self.lbl_hint.setStyleSheet("color:rgba(20,60,150,150);font-size:9px;background:transparent;border:none;")
 
         lay.addWidget(self.lbl_name); lay.addWidget(self.lbl_cat)
@@ -37372,6 +37200,7 @@ if __name__=="__main__":
     )
     # وقتی پنجره مخفی می‌شود برنامه نباید بسته شود (در System Tray می‌ماند)
     app.setQuitOnLastWindowClosed(False)
+    _tv_ui.setup_application(app)
     # هنگام بستن کامل برنامه، پردازش sing-box (در صورت فعال بودن) هم بسته شود
     app.aboutToQuit.connect(lambda: _SingBoxManager.instance().stop())
     app.aboutToQuit.connect(lambda: _set_windows_system_proxy(None))

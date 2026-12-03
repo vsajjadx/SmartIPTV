@@ -1,7 +1,7 @@
 # SmartIPTV
 
 A Windows IPTV and media player implemented in Python with PyQt6 and VLC.
-The 1.1.0 TV Glass source includes playlist/account management, EPG, live and local
+The 1.2.0 TV Glass source includes playlist/account management, EPG, live and local
 media playback, timeshift, recording, picture-in-picture, watch history,
 video filters, an embedded browser, and optional AI live subtitles and
 translation. These are features present in the source, not a claim that
