@@ -1,7 +1,7 @@
 # SmartIPTV
 
 A Windows IPTV and media player implemented in Python with PyQt6 and VLC.
-The 1.0.1 source includes playlist/account management, EPG, live and local
+The 1.1.0 TV Glass source includes playlist/account management, EPG, live and local
 media playback, timeshift, recording, picture-in-picture, watch history,
 video filters, an embedded browser, and optional AI live subtitles and
 translation. These are features present in the source, not a claim that
@@ -32,10 +32,9 @@ Do not commit keys or playlist URLs.
 ## Build locally
 
 The original SmartIPTV_cuda.spec, build.bat and check_cuda.py are included.
-See BUILD.md for a clean environment and build prerequisites. The source
-release does not include a runnable EXE. The previous dist directory on
-the development machine was empty; a temporary executable without its
-runtime is not a distributable package.
+See BUILD.md for build prerequisites and CHANGELOG.md for the TV Glass changes.
+The Windows onedir build requires SmartIPTV.exe and its _internal folder
+together; do not distribute or launch a bare EXE as a standalone bundle.
 
 ## Validation and release scope
 
@@ -43,8 +42,9 @@ The initial source publication removes the embedded TMDB key, restores
 certificate validation for TMDB requests, and starts with an empty list
 of default browser sites. It leaves the original development folder
 unchanged. Syntax checks and isolated regression tests are included.
-Full GUI, video playback, CUDA, and AI model functionality have not been
-revalidated for this release.
+For 1.1.0, isolated Qt interface smoke tests and source regression checks
+passed. Live playback, CUDA and AI model functionality have not been fully
+revalidated. See CHANGELOG.md for exact test scope.
 
 ## Licensing
 

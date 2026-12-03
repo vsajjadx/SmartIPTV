@@ -6365,8 +6365,8 @@ USER_DATA_DIR = os.path.join(_APPDATA, 'SmartIPTV')
 os.makedirs(USER_DATA_DIR, exist_ok=True)
 
 # نسخه‌ی برنامه — همین‌جا برای هر ریلیز جدید به‌روزرسانی شود
-APP_VERSION    = "1.0.1"
-APP_BUILD_DATE = "2026-08-12"
+APP_VERSION    = "1.1.0"
+APP_BUILD_DATE = "2026-12-04"
 
 
 
@@ -19851,6 +19851,8 @@ class _GlobalToolTipFilter(QObject):
         return False
 
 
+import smart_tv_ui as _tv_ui
+
 class HomeMenuWidget(QWidget):
     """صفحه اصلی Menu — ۴ کاشی بزرگ برای انتخاب بخش برنامه."""
 
@@ -20271,6 +20273,13 @@ class HomeMenuWidget(QWidget):
         # resizeEvent هنگام نمایش اول هم فراخوانی می‌شود، اما این مقداردهی
         # اولیه از یک لحظه ناهمگام جلوگیری می‌کند.
         self._fg.setGeometry(0, 0, self.width() or 1300, self.height() or 750)
+        self.setStyleSheet(_tv_ui.GRADIENT)
+        _tv_ui.apply_home(
+            self, load_watch_history,
+            lambda url, callback, size: global_image_cache.request_image(url, callback, size),
+            lambda: _tv_ui.guide_for(self._player, EPGTimelineDialog),
+            lambda: open_folder(RECORD_DIR),
+        )
 
     def resizeEvent(self, event):
         """لایه Content و پس‌زمینه را با اندازه ویجت هماهنگ می‌کند."""
@@ -20313,6 +20322,9 @@ class HomeMenuWidget(QWidget):
         شدن پنجره، لوگوها هماهنگ و قابل‌پیش‌بینی بزرگ و کوچک می‌شوند.
         همیشه از pixmap اصلی (بدون مقیاس) دوباره رسم می‌کند تا کیفیت افت نکند.
         """
+        if getattr(self, '_tv_design', False):
+            _tv_ui.resize_home(self)
+            return
         tile_btns = getattr(self, '_tile_btns', None)
         if not tile_btns:
             return
@@ -20807,10 +20819,7 @@ class HomeMenuWidget(QWidget):
 
     # ── پس‌زمینه صفحه اصلی (تصویر یا ویدیو) ───────────────────────────────────
 
-    _GRADIENT_STYLE = (
-        "HomeMenuWidget { background: qlineargradient("
-        "x1:0,y1:0,x2:1,y2:1, stop:0 #FFFFFF, stop:1 #E7EFFD); }"
-    )
+    _GRADIENT_STYLE = _tv_ui.GRADIENT
 
     def _reset_background(self):
         """حذف هر پس‌زمینه‌ای و بازگشت به گرادیان پیش‌فرض."""
@@ -31264,6 +31273,7 @@ class ParazitPlayer(QMainWindow):
                 lambda txt, t=tid: self._set_country_filter(t, txt))
             country_row = QHBoxLayout(); country_row.setContentsMargins(0, 0, 0, 0); country_row.setSpacing(0)
             country_row.addWidget(country_combo); country_row.addStretch(1)
+            lay.addWidget(srch)
             lay.addLayout(country_row)
             self._country_filters[tid] = country_combo
             _pl_cc = self
@@ -31503,6 +31513,7 @@ class ParazitPlayer(QMainWindow):
         self.splitter.addWidget(self.right_panel); self.splitter.setSizes([9999, 0]); self.splitter.splitterMoved.connect(self._on_splitter_moved)
         # Now that right_stack exists, populate browser pages from config
         self._rebuild_browser_panels()
+        _tv_ui.apply_library(self, central, lambda: _tv_ui.guide_for(self, EPGTimelineDialog))
 
     def _check_stream(self):
         """Watchdog: اتصال مجدد هوشمند با back-off نمایی برای پخش زنده."""
@@ -34897,6 +34908,7 @@ class ParazitPlayer(QMainWindow):
             self.status_lbl.setVisible(False)
         self._root_stack.setCurrentIndex(0)
         self._root_stack.raise_()
+        _tv_ui.refresh_home(self._home_menu_widget)
 
     def _switch_mode(self, mode: str):
         """Toggle left-panel stack: tv / web / folder."""
