@@ -1,0 +1,9 @@
+# Core Windows runtime (Python 3.14 environment inspected on 2026-12-03)
+PyQt6==6.11.0
+PyQt6-WebEngine==6.11.0
+python-vlc==3.0.21203
+requests==2.34.2
+urllib3>=2
+numpy==2.5.1
+sounddevice==0.5.5
+soundcard==0.4.6

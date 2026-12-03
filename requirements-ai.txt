@@ -1,0 +1,12 @@
+# Optional live subtitle/translation stack. Model files are not included.
+faster-whisper==1.2.1
+ctranslate2==4.8.1
+huggingface-hub==1.26.0
+tokenizers==0.23.1
+torch==2.13.0
+# These optional backends were absent on the inspected host; select versions
+# compatible with your Python/CUDA environment if you need them.
+# transformers
+# sentencepiece
+# argostranslate
+# deep-translator
