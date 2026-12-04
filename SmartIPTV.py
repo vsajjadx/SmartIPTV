@@ -9038,43 +9038,51 @@ class HUDOverlay(QWidget):
             self.move(global_pt)
 
     def paintEvent(self, event):
+        painter = QPainter(self)
         try:
-            p = QPainter(self)
-            p.setRenderHint(QPainter.RenderHint.Antialiasing)
-            r = QRectF(0.5, 0.5, self.width()-1, self.height()-1)
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setPen(QColor(220, 235, 255, 245))
-            font = QFont("Segoe UI", 12, QFont.Weight.Bold)
-            p.setFont(font)
-            if self._mode == 'volume':
-                p.drawText(QRect(12, 5, self.width()-24, 26),
-                           Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self._text)
-                # Progress bar track
-                bx, by, bw, bh = 12, 38, self.width()-24, 11
-                p.setBrush(QBrush(QColor(255, 255, 255, 25))); p.setPen(Qt.PenStyle.NoPen)
-                p.drawRoundedRect(QRectF(bx, by, bw, bh), 5, 5)
-                # Progress bar fill (gradient cyan → purple)
-                fill_w = max(0, int(bw * min(self._vol, 200) / 200))
-                if fill_w > 0:
-                    grad = QLinearGradient(bx, 0, bx + bw, 0)
-                    grad.setColorAt(0, QColor(56, 189, 248, 215))
-                    grad.setColorAt(1, QColor(192, 132, 252, 235))
-                    p.setBrush(QBrush(grad))
-                    p.drawRoundedRect(QRectF(bx, by, fill_w, bh), 5, 5)
-            elif self._mode == 'playpause':
-                p.setBrush(Qt.BrushStyle.NoBrush)
-                p.setPen(Qt.PenStyle.NoPen)
-                _draw_emoji_centered(
-                    p, QRectF(0, 0, self.width(), self.height()),
-                    self._text, 44, QColor(255, 255, 255, 240),
-                )
-            else:  # seek / text
-                p.drawText(QRect(12, 0, self.width()-24, self.height()),
-                           Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self._text)
-            p.end()
-        except Exception:
-            super().paintEvent(event)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+            g = QLinearGradient(r.topLeft(), r.bottomRight())
+            g.setColorAt(0, QColor(22, 38, 67, 236))
+            g.setColorAt(1, QColor(43, 29, 73, 236))
+            painter.setBrush(QBrush(g))
+            painter.setPen(QPen(QColor(132, 160, 221, 175), 1.0))
+            painter.drawRoundedRect(r, 16, 16)
+            if self._mode == "playpause":
+                key = "pause" if "⏸" in self._text else "play"
+                size = min(self.width(), self.height()) // 2
+                rect = QRect((self.width()-size)//2, (self.height()-size)//2, size, size)
+                _tv_ui.icon(key, "#edf3ff", 128).paint(painter, rect)
+                return
+            if self._mode == "volume":
+                key = "mute" if self._vol == 0 else "volume"
+                display = f"{self._vol}%"
+            elif self._mode == "seek":
+                key = "forward" if "⏩" in self._text else "rewind"
+                display = self._text.split("  ", 1)[-1]
+            else:
+                key = "aspect"
+                display = self._text.split("  ", 1)[-1]
+            painter.setFont(QFont("Segoe UI", 12, QFont.Weight.DemiBold))
+            painter.setPen(QColor("#eef3ff"))
+            y = 8 if self._mode == "volume" else (self.height()-24)//2
+            _tv_ui.icon(key, "#c8dcff", 64).paint(painter, QRect(12, y, 24, 24))
+            painter.drawText(QRect(44, y, self.width()-56, 24),
+                             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, display)
+            if self._mode == "volume":
+                track = QRectF(13, self.height()-19, self.width()-26, 7)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor("#3b4e76"))
+                painter.drawRoundedRect(track, 3.5, 3.5)
+                fraction = max(0.0, min(1.0, self._vol / 200.0))
+                if fraction > 0:
+                    fill = QLinearGradient(track.topLeft(), track.topRight())
+                    fill.setColorAt(0, QColor("#5dc8ff"))
+                    fill.setColorAt(1, QColor("#bd8bff"))
+                    painter.setBrush(QBrush(fill))
+                    painter.drawRoundedRect(QRectF(track.x(), track.y(), track.width()*fraction, track.height()), 3.5, 3.5)
+        finally:
+            painter.end()
 
 global_image_cache = None
 
@@ -17472,6 +17480,7 @@ class _ResizeGrip(QLabel):
     def __init__(self, panel):
         super().__init__("◢", panel); self._panel = panel; self._dragging = False; self._start_g = QPoint(); self._orig_sz = QSize()
         self.setFixedSize(18, 18); self.setCursor(Qt.CursorShape.SizeFDiagCursor)
+        self.setPixmap(_tv_ui.icon("resize", "#a9c5ff", 36).pixmap(16, 16))
         self.setStyleSheet("QLabel{color:rgba(66,133,244,160);background:transparent;font-size:13px;border:none;}"); self.setAlignment(Qt.AlignmentFlag.AlignCenter)
     def mousePressEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton: self._dragging = True; self._start_g = e.globalPosition().toPoint(); self._orig_sz = self._panel.size(); e.accept()
@@ -18079,12 +18088,26 @@ class _VpnToggleBtn(QPushButton):
             is_on = False
         if is_on:
             self.setText("🔒")
-            self.setStyleSheet(self._ON_DARK if self._dark else self._ON_LIGHT)
+            self.setStyleSheet("QPushButton{background:#193c3b;border:1px solid #65bf9d;border-radius:10px;padding:2px;}QPushButton:hover{background:#285b4f;}")
             self.setToolTip("VPN روشن است — کلیک برای خاموش کردن")
         else:
             self.setText("🌐")
-            self.setStyleSheet(self._OFF_DARK if self._dark else self._OFF_LIGHT)
+            self.setStyleSheet("QPushButton{background:#233451;border:1px solid #4d6289;border-radius:10px;padding:2px;}QPushButton:hover{background:#354a79;}")
             self.setToolTip("VPN خاموش است — کلیک برای روشن کردن")
+
+    def paintEvent(self, event):
+        # Keep the original text as the state marker; paint the matching vector.
+        from PyQt6.QtWidgets import QStyleOptionButton, QStylePainter, QStyle
+        opt = QStyleOptionButton(); self.initStyleOption(opt)
+        active = self.text() == "🔒"
+        opt.text = ""
+        size = max(10, min(22, self.width()-6, self.height()-6))
+        opt.icon = _tv_ui.icon("secure" if active else "network",
+                               "#a2edc9" if active else "#c4d6ff", 48)
+        opt.iconSize = QSize(size, size)
+        painter = QStylePainter(self)
+        painter.drawControl(QStyle.ControlElement.CE_PushButton, opt)
+        painter.end()
 
     def _toggle(self):
         try:
@@ -19584,11 +19607,7 @@ class _PanelResizeGrip(QWidget):
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        pen = QColor(255, 255, 255, 130)
-        painter.setPen(pen)
-        w, h = self.width(), self.height()
-        for off in (3, 7, 11):
-            painter.drawLine(w - off, h - 2, w - 2, h - off)
+        _tv_ui.icon("resize", "#a9c5ff", 32).paint(painter, self.rect())
         painter.end()
 
     def mousePressEvent(self, event):
@@ -21018,7 +21037,7 @@ class _VlcSeekBar(QWidget):
                 fw = int(w * self._pos / self._total)
                 # progress gradient
                 g = QLinearGradient(0, 0, fw, 0)
-                g.setColorAt(0, QColor(66, 133, 244)); g.setColorAt(1, QColor(100, 160, 255))
+                g.setColorAt(0, QColor("#5dc8ff")); g.setColorAt(1, QColor("#bd8bff"))
                 p.setBrush(QBrush(g))
                 p.drawRoundedRect(0, ty, max(0, fw), th, th / 2, th / 2)
                 if hl:
@@ -26225,7 +26244,7 @@ class _BandwidthChart(QWidget):
 
             samples = self._tracker.get_channel_samples(self._channel)
             if not samples or plot_w <= 0 or plot_h <= 0:
-                p.setPen(QColor(60, 60, 60, 160))
+                p.setPen(QColor(176, 195, 234, 220))
                 p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "داده‌ای برای نمایش وجود ندارد")
                 p.end()
                 return
@@ -26251,7 +26270,7 @@ class _BandwidthChart(QWidget):
             p.setBrush(QBrush(grad)); p.setPen(Qt.PenStyle.NoPen); p.drawPath(path)
 
             # خط اصلی
-            pen = QPen(QColor(66, 133, 244), 2.0)
+            pen = QPen(QColor(110, 178, 255), 2.0)
             p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush)
             path2 = __import__('PyQt6.QtGui', fromlist=['QPainterPath']).QPainterPath()
             path2.moveTo(_x(0), _y(values[0]))
@@ -26265,7 +26284,7 @@ class _BandwidthChart(QWidget):
             p.drawLine(int(pad_l), int(_y(avg)), int(W - pad_r), int(_y(avg)))
 
             # برچسب‌های محور Y
-            p.setPen(QColor(50, 60, 90, 200))
+            p.setPen(QColor(190, 208, 244, 230))
             font = QFont(); font.setPixelSize(10); p.setFont(font)
             for i in range(5):
                 v = max_v * i / 4
@@ -26273,9 +26292,9 @@ class _BandwidthChart(QWidget):
                 lbl = f"{v/1000:.1f}M" if v >= 1000 else f"{int(v)}k"
                 p.drawText(2, int(y_pos) + 4, pad_l - 4, 14,
                            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, lbl)
-                p.setPen(QColor(0, 0, 0, 20))
+                p.setPen(QColor(109, 133, 181, 65))
                 p.drawLine(pad_l, int(y_pos), W - pad_r, int(y_pos))
-                p.setPen(QColor(50, 60, 90, 200))
+                p.setPen(QColor(190, 208, 244, 230))
 
             p.end()
         except Exception:
