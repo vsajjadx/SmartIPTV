@@ -227,7 +227,7 @@ CHECK_QSS += tv_controls.CHOICE_ART
 LIST_QSS += tv_controls.VIEW_ART
 MENU_QSS += tv_controls.MENU_ART
 
-NO_TOUCH = {"SubtitleOverlay","VideoWidget","_VideoWallpaperWindow","_FullscreenVideoWindow",
+NO_TOUCH = {"SubtitleOverlay","VideoWidget","_FullscreenVideoWindow",
             "QWebEngineView","QWebEnginePage"}
 CHROME_TYPES = {"TVOSDMenu","FullscreenInfoBar","_FloatingControlBar","_MiniControlBar","_MiniOSDBar",
  "_QuickSearchBar","_WinControlPill","_SignalInfoOverlay","ChannelInfoOverlay","ChannelPreviewCard",
