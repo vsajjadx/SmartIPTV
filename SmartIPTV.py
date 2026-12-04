@@ -5926,7 +5926,7 @@ USER_DATA_DIR = os.path.join(_APPDATA, 'SmartIPTV')
 os.makedirs(USER_DATA_DIR, exist_ok=True)
 
 # نسخه‌ی برنامه — همین‌جا برای هر ریلیز جدید به‌روزرسانی شود
-APP_VERSION    = "1.6.0"
+APP_VERSION    = "1.7.0"
 APP_BUILD_DATE = "2026-12-04"
 
 
@@ -5970,8 +5970,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "account_manager":       "👤  Account Manager / M3U",
         "configure_epg":         "📡  Configure EPG (XMLTV)",
         "video_decoder_settings":"⚙   Video & Decoder Settings",
-        "home_wallpaper":        "🖼️  Home Screen Wallpaper",
-        "home_video_wallpaper":  "🎬  Home Screen Video Wallpaper",
+        "home_wallpaper":        "Background Library",
         "proxy_settings":        "🌐  Proxy / VPN Settings",
         "parental_controls":     "🔒  Parental Controls",
         "password_manager":      "🔑  Password / Username Manager",
@@ -5984,7 +5983,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "backup_restore":        "☁️  Backup / Restore",
         "app_version":            "ℹ️  Version",
         "live_subtitle_settings":"🎙️  Live Subtitle",
-        "remove_wallpaper":      "🗑  Remove Wallpaper",
         "language_menu":         "🌍  Language",
         "tab_live":                "📺 Live",
         "tab_movies":              "🎬 Movies",
@@ -6006,8 +6004,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_account":            "👤  Account Manager / M3U",
         "menu_epg":                "📡  Configure EPG (XMLTV)",
         "menu_decoder":            "⚙   Video & Decoder Settings",
-        "menu_wallpaper":          "🖼️  Home Screen Wallpaper",
-        "menu_vid_wallpaper":      "🎬  Home Screen Video Wallpaper",
         "menu_proxy":              "🌐  Proxy / VPN Settings",
         "menu_parental":           "🔒  Parental Controls",
         "menu_passwords":          "🔑  Password / Username Manager",
@@ -6018,7 +6014,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_filters":            "🎨  Video Filters",
         "menu_multiview":          "📺  Multi-View",
         "menu_backup":             "☁️  Backup / Restore",
-        "menu_rm_wallpaper":       "🗑  Remove Wallpaper",
         "save":                  "💾 Save",
         "cancel":                "Cancel",
         "close":                 "Close",
@@ -6078,8 +6073,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "account_manager":       "👤  مدیریت اکانت / M3U",
         "configure_epg":         "📡  تنظیم EPG (XMLTV)",
         "video_decoder_settings":"⚙   تنظیمات تصویر و دیکودر",
-        "home_wallpaper":        "🖼️  تصویر زمینه صفحه اصلی",
-        "home_video_wallpaper":  "🎬  ویدیو زمینه صفحه اصلی",
+        "home_wallpaper":        "کتابخانهٔ پس‌زمینه",
         "proxy_settings":        "🌐  تنظیمات Proxy / VPN",
         "parental_controls":     "🔒  کنترل والدین",
         "password_manager":      "🔑  مدیریت رمزها / یوزرنیم‌ها",
@@ -6092,7 +6086,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "backup_restore":        "☁️  پشتیبان‌گیری / بازیابی",
         "app_version":            "ℹ️  نسخه برنامه",
         "live_subtitle_settings":"🎙️  زیرنویس زنده",
-        "remove_wallpaper":      "🗑  حذف پس‌زمینه",
         "language_menu":         "🌍  زبان",
         "tab_live":                "📺 زنده",
         "tab_movies":              "🎬 فیلم",
@@ -6114,8 +6107,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_account":            "👤  مدیریت اکانت / M3U",
         "menu_epg":                "📡  تنظیم EPG (XMLTV)",
         "menu_decoder":            "⚙   تنظیمات تصویر و دیکودر",
-        "menu_wallpaper":          "🖼️  تصویر زمینه صفحه اصلی",
-        "menu_vid_wallpaper":      "🎬  ویدیو زمینه صفحه اصلی",
         "menu_proxy":              "🌐  تنظیمات Proxy / VPN",
         "menu_parental":           "🔒  کنترل والدین",
         "menu_passwords":          "🔑  مدیریت رمزها",
@@ -6126,7 +6117,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_filters":            "🎨  فیلترهای تصویر",
         "menu_multiview":          "📺  نمایش چند کانال",
         "menu_backup":             "☁️  پشتیبان‌گیری / بازیابی",
-        "menu_rm_wallpaper":       "🗑  حذف پس‌زمینه",
         "save":                  "💾 ذخیره",
         "cancel":                "لغو",
         "close":                 "بستن",
@@ -6187,7 +6177,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "configure_epg":         "📡  إعداد EPG (XMLTV)",
         "video_decoder_settings":"⚙   إعدادات الفيديو والترميز",
         "home_wallpaper":        "🖼️  خلفية الشاشة الرئيسية",
-        "home_video_wallpaper":  "🎬  خلفية فيديو الشاشة الرئيسية",
         "proxy_settings":        "🌐  إعدادات الوكيل / VPN",
         "parental_controls":     "🔒  الرقابة الأبوية",
         "password_manager":      "🔑  مدير كلمات المرور",
@@ -6199,7 +6188,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "multiview":             "📺  عرض متعدد",
         "backup_restore":        "☁️  نسخ احتياطي / استعادة",
         "app_version":            "ℹ️  الإصدار",
-        "remove_wallpaper":      "🗑  إزالة الخلفية",
         "language_menu":         "🌍  اللغة",
         "tab_live":                "📺 مباشر",
         "tab_movies":              "🎬 أفلام",
@@ -6221,8 +6209,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_account":            "👤  إدارة الحساب / M3U",
         "menu_epg":                "📡  إعداد EPG (XMLTV)",
         "menu_decoder":            "⚙   إعدادات الفيديو",
-        "menu_wallpaper":          "🖼️  خلفية الشاشة الرئيسية",
-        "menu_vid_wallpaper":      "🎬  خلفية فيديو الشاشة الرئيسية",
         "menu_proxy":              "🌐  إعدادات البروكسي / VPN",
         "menu_parental":           "🔒  الرقابة الأبوية",
         "menu_passwords":          "🔑  إدارة كلمات المرور",
@@ -6233,7 +6219,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_filters":            "🎨  فلاتر الفيديو",
         "menu_multiview":          "📺  عرض متعدد",
         "menu_backup":             "☁️  النسخ الاحتياطي / الاستعادة",
-        "menu_rm_wallpaper":       "🗑  إزالة الخلفية",
         "save":                  "💾 حفظ",
         "cancel":                "إلغاء",
         "close":                 "إغلاق",
@@ -6295,7 +6280,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "configure_epg":         "📡  EPG konfigurieren (XMLTV)",
         "video_decoder_settings":"⚙   Video- & Decoder-Einstellungen",
         "home_wallpaper":        "🖼️  Startbildschirm-Hintergrundbild",
-        "home_video_wallpaper":  "🎬  Startbildschirm-Videohintergrund",
         "proxy_settings":        "🌐  Proxy / VPN-Einstellungen",
         "parental_controls":     "🔒  Kindersicherung",
         "password_manager":      "🔑  Passwortverwaltung",
@@ -6307,7 +6291,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "multiview":             "📺  Multi-View",
         "backup_restore":        "☁️  Sicherung / Wiederherstellung",
         "app_version":            "ℹ️  Version",
-        "remove_wallpaper":      "🗑  Hintergrundbild entfernen",
         "language_menu":         "🌍  Sprache",
         "tab_live":                "📺 Live",
         "tab_movies":              "🎬 Filme",
@@ -6329,8 +6312,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_account":            "👤  Kontoverwaltung / M3U",
         "menu_epg":                "📡  EPG konfigurieren (XMLTV)",
         "menu_decoder":            "⚙   Video & Decoder-Einstellungen",
-        "menu_wallpaper":          "🖼️  Startseiten-Hintergrundbild",
-        "menu_vid_wallpaper":      "🎬  Startseiten-Video-Hintergrund",
         "menu_proxy":              "🌐  Proxy / VPN-Einstellungen",
         "menu_parental":           "🔒  Kindersicherung",
         "menu_passwords":          "🔑  Passwortverwaltung",
@@ -6341,7 +6322,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_filters":            "🎨  Videofilter",
         "menu_multiview":          "📺  Mehrkanalansicht",
         "menu_backup":             "☁️  Sichern / Wiederherstellen",
-        "menu_rm_wallpaper":       "🗑  Hintergrundbild entfernen",
         "save":                  "💾 Speichern",
         "cancel":                "Abbrechen",
         "close":                 "Schließen",
@@ -6403,7 +6383,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "configure_epg":         "📡  Configurer EPG (XMLTV)",
         "video_decoder_settings":"⚙   Paramètres vidéo & décodeur",
         "home_wallpaper":        "🖼️  Fond d'écran accueil",
-        "home_video_wallpaper":  "🎬  Vidéo de fond accueil",
         "proxy_settings":        "🌐  Paramètres Proxy / VPN",
         "parental_controls":     "🔒  Contrôle parental",
         "password_manager":      "🔑  Gestionnaire de mots de passe",
@@ -6415,7 +6394,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "multiview":             "📺  Multi-Vue",
         "backup_restore":        "☁️  Sauvegarde / Restauration",
         "app_version":            "ℹ️  Version",
-        "remove_wallpaper":      "🗑  Supprimer le fond d'écran",
         "language_menu":         "🌍  Langue",
         "tab_live":                "📺 Direct",
         "tab_movies":              "🎬 Films",
@@ -6437,8 +6415,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_account":            "👤  Gestion de compte / M3U",
         "menu_epg":                "📡  Configurer EPG (XMLTV)",
         "menu_decoder":            "⚙   Paramètres vidéo et décodeur",
-        "menu_wallpaper":          "🖼️  Fond d'écran d'accueil",
-        "menu_vid_wallpaper":      "🎬  Fond vidéo d'accueil",
         "menu_proxy":              "🌐  Paramètres Proxy / VPN",
         "menu_parental":           "🔒  Contrôle parental",
         "menu_passwords":          "🔑  Gestionnaire de mots de passe",
@@ -6449,7 +6425,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_filters":            "🎨  Filtres vidéo",
         "menu_multiview":          "📺  Multi-vue",
         "menu_backup":             "☁️  Sauvegarde / Restauration",
-        "menu_rm_wallpaper":       "🗑  Supprimer le fond d'écran",
         "save":                  "💾 Enregistrer",
         "cancel":                "Annuler",
         "close":                 "Fermer",
@@ -6511,7 +6486,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "configure_epg":         "📡  הגדר EPG (XMLTV)",
         "video_decoder_settings":"⚙   הגדרות וידאו ומפענח",
         "home_wallpaper":        "🖼️  טפט מסך הבית",
-        "home_video_wallpaper":  "🎬  רקע וידאו מסך הבית",
         "proxy_settings":        "🌐  הגדרות Proxy / VPN",
         "parental_controls":     "🔒  בקרת הורים",
         "password_manager":      "🔑  ניהול סיסמאות",
@@ -6523,7 +6497,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "multiview":             "📺  תצוגה מרובה",
         "backup_restore":        "☁️  גיבוי / שחזור",
         "app_version":            "ℹ️  גרסה",
-        "remove_wallpaper":      "🗑  הסר טפט",
         "language_menu":         "🌍  שפה",
         "tab_live":                "📺 ישיר",
         "tab_movies":              "🎬 סרטים",
@@ -6545,8 +6518,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_account":            "👤  ניהול חשבון / M3U",
         "menu_epg":                "📡  הגדר EPG (XMLTV)",
         "menu_decoder":            "⚙   הגדרות וידאו ומפענח",
-        "menu_wallpaper":          "🖼️  טפט מסך הבית",
-        "menu_vid_wallpaper":      "🎬  טפט וידאו מסך הבית",
         "menu_proxy":              "🌐  הגדרות פרוקסי / VPN",
         "menu_parental":           "🔒  בקרת הורים",
         "menu_passwords":          "🔑  ניהול סיסמאות",
@@ -6557,7 +6528,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_filters":            "🎨  מסנני וידאו",
         "menu_multiview":          "📺  תצוגה מרובה",
         "menu_backup":             "☁️  גיבוי / שחזור",
-        "menu_rm_wallpaper":       "🗑  הסר טפט",
         "save":                  "💾 שמור",
         "cancel":                "ביטול",
         "close":                 "סגור",
@@ -6619,7 +6589,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "configure_epg":         "📡  EPG Yapılandır (XMLTV)",
         "video_decoder_settings":"⚙   Video & Kod Çözücü Ayarları",
         "home_wallpaper":        "🖼️  Ana Ekran Duvar Kağıdı",
-        "home_video_wallpaper":  "🎬  Ana Ekran Video Arka Planı",
         "proxy_settings":        "🌐  Proxy / VPN Ayarları",
         "parental_controls":     "🔒  Ebeveyn Denetimleri",
         "password_manager":      "🔑  Parola Yöneticisi",
@@ -6631,7 +6600,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "multiview":             "📺  Çoklu Görünüm",
         "backup_restore":        "☁️  Yedekleme / Geri Yükleme",
         "app_version":            "ℹ️  Sürüm",
-        "remove_wallpaper":      "🗑  Duvar Kağıdını Kaldır",
         "language_menu":         "🌍  Dil",
         "tab_live":                "📺 Canlı",
         "tab_movies":              "🎬 Filmler",
@@ -6653,8 +6621,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_account":            "👤  Hesap Yöneticisi / M3U",
         "menu_epg":                "📡  EPG Yapılandır (XMLTV)",
         "menu_decoder":            "⚙   Video ve Dekoder Ayarları",
-        "menu_wallpaper":          "🖼️  Ana Ekran Duvar Kağıdı",
-        "menu_vid_wallpaper":      "🎬  Ana Ekran Video Duvar Kağıdı",
         "menu_proxy":              "🌐  Proxy / VPN Ayarları",
         "menu_parental":           "🔒  Ebeveyn Denetimleri",
         "menu_passwords":          "🔑  Şifre Yöneticisi",
@@ -6665,7 +6631,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_filters":            "🎨  Video Filtreleri",
         "menu_multiview":          "📺  Çoklu Görünüm",
         "menu_backup":             "☁️  Yedekle / Geri Yükle",
-        "menu_rm_wallpaper":       "🗑  Duvar Kağıdını Kaldır",
         "save":                  "💾 Kaydet",
         "cancel":                "İptal",
         "close":                 "Kapat",
@@ -6727,7 +6692,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "configure_epg":         "📡  Настроить EPG (XMLTV)",
         "video_decoder_settings":"⚙   Настройки видео и декодера",
         "home_wallpaper":        "🖼️  Обои главного экрана",
-        "home_video_wallpaper":  "🎬  Видеофон главного экрана",
         "proxy_settings":        "🌐  Настройки Proxy / VPN",
         "parental_controls":     "🔒  Родительский контроль",
         "password_manager":      "🔑  Менеджер паролей",
@@ -6739,7 +6703,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "multiview":             "📺  Мультивид",
         "backup_restore":        "☁️  Резервное копирование / Восстановление",
         "app_version":            "ℹ️  Версия",
-        "remove_wallpaper":      "🗑  Удалить обои",
         "language_menu":         "🌍  Язык",
         "tab_live":                "📺 Прямой эфир",
         "tab_movies":              "🎬 Фильмы",
@@ -6761,8 +6724,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_account":            "👤  Управление аккаунтом / M3U",
         "menu_epg":                "📡  Настроить EPG (XMLTV)",
         "menu_decoder":            "⚙   Настройки видео и декодера",
-        "menu_wallpaper":          "🖼️  Обои главного экрана",
-        "menu_vid_wallpaper":      "🎬  Видео-обои главного экрана",
         "menu_proxy":              "🌐  Настройки Proxy / VPN",
         "menu_parental":           "🔒  Родительский контроль",
         "menu_passwords":          "🔑  Менеджер паролей",
@@ -6773,7 +6734,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_filters":            "🎨  Видеофильтры",
         "menu_multiview":          "📺  Мультиэкран",
         "menu_backup":             "☁️  Резервное копирование / Восстановление",
-        "menu_rm_wallpaper":       "🗑  Удалить обои",
         "save":                  "💾 Сохранить",
         "cancel":                "Отмена",
         "close":                 "Закрыть",
@@ -6835,7 +6795,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "configure_epg":         "📡  Configurar EPG (XMLTV)",
         "video_decoder_settings":"⚙   Ajustes de vídeo y decodificador",
         "home_wallpaper":        "🖼️  Fondo de pantalla de inicio",
-        "home_video_wallpaper":  "🎬  Vídeo de fondo de inicio",
         "proxy_settings":        "🌐  Ajustes de Proxy / VPN",
         "parental_controls":     "🔒  Control parental",
         "password_manager":      "🔑  Gestor de contraseñas",
@@ -6847,7 +6806,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "multiview":             "📺  Multi-Vista",
         "backup_restore":        "☁️  Copia de seguridad / Restaurar",
         "app_version":            "ℹ️  Versión",
-        "remove_wallpaper":      "🗑  Quitar fondo de pantalla",
         "language_menu":         "🌍  Idioma",
         "tab_live":                "📺 En vivo",
         "tab_movies":              "🎬 Películas",
@@ -6869,8 +6827,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_account":            "👤  Administrador de cuentas / M3U",
         "menu_epg":                "📡  Configurar EPG (XMLTV)",
         "menu_decoder":            "⚙   Configuración de video y decodificador",
-        "menu_wallpaper":          "🖼️  Fondo de pantalla de inicio",
-        "menu_vid_wallpaper":      "🎬  Fondo de video de inicio",
         "menu_proxy":              "🌐  Configuración de Proxy / VPN",
         "menu_parental":           "🔒  Control parental",
         "menu_passwords":          "🔑  Administrador de contraseñas",
@@ -6881,7 +6837,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_filters":            "🎨  Filtros de video",
         "menu_multiview":          "📺  Vista múltiple",
         "menu_backup":             "☁️  Copia de seguridad / Restauración",
-        "menu_rm_wallpaper":       "🗑  Eliminar fondo de pantalla",
         "save":                  "💾 Guardar",
         "cancel":                "Cancelar",
         "close":                 "Cerrar",
@@ -6943,7 +6898,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "configure_epg":         "📡  Configura EPG (XMLTV)",
         "video_decoder_settings":"⚙   Impostazioni video e decoder",
         "home_wallpaper":        "🖼️  Sfondo schermata principale",
-        "home_video_wallpaper":  "🎬  Video sfondo schermata principale",
         "proxy_settings":        "🌐  Impostazioni Proxy / VPN",
         "parental_controls":     "🔒  Controllo genitori",
         "password_manager":      "🔑  Gestione password",
@@ -6955,7 +6909,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "multiview":             "📺  Multi-Vista",
         "backup_restore":        "☁️  Backup / Ripristino",
         "app_version":            "ℹ️  Versione",
-        "remove_wallpaper":      "🗑  Rimuovi sfondo",
         "language_menu":         "🌍  Lingua",
         "tab_live":                "📺 Live",
         "tab_movies":              "🎬 Film",
@@ -6977,8 +6930,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_account":            "👤  Gestione account / M3U",
         "menu_epg":                "📡  Configura EPG (XMLTV)",
         "menu_decoder":            "⚙   Impostazioni video e decoder",
-        "menu_wallpaper":          "🖼️  Sfondo schermata principale",
-        "menu_vid_wallpaper":      "🎬  Video sfondo principale",
         "menu_proxy":              "🌐  Impostazioni Proxy / VPN",
         "menu_parental":           "🔒  Controllo genitori",
         "menu_passwords":          "🔑  Gestione password",
@@ -6989,7 +6940,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_filters":            "🎨  Filtri video",
         "menu_multiview":          "📺  Multi-Vista",
         "menu_backup":             "☁️  Backup / Ripristino",
-        "menu_rm_wallpaper":       "🗑  Rimuovi sfondo",
         "save":                  "💾 Salva",
         "cancel":                "Annulla",
         "close":                 "Chiudi",
@@ -7051,7 +7001,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "configure_epg":         "📡  Configurar EPG (XMLTV)",
         "video_decoder_settings":"⚙   Definições de vídeo e decoder",
         "home_wallpaper":        "🖼️  Papel de parede do ecrã inicial",
-        "home_video_wallpaper":  "🎬  Vídeo de fundo do ecrã inicial",
         "proxy_settings":        "🌐  Definições Proxy / VPN",
         "parental_controls":     "🔒  Controlo parental",
         "password_manager":      "🔑  Gestor de palavras-passe",
@@ -7063,7 +7012,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "multiview":             "📺  Multi-Vista",
         "backup_restore":        "☁️  Cópia de segurança / Restauro",
         "app_version":            "ℹ️  Versão",
-        "remove_wallpaper":      "🗑  Remover papel de parede",
         "language_menu":         "🌍  Idioma",
         "tab_live":                "📺 Ao Vivo",
         "tab_movies":              "🎬 Filmes",
@@ -7085,8 +7033,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_account":            "👤  Gestor de contas / M3U",
         "menu_epg":                "📡  Configurar EPG (XMLTV)",
         "menu_decoder":            "⚙   Definições de vídeo e decoder",
-        "menu_wallpaper":          "🖼️  Papel de parede inicial",
-        "menu_vid_wallpaper":      "🎬  Vídeo de fundo inicial",
         "menu_proxy":              "🌐  Definições Proxy / VPN",
         "menu_parental":           "🔒  Controlo parental",
         "menu_passwords":          "🔑  Gestor de palavras-passe",
@@ -7097,7 +7043,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_filters":            "🎨  Filtros de vídeo",
         "menu_multiview":          "📺  Multi-Vista",
         "menu_backup":             "☁️  Cópia de segurança / Restauro",
-        "menu_rm_wallpaper":       "🗑  Remover papel de parede",
         "save":                  "💾 Guardar",
         "cancel":                "Cancelar",
         "close":                 "Fechar",
@@ -7159,7 +7104,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "configure_epg":         "📡  EPG configureren (XMLTV)",
         "video_decoder_settings":"⚙   Video- en decoderinstellingen",
         "home_wallpaper":        "🖼️  Achtergrond startscherm",
-        "home_video_wallpaper":  "🎬  Video-achtergrond startscherm",
         "proxy_settings":        "🌐  Proxy / VPN-instellingen",
         "parental_controls":     "🔒  Ouderlijk toezicht",
         "password_manager":      "🔑  Wachtwoordbeheer",
@@ -7171,7 +7115,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "multiview":             "📺  Multi-weergave",
         "backup_restore":        "☁️  Back-up / Herstel",
         "app_version":            "ℹ️  Versie",
-        "remove_wallpaper":      "🗑  Achtergrond verwijderen",
         "language_menu":         "🌍  Taal",
         "tab_live":                "📺 Live",
         "tab_movies":              "🎬 Films",
@@ -7193,8 +7136,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_account":            "👤  Accountbeheer / M3U",
         "menu_epg":                "📡  EPG configureren (XMLTV)",
         "menu_decoder":            "⚙   Video- en decoderinstellingen",
-        "menu_wallpaper":          "🖼️  Achtergrond startscherm",
-        "menu_vid_wallpaper":      "🎬  Video-achtergrond startscherm",
         "menu_proxy":              "🌐  Proxy / VPN-instellingen",
         "menu_parental":           "🔒  Ouderlijk toezicht",
         "menu_passwords":          "🔑  Wachtwoordbeheer",
@@ -7205,7 +7146,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_filters":            "🎨  Videofilters",
         "menu_multiview":          "📺  Multi-weergave",
         "menu_backup":             "☁️  Back-up / Herstel",
-        "menu_rm_wallpaper":       "🗑  Achtergrond verwijderen",
         "save":                  "💾 Opslaan",
         "cancel":                "Annuleren",
         "close":                 "Sluiten",
@@ -7267,7 +7207,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "configure_epg":         "📡  配置 EPG (XMLTV)",
         "video_decoder_settings":"⚙   视频与解码器设置",
         "home_wallpaper":        "🖼️  主屏幕壁纸",
-        "home_video_wallpaper":  "🎬  主屏幕视频壁纸",
         "proxy_settings":        "🌐  代理 / VPN 设置",
         "parental_controls":     "🔒  家长控制",
         "password_manager":      "🔑  密码管理器",
@@ -7279,7 +7218,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "multiview":             "📺  多画面",
         "backup_restore":        "☁️  备份 / 恢复",
         "app_version":            "ℹ️  版本",
-        "remove_wallpaper":      "🗑  移除壁纸",
         "language_menu":         "🌍  语言",
         "tab_live":                "📺 直播",
         "tab_movies":              "🎬 电影",
@@ -7301,8 +7239,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_account":            "👤  账户管理 / M3U",
         "menu_epg":                "📡  配置 EPG (XMLTV)",
         "menu_decoder":            "⚙   视频与解码器设置",
-        "menu_wallpaper":          "🖼️  主屏幕壁纸",
-        "menu_vid_wallpaper":      "🎬  主屏幕视频壁纸",
         "menu_proxy":              "🌐  代理 / VPN 设置",
         "menu_parental":           "🔒  家长控制",
         "menu_passwords":          "🔑  密码管理",
@@ -7313,7 +7249,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_filters":            "🎨  视频滤镜",
         "menu_multiview":          "📺  多画面",
         "menu_backup":             "☁️  备份 / 恢复",
-        "menu_rm_wallpaper":       "🗑  移除壁纸",
         "save":                  "💾 保存",
         "cancel":                "取消",
         "close":                 "关闭",
@@ -7375,7 +7310,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "configure_epg":         "📡  EPG 設定 (XMLTV)",
         "video_decoder_settings":"⚙   映像・デコーダー設定",
         "home_wallpaper":        "🖼️  ホーム壁紙",
-        "home_video_wallpaper":  "🎬  ホーム動画壁紙",
         "proxy_settings":        "🌐  プロキシ / VPN 設定",
         "parental_controls":     "🔒  ペアレンタルコントロール",
         "password_manager":      "🔑  パスワード管理",
@@ -7387,7 +7321,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "multiview":             "📺  マルチビュー",
         "backup_restore":        "☁️  バックアップ / 復元",
         "app_version":            "ℹ️  バージョン",
-        "remove_wallpaper":      "🗑  壁紙を削除",
         "language_menu":         "🌍  言語",
         "tab_live":                "📺 ライブ",
         "tab_movies":              "🎬 映画",
@@ -7409,8 +7342,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_account":            "👤  アカウント管理 / M3U",
         "menu_epg":                "📡  EPG 設定 (XMLTV)",
         "menu_decoder":            "⚙   映像・デコーダー設定",
-        "menu_wallpaper":          "🖼️  ホーム壁紙",
-        "menu_vid_wallpaper":      "🎬  ホーム動画壁紙",
         "menu_proxy":              "🌐  プロキシ / VPN 設定",
         "menu_parental":           "🔒  ペアレンタルコントロール",
         "menu_passwords":          "🔑  パスワード管理",
@@ -7421,7 +7352,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_filters":            "🎨  映像フィルター",
         "menu_multiview":          "📺  マルチビュー",
         "menu_backup":             "☁️  バックアップ / 復元",
-        "menu_rm_wallpaper":       "🗑  壁紙を削除",
         "save":                  "💾 保存",
         "cancel":                "キャンセル",
         "close":                 "閉じる",
@@ -7483,7 +7413,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "configure_epg":         "📡  EPG 구성 (XMLTV)",
         "video_decoder_settings":"⚙   비디오 및 디코더 설정",
         "home_wallpaper":        "🖼️  홈 화면 배경화면",
-        "home_video_wallpaper":  "🎬  홈 화면 동영상 배경",
         "proxy_settings":        "🌐  프록시 / VPN 설정",
         "parental_controls":     "🔒  자녀 보호",
         "password_manager":      "🔑  비밀번호 관리",
@@ -7495,7 +7424,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "multiview":             "📺  멀티뷰",
         "backup_restore":        "☁️  백업 / 복원",
         "app_version":            "ℹ️  버전",
-        "remove_wallpaper":      "🗑  배경화면 제거",
         "language_menu":         "🌍  언어",
         "tab_live":                "📺 라이브",
         "tab_movies":              "🎬 영화",
@@ -7517,8 +7445,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_account":            "👤  계정 관리 / M3U",
         "menu_epg":                "📡  EPG 구성 (XMLTV)",
         "menu_decoder":            "⚙   비디오 및 디코더 설정",
-        "menu_wallpaper":          "🖼️  홈 화면 배경화면",
-        "menu_vid_wallpaper":      "🎬  홈 동영상 배경화면",
         "menu_proxy":              "🌐  프록시 / VPN 설정",
         "menu_parental":           "🔒  자녀 보호",
         "menu_passwords":          "🔑  비밀번호 관리",
@@ -7529,7 +7455,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_filters":            "🎨  비디오 필터",
         "menu_multiview":          "📺  멀티뷰",
         "menu_backup":             "☁️  백업 / 복원",
-        "menu_rm_wallpaper":       "🗑  배경화면 제거",
         "save":                  "💾 저장",
         "cancel":                "취소",
         "close":                 "닫기",
@@ -7591,7 +7516,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "configure_epg":         "📡  EPG कॉन्फ़िगर करें (XMLTV)",
         "video_decoder_settings":"⚙   वीडियो और डीकोडर सेटिंग्स",
         "home_wallpaper":        "🖼️  होम स्क्रीन वॉलपेपर",
-        "home_video_wallpaper":  "🎬  होम स्क्रीन वीडियो वॉलपेपर",
         "proxy_settings":        "🌐  प्रॉक्सी / VPN सेटिंग्स",
         "parental_controls":     "🔒  माता-पिता नियंत्रण",
         "password_manager":      "🔑  पासवर्ड प्रबंधक",
@@ -7603,7 +7527,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "multiview":             "📺  मल्टी-व्यू",
         "backup_restore":        "☁️  बैकअप / पुनर्स्थापित करें",
         "app_version":            "ℹ️  संस्करण",
-        "remove_wallpaper":      "🗑  वॉलपेपर हटाएं",
         "language_menu":         "🌍  भाषा",
         "tab_live":                "📺 लाइव",
         "tab_movies":              "🎬 फ़िल्में",
@@ -7625,8 +7548,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_account":            "👤  खाता प्रबंधक / M3U",
         "menu_epg":                "📡  EPG कॉन्फ़िगर करें (XMLTV)",
         "menu_decoder":            "⚙   वीडियो और डीकोडर सेटिंग्स",
-        "menu_wallpaper":          "🖼️  होम वॉलपेपर",
-        "menu_vid_wallpaper":      "🎬  होम वीडियो वॉलपेपर",
         "menu_proxy":              "🌐  प्रॉक्सी / VPN सेटिंग्स",
         "menu_parental":           "🔒  माता-पिता नियंत्रण",
         "menu_passwords":          "🔑  पासवर्ड प्रबंधन",
@@ -7637,7 +7558,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "menu_filters":            "🎨  वीडियो फ़िल्टर",
         "menu_multiview":          "📺  मल्टी-व्यू",
         "menu_backup":             "☁️  बैकअप / पुनर्स्थापित करें",
-        "menu_rm_wallpaper":       "🗑  वॉलपेपर हटाएं",
         "save":                  "💾 सहेजें",
         "cancel":                "रद्द करें",
         "close":                 "बंद करें",
@@ -13990,23 +13910,19 @@ class FullSettingsWindow(QDialog):
         self._btn_proxy_engine_dl.setEnabled(True)
 
     def _page_appearance(self):
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        lay.setContentsMargins(28, 24, 28, 24)
-        lay.setSpacing(14)
-        lay.addWidget(self._section_label(tr("home_wallpaper")))
-        lay.addWidget(self._launch_btn(
-            tr("home_wallpaper"), self.player.choose_home_wallpaper
-        ))
-        lay.addWidget(self._launch_btn(
-            tr("home_video_wallpaper"), self.player.choose_home_video_wallpaper
-        ))
-        if self.config_data.get("home_wallpaper") or self.config_data.get("home_video_wallpaper"):
-            lay.addWidget(self._launch_btn(
-                tr("remove_wallpaper"), self.player.remove_home_wallpaper
-            ))
+        w=QWidget()
+        lay=QVBoxLayout(w);lay.setContentsMargins(28,24,28,24);lay.setSpacing(14)
+        fa=_tv_ui.lang_text(self.player,"en","fa")=="fa"
+        lay.addWidget(self._section_label("کتابخانهٔ پس‌زمینه" if fa else "TV background library"))
+        desc=QLabel("۵۰ طرح داخلی، ۳۰ ثابت و ۲۰ متحرک. بدون فایل خارجی یا اینترنت." if fa else
+                    "50 built-in designs, 30 still and 20 animated. No external files or internet.")
+        desc.setWordWrap(True);desc.setStyleSheet("color:#b6c8e8;background:transparent;")
+        lay.addWidget(desc)
+        launch=self._launch_btn("انتخاب پس‌زمینه" if fa else "Choose background",self.player.open_background_library)
+        launch.setIcon(_tv_ui.icon("image"))
+        lay.addWidget(launch)
         lay.addWidget(self._sep())
-        lay.addWidget(self._launch_btn(tr("change_theme"), self._open_theme))
+        lay.addWidget(self._launch_btn(tr("change_theme"),self._open_theme))
         lay.addStretch()
         return w
 
@@ -16742,6 +16658,7 @@ from timeshift_player import TimeShiftPlaybackMixin
 import tv_taskbar
 import tv_browser
 import tv_pointer
+import tv_backgrounds
 import tv_quality
 import tv_caption_sync
 import tv_mt_model
@@ -18405,6 +18322,8 @@ class CustomTitleBar(QWidget):
 
         # ── Settings — پنجره یکپارچه ─────────────────────────────────────────
         m.addSeparator()
+        a_bg=QAction(_tv_ui.icon("image"),_tv_ui.lang_text(self.p,"Background library","کتابخانهٔ پس‌زمینه"),self)
+        a_bg.triggered.connect(self.p.open_background_library);m.addAction(a_bg)
         a_settings = QAction(tr("menu_settings"), self)
         a_settings.triggered.connect(self.p.open_full_settings)
         m.addAction(a_settings)
@@ -18575,287 +18494,6 @@ def _make_tray_icon() -> QIcon:
     return _tv_ui.brand_icon()
 
 
-class _VideoWallpaperWindow(QWidget):
-    """پنجره مستقل (top-level) برای پخش ویدیوی پس‌زمینه صفحه اصلی.
-
-    ── رویکرد ───────────────────────────────────────────────────────────────────
-    این پنجره کاملاً مستقل از پنجره اصلی است — child widget نیست.
-    VLC مستقیماً داخل HWND این پنجره رندر می‌کند (HWND embedding که برای
-    top-level windows کاملاً پایدار و بدون مشکل کار می‌کند).
-
-    z-order:
-      • این پنجره با WindowStaysOnBottomHint و SetWindowPos پشت همه پنجره‌ها
-        قرار می‌گیرد.
-      • پنجره اصلی (ParazitPlayer) با WA_TranslucentBackground ساخته شده؛
-        وقتی HomeMenuWidget پس‌زمینه‌اش transparent باشد، DWM این پنجره VLC
-        را از پشت نمایش می‌دهد.
-      • یک QTimer هر 300ms موقعیت، اندازه و z-order را همگام می‌کند.
-    """
-
-    def __init__(self, path: str, main_window: QWidget):
-        # ── top-level — نه child widget ──────────────────────────────────────
-        super().__init__(None)
-
-        self._main_window       = main_window
-        self._vlc_inst          = None
-        self._vlc_player        = None
-        self._vlc_pending_start = False
-
-        # ── پنجره بدون فریم، بدون نوار وظیفه ──────────────────────────────────
-        # نکته: WindowStaysOnBottomHint استفاده نمی‌کنیم — آن VLC را زیر
-        # همه پنجره‌ها (CMD، browser، ...) می‌فرستد و آنها از پشت اپ شفاف
-        # دیده می‌شوند. z-order را فقط با SetWindowPos کنترل می‌کنیم.
-        self.setWindowFlags(
-            Qt.WindowType.FramelessWindowHint
-            | Qt.WindowType.Tool              # بدون taskbar entry
-        )
-        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose,         True)
-        self.setStyleSheet("background:transparent;")
-
-        # ── ابعاد اولیه = پنجره اصلی ─────────────────────────────────────────
-        self.setGeometry(main_window.geometry())
-
-        # ── ردیابی minimize ──────────────────────────────────────────────────
-        # این flag فقط وقتی پنجره به‌خاطر minimize مخفی شده True است.
-        # بدون این flag، sync_geometry نمی‌داند "مخفی به‌خاطر minimize" را
-        # از "مخفی عمدی (مثلاً hide_wallpaper)" تشخیص دهد.
-        self._minimized_hidden = False
-        main_window.installEventFilter(self)
-
-        # ── VLC instance ──────────────────────────────────────────────────────
-        self._setup_vlc(path)
-
-    # ─────────────────────────────────────────────────────────────────────────
-    def _is_main_minimized(self) -> bool:
-        """تشخیص واقعی minimize با Win32 IsIconic.
-        Qt isMinimized() برای پنجره‌های frameless+fullscreen ویندوز
-        گاهی غلط برمی‌گرداند؛ IsIconic مستقیماً از سیستم‌عامل می‌خواند."""
-        if sys.platform == 'win32':
-            try:
-                import ctypes
-                return bool(ctypes.windll.user32.IsIconic(
-                    int(self._main_window.winId())))
-            except Exception:
-                pass
-        return self._main_window.isMinimized()
-
-    def eventFilter(self, obj, event):
-        """WindowStateChange پنجره اصلی را می‌گیرد تا والپیپر را
-        بلافاصله (بدون انتظار تایمر ۳۰۰ms) مخفی/نشان کند."""
-        if obj is self._main_window and \
-                event.type() == QEvent.Type.WindowStateChange:
-            QTimer.singleShot(0, self._sync_minimize_state)
-        return False
-
-    def _sync_minimize_state(self):
-        """والپیپر را دقیقاً بر اساس وضعیت minimize پنجره اصلی مدیریت می‌کند.
-        از flag _minimized_hidden استفاده می‌کند تا تفاوت بین مخفی‌کردن
-        به‌خاطر minimize و مخفی‌کردن عمدی (مثل hide_wallpaper) را نگه دارد."""
-        if self._is_main_minimized():
-            if self.isVisible():
-                self._minimized_hidden = True
-                self.hide()
-        else:
-            if self._minimized_hidden:
-                self._minimized_hidden = False
-                # فقط اگر پنجره اصلی واقعاً visible است والپیپر را نشان بده.
-                # اگر پنجره اصلی از minimize مستقیم به hide رفته (مثلاً کلید ۱
-                # هنگام minimize)، isVisible() برمی‌گرداند False و نباید
-                # والپیپر بدون پنجره اصلی ظاهر شود.
-                if self._main_window.isVisible():
-                    self.show()
-                    self._round_corners()
-                    self._push_behind()
-
-    # ─────────────────────────────────────────────────────────────────────────
-    def _round_corners(self):
-        """گوشه‌های این پنجره‌ی سیاه پس‌زمینه را هم‌زمان با پنجره اصلی گرد
-        می‌کند. پنجره‌ی اصلی گوشه‌هایش را با DWM نیتیو (DWMWCP_ROUND) گرد
-        می‌کند که فقط لبه‌ی بیرونیِ خودِ آن پنجره را می‌بُرد — اگر این پنجره‌ی
-        پشتی (که دقیقاً هم‌اندازه و هم‌موقعیتِ پنجره‌ی اصلی است) گرد نشود،
-        گوشه‌های تیزِ مربعیِ آن از پشتِ گوشه‌های گردِ پنجره‌ی جلویی بیرون
-        می‌زنند و به‌شکل یک «صفحه‌ی سیاه با گوشه‌ی تیز پشت پنجره» دیده
-        می‌شوند. با گرد کردن هم‌زمان این پنجره (با همون منطق maximize/
-        fullscreen پنجره‌ی اصلی) این اتفاق دیگر نمی‌افتد."""
-        if sys.platform != 'win32':
-            return
-        try:
-            import ctypes
-            dwmapi = ctypes.windll.dwmapi
-            hwnd = int(self.winId())
-            maximized = False
-            try:
-                maximized = bool(self._main_window._is_effectively_maximized())
-            except Exception:
-                maximized = self._main_window.isMaximized()
-            fullscreen = False
-            try:
-                fullscreen = bool(self._main_window.isFullScreen())
-            except Exception:
-                pass
-            # DWMWA_WINDOW_CORNER_PREFERENCE=33
-            # DWMWCP_DONOTROUND=1, DWMWCP_ROUND=2
-            _round = 1 if (maximized or fullscreen) else 2
-            dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(ctypes.c_int(_round)), 4)
-        except Exception:
-            pass
-
-    # ─────────────────────────────────────────────────────────────────────────
-    def _setup_vlc(self, path: str):
-        """ساخت VLC instance و media player."""
-        try:
-            import vlc as _vlc
-            inst = _vlc.Instance(
-                "--no-audio", "--no-video-title-show",
-                "--no-stats", "--quiet",
-                "--avcodec-hw=any",   # DXVA2 / D3D11VA
-                "--no-video-deco",    # بدون دکور VLC
-            )
-            media = inst.media_new(path)
-            media.add_option(":input-repeat=65535")
-            media.add_option(":no-audio")
-            player = inst.media_player_new()
-            player.set_media(media)
-            media.release()
-            self._vlc_inst   = inst
-            self._vlc_player = player
-        except Exception:
-            pass
-
-    # ─────────────────────────────────────────────────────────────────────────
-    def _push_behind(self):
-        """پنجره VLC را دقیقاً یک لایه زیر پنجره اصلی قرار می‌دهد.
-
-        از SetWindowPos با InsertAfter=hwnd_main استفاده می‌کنیم —
-        نه HWND_BOTTOM — تا VLC فقط زیر پنجره اصلی باشد و نه زیر همه
-        پنجره‌های دیگر (CMD، browser، ...) که از شفافیت اپ دیده می‌شوند.
-        """
-        if sys.platform != 'win32':
-            return
-        try:
-            import ctypes
-            hwnd_main = int(self._main_window.winId())
-            hwnd_self = int(self.winId())
-            SWP_NOMOVE     = 0x0002
-            SWP_NOSIZE     = 0x0001
-            SWP_NOACTIVATE = 0x0010
-            # InsertAfter = hwnd_main → VLC دقیقاً زیر پنجره اصلی
-            ctypes.windll.user32.SetWindowPos(
-                hwnd_self, hwnd_main,
-                0, 0, 0, 0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-            )
-            # ── نکته: قبلاً اینجا SetForegroundWindow(hwnd_main) هم صدا زده
-            # می‌شد. چون sync_geometry() (و درنتیجه _push_behind) هر 300ms از
-            # طریق تایمر پس‌زمینه اجرا می‌شود، آن خط باعث می‌شد فوکوس ویندوز
-            # هر ۰.۳ ثانیه به‌زور به پنجره‌ی اصلی برگردد — یعنی کاربر اصلاً
-            # نمی‌توانست روی هیچ پنجره‌ی دیگری (مرورگر، Explorer، هر برنامه‌ی
-            # دیگر) بماند، چون فوکوس مدام قاپیده می‌شد. SWP_NOACTIVATE در
-            # SetWindowPos بالا از قبل تضمین می‌کند که خودِ پنجره‌ی والپیپر
-            # هرگز فوکوس نمی‌گیرد، پس نیازی به این فراخوانی اضافه‌ی
-            # SetForegroundWindow نبود و حذف شد.
-        except Exception:
-            pass
-
-    # ─────────────────────────────────────────────────────────────────────────
-    def start(self):
-        """شروع پخش — اگر پنجره اصلی هنوز مخفی است تأخیر می‌اندازیم."""
-        if not self._main_window.isVisible():
-            self._vlc_pending_start = True
-            return
-        self._do_start()
-
-    def _do_start(self):
-        """شروع واقعی: نمایش پنجره + اتصال VLC + شروع پخش."""
-        self._vlc_pending_start = False
-        self.setGeometry(self._target_geometry())
-        self.show()
-        self._round_corners()
-        self._push_behind()
-
-        if not self._vlc_player:
-            return
-        try:
-            wid = int(self.winId())
-            if sys.platform.startswith('win'):
-                self._vlc_player.set_hwnd(wid)
-            elif sys.platform == 'darwin':
-                self._vlc_player.set_nsobject(wid)
-            else:
-                self._vlc_player.set_xwindow(wid)
-            self._vlc_player.audio_set_mute(True)
-            self._vlc_player.play()
-        except Exception:
-            pass
-        # پس از شروع پخش، aspect ratio را پر کن
-        QTimer.singleShot(500, self._force_fill)
-
-    def _force_fill(self):
-        """VLC را مجبور می‌کند کل ویجت را بدون باند سیاه پر کند."""
-        try:
-            if not self._vlc_player:
-                return
-            w, h = self.width(), self.height()
-            if w > 0 and h > 0:
-                self._vlc_player.video_set_aspect_ratio(f"{w}:{h}")
-                self._vlc_player.video_set_crop_geometry(f"{w}:{h}")
-        except Exception:
-            pass
-
-    # ─────────────────────────────────────────────────────────────────────────
-    def _target_geometry(self):
-        """محاسبه geometry هدف: fullscreen → کل صفحه، وگرنه → پنجره اصلی."""
-        if self._main_window.isFullScreen():
-            return self._main_window.screen().geometry()
-        return self._main_window.geometry()
-
-    def sync_geometry(self):
-        """موقعیت، اندازه و z-order را با پنجره اصلی همگام می‌کند."""
-        g = self._target_geometry()
-        if self.geometry() != g:
-            self.setGeometry(g)
-            QTimer.singleShot(100, self._force_fill)
-        self._round_corners()
-        self._push_behind()
-
-    def show_wallpaper(self):
-        """نمایش پنجره (وقتی صفحه اصلی باز می‌شود)."""
-        self.show()
-        self._round_corners()
-        self._push_behind()
-        if self._vlc_player:
-            try:
-                self._vlc_player.setPause(False)
-            except Exception:
-                pass
-
-    def hide_wallpaper(self):
-        """پنهان کردن پنجره (وقتی از صفحه اصلی خارج می‌شویم)."""
-        self.hide()
-        if self._vlc_player:
-            try:
-                self._vlc_player.setPause(True)
-            except Exception:
-                pass
-
-    # ─────────────────────────────────────────────────────────────────────────
-    def stop(self):
-        """توقف کامل VLC و Close پنجره."""
-        try:
-            if self._vlc_player:
-                self._vlc_player.stop()
-                self._vlc_player.release()
-                self._vlc_player = None
-        except Exception:
-            pass
-        try:
-            if self._vlc_inst:
-                self._vlc_inst.release()
-                self._vlc_inst = None
-        except Exception:
-            pass
-        self.close()
 
 
 class _PanelResizeGrip(QWidget):
@@ -19528,13 +19166,6 @@ class HomeMenuWidget(QWidget):
         self._fg.setGeometry(r)
         # پنجره مستقل VLC — sync_geometry از طریق timer انجام می‌شود
         # اما resize فوری هم اعمال می‌کنیم
-        bg = getattr(self, '_video_bg_window', None)
-        if bg:
-            bg.sync_geometry()
-        if getattr(self, '_video_widget', None):
-            self._video_widget.setGeometry(r)
-        if getattr(self, '_video_overlay', None):
-            self._video_overlay.setGeometry(r)
         # پنل نتایج جستجو شناور است — با تغییر اندازه پنجره باید دوباره
         # جایگذاری شود (اگر باز است)، بدون اینکه اندازه‌ی خودش تغییر کند.
         self._reposition_search_results_panel()
@@ -19924,197 +19555,13 @@ class HomeMenuWidget(QWidget):
             pass
         self._close_global_search()
 
-    _GRADIENT_STYLE = _tv_ui.GRADIENT
-
-    def _reset_background(self):
-        """حذف هر پس‌زمینه‌ای و بازگشت به گرادیان پیش‌فرض."""
-        self._cleanup_video()
-        self._wallpaper_pixmap = None
-        self.setStyleSheet(self._GRADIENT_STYLE)
-        self.update()
-
-    # ── تصویر ────────────────────────────────────────────────────────────────
-
-    def set_wallpaper(self, path: str) -> bool:
-        """اعمال تصویر زمینه ثابت. در صورت شکست False و گرادیان پیش‌فرض."""
-        self._cleanup_video()           # ابتدا ویدیوی احتمالی را متوقف می‌کند
-        if path and os.path.isfile(path):
-            pix = QPixmap(path)
-            if not pix.isNull():
-                self._wallpaper_pixmap = pix
-                self.setStyleSheet("HomeMenuWidget { background: transparent; }")
-                self.update()
-                return True
-        # شکست — گرادیان پیش‌فرض
-        self._wallpaper_pixmap = None
-        self.setStyleSheet(self._GRADIENT_STYLE)
-        self.update()
-        return False
-
     def paintEvent(self, event):
-        super().paintEvent(event)
-        # A visible native wallpaper window supplies the backdrop through the
-        # translucent shell. Otherwise paint a real opaque TV surface: the
-        # QWidget base paintEvent does not draw a subclass's style-sheet fill.
-        bg = getattr(self, '_video_bg_window', None)
-        if bg is not None and bg.isVisible():
-            return
-        painter = QPainter(self)
-        _tv_ui.paint_tv_backdrop(painter, self.rect())
-        pix = getattr(self, '_video_pixmap', None) or getattr(self, '_wallpaper_pixmap', None)
-        if pix and not pix.isNull():
-            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-            painter.drawPixmap(self.rect(), pix)
-            painter.fillRect(self.rect(), QColor(9, 15, 30, 95))
+        painter=QPainter(self)
+        controller=getattr(self._player,"_tv_background",None)
+        tv_backgrounds.paint_image(painter,self.rect(),controller.image if controller is not None else None)
         painter.end()
 
-    def _tick_video_frame(self):
-        """از main thread فراخوانی می‌شود — فریم جدید VLC را به QPixmap تبدیل می‌کند."""
-        import ctypes as _ct
-        fl   = getattr(self, '_vlc_frame_lock', None)
-        nf   = getattr(self, '_vlc_new_frame', None)
-        buf  = getattr(self, '_vlc_buf', None)
-        if fl is None or nf is None or buf is None:
-            return
-        with fl:
-            if not nf[0]:
-                return
-            nf[0] = False
-        w     = self._vlc_w
-        h     = self._vlc_h
-        pitch = self._vlc_pitch
-        # VLC با RV32 به ترتیب BGRA رندر می‌کند — Format_RGB32 آن را درست نمایش می‌دهد
-        img = QImage(bytes(buf), w, h, pitch, QImage.Format.Format_RGB32)
-        self._video_pixmap = QPixmap.fromImage(img)
-        self.update()
 
-    # ── ویدیو ────────────────────────────────────────────────────────────────
-
-    def set_video_wallpaper(self, path: str) -> bool:
-        """پخش ویدیو به عنوان پنجره مستقل پشت پنجره اصلی.
-
-        _VideoWallpaperWindow یک top-level window است که دقیقاً پشت پنجره
-        اصلی قرار می‌گیرد. HomeMenuWidget پس‌زمینه‌اش transparent می‌شود
-        تا پنجره VLC از پشت از طریق DWM compositing نمایان شود.
-        """
-        if not os.path.isfile(path):
-            return False
-
-        self._cleanup_video()
-        self._wallpaper_pixmap = None
-
-        main_win = self.window()
-
-        # Wallpaper fits the normal application window, including at startup.
-        self._was_maximized_before_wallpaper = None
-        self._wallpaper_needs_fullscreen = False
-
-        # ── ساخت پنجره مستقل VLC — main_window برای sync geometry ──────────
-        bg = _VideoWallpaperWindow(path, main_win)
-        bg.start()
-        self._video_bg_window = bg
-
-        # ── پس‌زمینه شفاف تا پنجره VLC از پشت دیده شود ─────────────────────
-        self.setStyleSheet("HomeMenuWidget { background: transparent; }")
-
-        # ── همگام‌سازی هر 300ms: موقعیت + اندازه + z-order ──────────────────
-        def _sync():
-            w = getattr(self, '_video_bg_window', None)
-            if w and not w.isHidden():
-                w.sync_geometry()
-
-        sync_t = QTimer(self)
-        sync_t.timeout.connect(_sync)
-        sync_t.start(300)
-        self._video_sync_timer = sync_t
-
-        self.update()
-        return True
-
-    def _cleanup_video(self):
-        """توقف و آزادسازی ایمن تمام منابع ویدیوی پس‌زمینه."""
-        # ── پنجره مستقل پس‌زمینه (_VideoWallpaperWindow) ────────────────────
-        bg = getattr(self, '_video_bg_window', None)
-        if bg:
-            try: bg.stop()
-            except Exception: pass
-            self._video_bg_window = None
-
-        # ── timer همگام‌سازی ─────────────────────────────────────────────────
-        st = getattr(self, '_video_sync_timer', None)
-        if st:
-            try: st.stop(); st.deleteLater()
-            except Exception: pass
-            self._video_sync_timer = None
-
-        # پس‌زمینه را به گرادیان پیش‌فرض برگردان
-        self.setStyleSheet(self._GRADIENT_STYLE)
-        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, False)
-
-        # ── taskbar را برگردان و از fullscreen خارج شو ──────────────────────────
-        _win_taskbar_show()
-        was_max = getattr(self, '_was_maximized_before_wallpaper', None)
-        if was_max is not None:
-            main_win = self.window()
-            if was_max:
-                main_win.showMaximized()
-            else:
-                main_win.showNormal()
-            self._was_maximized_before_wallpaper = None
-
-        # timerها (قدیمی)
-        for attr in ('_video_stack_timer', '_video_ensure_timer', '_video_poll_timer'):
-            t = getattr(self, attr, None)
-            if t:
-                try: t.stop(); t.deleteLater()
-                except Exception: pass
-                setattr(self, attr, None)
-
-        # QtMultimedia player / sink
-        for attr in ('_qt_media_player', '_qt_audio_output', '_qt_video_sink',
-                     '_qt_sink_frame_cb', '_qt_frame_helper', '_qt_poll_timer'):
-            obj = getattr(self, attr, None)
-            if obj:
-                try:
-                    obj.deleteLater()
-                except Exception:
-                    pass
-                setattr(self, attr, None)
-
-        # VLC player
-        vlc_player = getattr(self, '_video_vlc', None)
-        if vlc_player:
-            try:
-                vlc_player.stop()
-                vlc_player.release()
-            except Exception:
-                pass
-            self._video_vlc = None
-
-        # VLC instance
-        vlc_inst = getattr(self, '_video_vlc_inst', None)
-        if vlc_inst:
-            try:
-                vlc_inst.release()
-            except Exception:
-                pass
-            self._video_vlc_inst = None
-
-        # video widget (QVideoWidget یا QWidget)
-        vw = getattr(self, '_video_widget', None)
-        if vw:
-            try:
-                vw.hide()
-                vw.deleteLater()
-            except Exception:
-                pass
-            self._video_widget = None
-
-        # video pixmap از vmem
-        self._video_pixmap = None
-
-
-# ════════════════════════════════════════════════════════════════════════════
 # _FullscreenVideoWindow
 # ────────────────────────────────────────────────────────────────────────────
 # پنجره‌ای مجزا و ساده فقط برای پخش ویدیو در حالت تمام‌صفحه.
@@ -24238,9 +23685,6 @@ class _FullscreenVideoWindow(QWidget):
                     ref.current_playing_channel = None
                     ref.current_index = -1
                     ref._reconnect_pending = False
-                    bg = getattr(ref._home_menu_widget, "_video_bg_window", None)
-                    if bg:
-                        bg.show_wallpaper()
                     ref.show()
                     ref.raise_()
                     ref.activateWindow()
@@ -29604,9 +29048,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         # مستقیم و بی‌صدا وارد System Tray می‌شود.
         self._startup_hide_lock = True
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
-        # WA_TranslucentBackground لازم است تا وقتی HomeMenuWidget پس‌زمینه‌اش
-        # transparent است، پنجره ویدیوی پشتی (_VideoWallpaperWindow) از طریق
-        # DWM compositing دیده شود.
+        # Retain the rounded frameless shell; the internal pages paint opaque art.
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.resize(1300,750); self.setMinimumSize(800, 550); self.setStyleSheet(STYLES)
         # حذف کامل نوار وضعیت QMainWindow — hide() فضا را آزاد نمی‌کند،
@@ -29639,7 +29081,6 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         # این کار با DWM نیتیو انجام می‌شود (_apply_win11_backdrop، پایین‌تر)،
         # نه با ماسک/آلفای دستی Qt — چون این پنجره WA_TranslucentBackground
         # دارد و روی ویندوز یک ترفند دستیِ آلفا در گوشه‌ها می‌تونه سوراخ
-        # واقعی توی پنجره باز کنه و پنجره‌ی سیاهِ والپیپر پشتش (_video_bg_window)
         # را از همون سوراخ نشون بده — همین اتفاق افتاد و برداشته شد.
         self.config_data={"accounts":[],"active":0,"settings":{"cache":3000,"hw_accel":True,"hw_accel_type":"any","brightness":100,"contrast":100},"ui_state":{}, "resume_data":{}}
         if os.path.exists(CONFIG_FILE):
@@ -30062,24 +29503,12 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         self._home_menu_widget = HomeMenuWidget(self)
         self._root_stack.addWidget(self._home_menu_widget)
 
-        # اعمال پس‌زمینه Save‌شده هنگام راه‌اندازی (ویدیو اولویت دارد، سپس تصویر)
-        _saved_vid = self.config_data.get("home_video_wallpaper", "")
-        _saved_img = self.config_data.get("home_wallpaper", "")
-        _bg_applied = False
-        if _saved_vid:
-            _bg_applied = self._home_menu_widget.set_video_wallpaper(_saved_vid)
-            if not _bg_applied:
-                # مسیر معتبر نیست یا QtMultimedia نصب نیست — پاک می‌کنیم
-                self.config_data.pop("home_video_wallpaper", None)
-        if not _bg_applied and _saved_img:
-            # fallback به تصویر حتی اگر ویدیو شکست خورده باشد
-            if not self._home_menu_widget.set_wallpaper(_saved_img):
-                self.config_data.pop("home_wallpaper", None)
-
         # Page 1 — Main App Content
-        central = QWidget(); central.setObjectName("app_bg")
+        central = tv_backgrounds.BackgroundPage(self); central.setObjectName("app_bg")
         self._root_stack.addWidget(central)
         self._root_stack.setCurrentIndex(0)   # show home menu on startup
+        self._tv_background=tv_backgrounds.BackgroundController(self)
+        if self._tv_background.migrated:self._schedule_config_save()
 
         self.setAcceptDrops(True)
         mv = QVBoxLayout(central); mv.setContentsMargins(0,0,0,0); mv.setSpacing(0)
@@ -30999,12 +30428,6 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
 
     def hideEvent(self, e):
         super().hideEvent(e)
-        try:
-            bg = self._home_menu_widget._video_bg_window
-            if bg:
-                bg.hide_wallpaper()
-        except Exception:
-            pass
         # taskbar را فقط وقتی پلیر fullscreen باز نیست برگردان؛
         # اگر داریم پنجره اصلی را مخفی می‌کنیم تا پلیر نمایش داشته باشد،
         # taskbar باید مخفی بماند
@@ -31060,23 +30483,13 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
     def showEvent(self, e):
         super().showEvent(e)
         QTimer.singleShot(200, self._apply_win11_backdrop)
-        try:
-            bg = self._home_menu_widget._video_bg_window
-            if bg:
-                if getattr(bg, '_vlc_pending_start', False):
-                    bg._do_start()
-                else:
-                    bg.show_wallpaper()
-                self._skip_fs_on_show = False
-                bg.sync_geometry()
-        except Exception:
-            pass
         # بازگشت از tray: اگر صفحه folder باز است، ویوها را refresh کن
         if getattr(self, 'left_stack', None) and self.left_stack.currentIndex() == 2:
             QTimer.singleShot(80, self._force_refresh_folder_views)
 
     def _quit_app(self):
         """Quit and restore desktop state."""
+        if hasattr(self,"_tv_background"):self._tv_background.close()
         if hasattr(self, "_taskbar_policy"): self._taskbar_policy.close()
         if hasattr(self,"_tv_quality"):self._tv_quality.close()
         _win_taskbar_show()   # اطمینان از نمایش taskbar قبل از بسته شدن
@@ -31207,9 +30620,6 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         # سایز)، فریم پنجره فوراً حرکت کند ولی Contentی ویدیویی پس‌زمینه با
         # تأخیر (تا اولین resize/timer بعدی) دنبالش برسد. اینجا هم مثل
         # resizeEvent، همون لحظه سینکش می‌کنیم تا حرکت کاملاً هماهنگ باشد.
-        bg = getattr(getattr(self, '_home_menu_widget', None), '_video_bg_window', None)
-        if bg:
-            bg.sync_geometry()
         # ── Detect cross-monitor drag: reconnect signals if the window landed
         # on a screen with a different refresh rate (e.g. dragged from a 60 Hz
         # monitor to a 144 Hz gaming display or a 75 Hz TV).
@@ -31250,37 +30660,18 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             QTimer.singleShot(0, lambda g=g: self.setGeometry(g))
             QTimer.singleShot(60, lambda g=g: self.setGeometry(g))
 
-    def paintEvent(self, event):
-        """تصویر زمینه انتخابی را در تمام صفحات برنامه نمایش می‌دهد."""
+    def paintEvent(self,event):
         super().paintEvent(event)
-        # فقط در صفحه اصلی برنامه (page 1) — در صفحه خانه، HomeMenuWidget خودش رسم می‌کند
-        if not hasattr(self, '_root_stack') or self._root_stack.currentIndex() != 1:
-            return
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        painter=QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        # ── گوشه‌های گرد ──────────────────────────────────────────────────────
-        # فقط در حالت عادی/کوچک گرد باشند؛ در maximize/fullscreen باید کاملاً
-        # مربعی بمانند (هماهنگ با رفتار DWM در _apply_win11_backdrop).
-        _rounded = not (self.isMinimized() or self.isFullScreen() or self._is_effectively_maximized())
-        _path = QPainterPath()
-        if _rounded:
-            _path.addRoundedRect(QRectF(self.rect()), 20, 20)
-        else:
-            _path.addRect(QRectF(self.rect()))
-        painter.setClipPath(_path)
-        home = getattr(self, '_home_menu_widget', None)
-        bg = getattr(home, '_video_bg_window', None)
-        # Preserve native wallpaper compositing; ordinary catalog views need
-        # an opaque backing store so repainting cannot expose the desktop.
-        if bg is None or not bg.isVisible():
-            _tv_ui.paint_tv_backdrop(painter, self.rect())
-        pix = getattr(home, '_wallpaper_pixmap', None)
-        if pix and not pix.isNull():
-            painter.drawPixmap(self.rect(), pix)
-            # لایه تاریک نیمه‌شفاف برای خوانایی بهتر متن‌ها و آیکون‌ها
-            painter.fillRect(self.rect(), QColor(0, 0, 0, 100))
+        path=QPainterPath()
+        if self.isFullScreen() or self.isMinimized() or self._is_effectively_maximized():
+            path.addRect(QRectF(self.rect()))
+        else:path.addRoundedRect(QRectF(self.rect()),20,20)
+        painter.setClipPath(path)
+        painter.fillRect(self.rect(),QColor("#0d1729"))
         painter.end()
+
 
     def eventFilter(self, obj, event):
         """فیلتر سراسری — Backspace و resize لبه‌های پنجره را در تمام
@@ -32635,18 +32026,9 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             # created and started its media.  Hiding it before play() leaves
             # the translucent main window over the desktop when VLC rejects a
             # local file or a native video call fails.
-            try:
-                bg = getattr(self._home_menu_widget, '_video_bg_window', None)
-                if bg:
-                    bg.hide_wallpaper()
-            except Exception:
-                pass
         except Exception as e:
             self.status_lbl.setText(f"❌ خطا در پخش: {e}")
             try:
-                bg = getattr(self._home_menu_widget, '_video_bg_window', None)
-                if bg:
-                    bg.show_wallpaper()
                 self.show()
                 self.raise_()
                 self.activateWindow()
@@ -32882,10 +32264,6 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             if hasattr(self,"fs_bar"): self.fs_bar.update_channel(ch)
         except Exception: pass
 
-        try:
-            bg = getattr(self._home_menu_widget, '_video_bg_window', None)
-            if bg: bg.hide_wallpaper()
-        except Exception: pass
 
         try:
             self._fs_win.play(
@@ -33509,12 +32887,6 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         """از Menuی خانه به یکی از بخش‌های برنامه برو."""
         # والپیپر ویدیویی را نمایش بده تا در صفحات دیگر هم دیده شود
         # (پنجره ویدیو پشت پنجره اصلی است و از پشت ناحیه‌های شفاف نمایان می‌شود)
-        try:
-            bg = getattr(self._home_menu_widget, '_video_bg_window', None)
-            if bg:
-                bg.show_wallpaper()
-        except Exception:
-            pass
         self._root_stack.setCurrentIndex(1)
         # VLC را دوباره به video_widget وصل کن — فقط اگر پنجره fullscreen ویدیو باز نیست.
         # اگر این guard نباشد، وقتی کاربر کانالی را کلیک می‌کند و _fs_win.play() خروجی VLC
@@ -33553,12 +32925,6 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
     def _show_home_menu(self):
         """برگشت به Menuی اصلی."""
         # والپیپر Home Menu را دوباره نمایش بده
-        try:
-            bg = getattr(self._home_menu_widget, '_video_bg_window', None)
-            if bg:
-                bg.show()
-        except Exception:
-            pass
         # پنهان کردن تمام overlay‌هایی که ممکن است روی صفحه خانه نمایش داده شوند
         for _ov in ('fs_bar', 'osd_menu', 'info_banner', 'toast', 'hud'):
             w = getattr(self, _ov, None)
@@ -33739,15 +33105,6 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         self.raise_(); self.activateWindow()
         self._restore_playback_origin()
 
-        # ── ۶. والپیپر ویدیویی را دوباره نمایش بده (اگر در صفحه اصلی برنامه‌ایم) ──
-        try:
-            if getattr(self, '_root_stack', None) and self._root_stack.currentIndex() == 1:
-                bg = getattr(self._home_menu_widget, '_video_bg_window', None)
-                if bg:
-                    bg.show_wallpaper()
-        except Exception:
-            pass
-
     def play_url_direct(self, url: str):
         """Play any URL directly in the VLC player (used by browser stream detection)."""
         if not url:
@@ -33766,21 +33123,12 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
                 volume=self.volume,
                 ch_info=ch,
             )
-            try:
-                bg = getattr(self._home_menu_widget, '_video_bg_window', None)
-                if bg:
-                    bg.hide_wallpaper()
-            except Exception:
-                pass
             # پنجره اصلی (مرورگر) را مخفی کن تا پشت پلیر نماند و کلیک‌ها را نگیرد
             self.hide()
             self.toast.show_msg(f"▶ در حال پخش لینک مرورگر", 2500)
         except Exception as e:
             self._reset_browser_stream_detection()
             try:
-                bg = getattr(self._home_menu_widget, '_video_bg_window', None)
-                if bg:
-                    bg.show_wallpaper()
                 self.show()
                 self.raise_()
                 self.activateWindow()
@@ -33872,12 +33220,6 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             self._main_fs_state = True   # ── ردیابی صریح حالت (مثل _fs_state)
         is_fs = self._main_fs_state
         # ── پنجره ویدیو پس‌زمینه را با وضعیت fullscreen همگام کن ──────────────
-        try:
-            bg = self._home_menu_widget._video_bg_window
-            if bg:
-                QTimer.singleShot(150, bg.sync_geometry)
-        except Exception:
-            pass
         for panel in [*getattr(self, '_browser_panels', []),getattr(self,"_browser_start",None)]:
             if isinstance(panel, BrowserTab):
                 panel.set_fullscreen_state(is_fs)
@@ -34270,47 +33612,8 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         """سازگاری با کدهای قدیمی — به پنل Movie هدایت می‌شود."""
         self._browse_folder_panel(folder_path, self._folder_list_movie, "movie")
 
-    def choose_home_wallpaper(self):
-        """باز کردن انتخاب‌گر تصویر زمینه برای صفحه اصلی."""
-        path, _ = AppFileDialog.getOpenFileName(
-            self, "Select Home Wallpaper", str(Path.home()),
-            "تصویر (*.jpg *.jpeg *.png *.bmp *.webp)"
-        )
-        if not path:
-            return
-        # فقط در صورت بارگذاری موفق تصویر، مسیر را Save می‌کنیم
-        if self._home_menu_widget.set_wallpaper(path):
-            self.config_data["home_wallpaper"] = path
-            self.config_data.pop("home_video_wallpaper", None)  # با ویدیو همزمان نمی‌شود
-            self.save_ui_state()
-        else:
-            _tv_prompts.warning(self, "Error", "فایل انتخابی قابل بارگذاری نیست.\nلطفاً یک تصویر معتبر انتخاب کنید.")
-
-    def choose_home_video_wallpaper(self):
-        """باز کردن انتخاب‌گر ویدیو زمینه برای صفحه اصلی."""
-        path, _ = AppFileDialog.getOpenFileName(
-            self, "Select Home Video Wallpaper", str(Path.home()),
-            "ویدیو (*.mp4 *.mkv *.avi *.mov *.webm *.wmv *.m4v *.ts)"
-        )
-        if not path:
-            return
-        if self._home_menu_widget.set_video_wallpaper(path):
-            self.config_data["home_video_wallpaper"] = path
-            self.config_data.pop("home_wallpaper", None)   # با تصویر همزمان نمی‌شود
-            self.save_ui_state()
-        else:
-            _tv_prompts.warning(
-                self, "Error",
-                "ویدیو پخش نشد.\n"
-                "مطمئن شوید PyQt6.QtMultimedia نصب است و فایل معتبر است."
-            )
-
-    def remove_home_wallpaper(self):
-        """حذف هر نوع پس‌زمینه (تصویر یا ویدیو) و بازگشت به گرادیان پیش‌فرض."""
-        self.config_data.pop("home_wallpaper", None)
-        self.config_data.pop("home_video_wallpaper", None)
-        self.save_ui_state()
-        self._home_menu_widget._reset_background()
+    def open_background_library(self):
+        return tv_backgrounds.open_gallery(self,_tv_ui)
 
     def open_settings(self):
         d=SettingsDialog(self, self.config_data)

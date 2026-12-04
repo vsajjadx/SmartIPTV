@@ -337,6 +337,9 @@ def apply_home(home, history, request_image, guide, recordings):
             btn.setIcon(icon(key));btn.setIconSize(QSize(22,22))
         home._tv_keys.watch(btn);hl.addWidget(btn);btn.show()
     home._btn_home_vpn.setParent(header);hl.insertWidget(hl.count()-3,home._btn_home_vpn);home._btn_home_vpn.show()
+    gallery=button("",p.open_background_library,"image",36)
+    gallery.setFixedWidth(40);gallery.setAccessibleName(lang_text(p,"Background library","کتابخانهٔ پس‌زمینه"))
+    gallery.setToolTip(gallery.accessibleName());hl.insertWidget(hl.count()-3,gallery);home._tv_keys.watch(gallery)
     old_layout.addWidget(header)
     from tv_pointer import install_drag
     home._tv_header=header
@@ -614,8 +617,7 @@ def install_fonts(app,force=False):
     font.setPointSize(10);app.setFont(font)
     return font
 
-GLASS_PAGE = """QWidget#tvShell,QWidget#app_bg {background:qlineargradient(x1:0,y1:0,x2:1,y2:1,
-    stop:0 #0b1429,stop:0.46 #171b3f,stop:1 #22163b);border:none;}"""
+GLASS_PAGE = """QWidget#tvShell,QWidget#app_bg {background:transparent;border:none;}"""
 GLASS_RAIL = """QFrame#tvRail{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #202b51,stop:1 #18213f);
     border:1px solid #485b8a;border-radius:20px;}"""
 SURFACE = """QDialog{background:#121c35;color:#eef3ff;border:1px solid #536a9d;border-radius:20px;}
@@ -772,7 +774,7 @@ def paint_tv_backdrop(painter,rect):
 
     A QWidget subclass's base paintEvent does not draw its style-sheet
     background. Explicit painting also gives text a stable antialiased surface.
-    Native wallpaper windows deliberately bypass this function in the caller.
+    Legacy native wallpaper windows are no longer used.
     """
     rect=QRectF(rect)
     gradient=QLinearGradient(rect.topLeft(),rect.bottomRight())
@@ -1092,6 +1094,8 @@ def apply_library(player,central,guide,all_category="ALL",favorite_category="Fav
         lay.addWidget(brand_label());lay.addWidget(label("SmartIPTV",23,"#f1f3ff",700))
         bar.btn_back.setStyleSheet(BTN);bar.btn_back.setText(name(p,"back"));bar.btn_back.setIcon(icon("back"));lay.addWidget(bar.btn_back);bar.btn_back.show()
         lay.addStretch(1)
+        gallery=chrome_button("image",p.open_background_library,lang_text(p,"Background library","کتابخانهٔ پس‌زمینه"))
+        lay.addWidget(gallery)
         menu=chrome_button("more",bar.show_menu,"Menu");bar._menu_source_btn=menu;lay.addWidget(menu)
         for b,key in ((bar.btn_vpn,"shield"),(bar.btn_min,"minimize"),(bar.btn_max,"maximize"),(bar.btn_close,"close")):
             b.setStyleSheet(BTN);b.setFixedSize(39,36);lay.addWidget(b);b.show()
@@ -1439,7 +1443,7 @@ class LegacySkin(QObject):
         "_QuickSearchBar","_WinControlPill","_SignalInfoOverlay","ChannelInfoOverlay","ChannelPreviewCard",
         "BrowserTab","BrowserPanel","PiPSingleWindow","MultiViewWindow","MiniPlayerWindow","CloudBackupPanel",
         "_ResizableSearchPanel","_GlassTip","ToastOSD","HUDOverlay","SBlockPopup","_VpnMsgDialog","_ConfirmDialog"}
-    _exclude={"SubtitleOverlay","VideoWidget","_VideoWallpaperWindow","_FullscreenVideoWindow"}
+    _exclude={"SubtitleOverlay","VideoWidget","_FullscreenVideoWindow"}
     def __init__(self,parent=None):
         super().__init__(parent);self._busy=False
     def eventFilter(self,obj,event):
