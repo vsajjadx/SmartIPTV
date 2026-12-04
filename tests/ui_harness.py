@@ -77,7 +77,7 @@ def load_application():
 
 
 def qt_application(module):
-    app = module.QApplication.instance() or module.QApplication([])
+    app = module.QApplication.instance() or module.QApplication(["SmartIPTV-fixture"])
     if not getattr(app, "_tv_fixture_setup", False):
         module._tv_ui.setup_application(app)
         app.setQuitOnLastWindowClosed(False)
@@ -137,4 +137,7 @@ def cleanup_player(player):
         player._fs_win.hide()
     player.ts_recorder.stop()
     player.media_player.stop()
+    if hasattr(player,"_taskbar_policy"):player._taskbar_policy.close()
+    import tv_browser
+    tv_browser.dispose_player(player)
     player.hide()

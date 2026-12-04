@@ -20,6 +20,7 @@ class TimeShiftPlaybackMixin:
         self._ts_request = None
         self._ts_paused_at = None
         self._ts_pending_pause = False
+        self._ts_pending_rewind = None
         self._ts_seeking = False
         self._ts_input_started = False
         self._ts_error = ""
@@ -95,15 +96,24 @@ class TimeShiftPlaybackMixin:
             elapsed = 0.0
         return request.start + elapsed
 
-    def timeshift_position_seconds(self):
-        window = self.ts_recorder.window()
-        if not self.is_timeshifting:
-            return window.duration
-        return max(0.0, min(window.duration, self._ts_playback_absolute() - window.start))
+    def timeshift_position_seconds(self, window=None):
+        window = self.ts_recorder.window() if window is None else window
+        if not window.count:
+            return 0.0
+        request = getattr(self, "_ts_request", None)
+        if request is None:
+            return 0.0
+        if request.start is None:
+            # No decoder clock yet. Show the real requested origin, not a
+            # fabricated live-edge playhead.
+            absolute = request.target if request.target is not None else window.start
+        else:
+            absolute = self._ts_playback_absolute()
+        return max(0.0, min(window.duration, absolute - window.start))
 
     def timeshift_status(self):
         window = self.ts_recorder.window()
-        position = self.timeshift_position_seconds()
+        position = self.timeshift_position_seconds(window)
         error = window.error or getattr(self, "_ts_error", "")
         if error:
             state = "error"
@@ -118,7 +128,10 @@ class TimeShiftPlaybackMixin:
         else:
             state = "live"
         return {"state": state, "buffered": window.duration, "position": position,
-                "behind": max(0.0, window.duration - position), "error": error}
+                "behind": max(0.0, window.duration - position), "error": error,
+                "window_start": window.start, "window_end": window.end,
+                "seekable": bool(window.count and window.duration > 0),
+                "rewind_pending": getattr(self, "_ts_pending_rewind", None) is not None}
 
     def _ts_target_sec(self, seconds_back):
         return max(0.0, self.timeshift_position_seconds() - max(0.0, float(seconds_back)))
@@ -172,36 +185,52 @@ class TimeShiftPlaybackMixin:
         self.timeshift_seek_to(target_sec)
 
     def timeshift_back(self, seconds_back):
-        if not self._ts_ensure_recording():
-            return
-        if self.ts_recorder.get_buffered_seconds() <= 0:
-            self.status_lbl.setText("بافر هنوز آماده نیست؛ چند ثانیه صبر کنید.")
-            return
-        self.timeshift_seek_to(self._ts_target_sec(seconds_back))
+        if not self.ts_live_url:
+            return False
+        seconds_back = float(seconds_back)
+        if not math.isfinite(seconds_back) or seconds_back <= 0:
+            return False
+        recording = self._ts_ensure_recording()
+        if not recording and not self._ts_playback_url:
+            return False
+        window = self.ts_recorder.window()
+        request = getattr(self, "_ts_request", None)
+        if not window.count or request is None or request.start is None:
+            # A click during the first partial segment is not lost. Apply it
+            # as soon as the first playable media and decoder origin exist.
+            self._ts_pending_rewind = seconds_back
+            self.status_lbl.setText("Preparing the first seekable live segment…")
+            return True
+        self._ts_pending_rewind = None
+        return self.timeshift_seek_to(self._ts_target_sec(seconds_back))
 
     def timeshift_seek_to(self, seconds):
         if not self._ts_ensure_recording():
-            return
+            return False
         value = float(seconds)
         if not math.isfinite(value):
-            return
+            return False
         window = self.ts_recorder.window()
         if window.duration <= 0:
-            self.status_lbl.setText("در حال آماده‌سازی بافر زنده…")
-            return
-        if value >= window.duration - self._TS_SAFE_MARGIN:
+            self.status_lbl.setText("Preparing the first seekable live segment…")
+            return False
+        self._ts_pending_rewind = None
+        # The earliest keyframe remains selectable even in a subsecond window.
+        if value > 0 and value >= window.duration - self._TS_SAFE_MARGIN:
             self.return_to_live()
-            return
+            return True
         paused = getattr(self, "_ts_paused_at", None) is not None
         request = self.ts_recorder.playback_request(max(0.0, value))
         self._ts_open_request(request, delayed=True, paused=paused)
-        self.status_lbl.setText("بازپخش از بافر زنده")
+        self.status_lbl.setText("Playing the retained live buffer")
+        return True
 
     def timeshift_forward(self, seconds_fwd):
         if self.is_timeshifting:
             self.timeshift_seek_to(self.timeshift_position_seconds() + max(0.0, float(seconds_fwd)))
 
     def return_to_live(self):
+        self._ts_pending_rewind = None
         if not self.ts_live_url:
             return
         if self.ts_recorder.get_buffered_seconds() > 0:
@@ -270,6 +299,11 @@ class TimeShiftPlaybackMixin:
         if state == "Playing" and request.start is not None:
             self._ts_seeking = False
             self._ts_hide_freeze_frame()
+            pending = getattr(self, "_ts_pending_rewind", None)
+            if pending is not None and window.count:
+                self._ts_pending_rewind = None
+                self.timeshift_back(pending)
+                return
             if getattr(self, "_ts_pending_pause", False):
                 self._ts_pending_pause = False
                 self._ts_paused_at = self._ts_playback_absolute()

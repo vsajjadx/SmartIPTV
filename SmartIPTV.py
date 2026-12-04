@@ -6352,7 +6352,7 @@ USER_DATA_DIR = os.path.join(_APPDATA, 'SmartIPTV')
 os.makedirs(USER_DATA_DIR, exist_ok=True)
 
 # نسخه‌ی برنامه — همین‌جا برای هر ریلیز جدید به‌روزرسانی شود
-APP_VERSION    = "1.4.1"
+APP_VERSION    = "1.5.0"
 APP_BUILD_DATE = "2026-12-04"
 
 
@@ -11599,8 +11599,8 @@ class BrowserTab(QWidget):
             screen = QApplication.primaryScreen().availableGeometry()
             pw = popup.sizeHint().width() or 320
             ph = popup.sizeHint().height() or 480
-            btn_br = self._btn_sblock.mapToGlobal(
-                QPoint(self._btn_sblock.width(), self._btn_sblock.height() + 4))
+            anchor = getattr(self,"_tv_more_button",self._btn_sblock)
+            btn_br = anchor.mapToGlobal(QPoint(anchor.width(),anchor.height()+4))
             x = btn_br.x() - pw          # popup opens leftward from button
             y = btn_br.y()
             # clamp inside screen
@@ -11619,7 +11619,7 @@ class BrowserTab(QWidget):
         profile_dir = os.path.join(USER_DATA_DIR, 'browser', site_key)
         os.makedirs(profile_dir, exist_ok=True)
 
-        self._profile = QWebEngineProfile(site_key)
+        self._profile = QWebEngineProfile(site_key, QApplication.instance())
         self._profile.setPersistentStoragePath(profile_dir)
         self._profile.setPersistentCookiesPolicy(
             QWebEngineProfile.PersistentCookiesPolicy.AllowPersistentCookies)
@@ -11732,7 +11732,7 @@ class BrowserTab(QWidget):
                             self._btn_sblock, btn_play):
             nl.addWidget(_nav_action)
         btn_play.clicked.connect(self._play_in_vlc)
-        btn_tv.clicked.connect(lambda: player_ref.show_video_panel())
+        btn_tv.clicked.connect(lambda: player_ref._navigate_from_home("tv"))
 
         # ── Loading indicator ──────────────────────────────────────────────────
         self._loading_lbl = _tv_ui.TVLabel("⏳  Loading...")
@@ -11819,15 +11819,23 @@ class BrowserTab(QWidget):
         lay.addWidget(self._site_strip_scroll)
         lay.addWidget(self._fail_bar)
         lay.addWidget(self.view, 1)
-        self.view.load(_browser_url_from_input(home_url))
-        self._wd.start()
-        _tv_ui.style_browser(self)
+        tv_browser.polish(self, _tv_ui, {
+            "back":btn_back,"forward":btn_fwd,"home":btn_home,"refresh":btn_ref,
+            "stop":btn_stop,"play":btn_play,"credentials":btn_cred,"tv":btn_tv,
+            "fullscreen":btn_fs,"sblock":self._btn_sblock,"hard":btn_hard})
+        if site_key != "__tv_start__":
+            self.view.load(_browser_url_from_input(home_url))
+            self._wd.start()
 
     def _navigate_home(self):
         self._reset_stream_state()
         self._fail_bar.hide()
         self._wd.stop()
-        self.view.load(_browser_url_from_input(self._home))
+        if self._site_key == "__tv_start__":
+            tv_browser.show_start(self)
+        else:
+            tv_browser.show_page(self)
+            self.view.load(_browser_url_from_input(self._home))
 
     def _on_url_changed(self, u):
         self.url_bar.setText(u.toString())
@@ -11925,6 +11933,8 @@ class BrowserTab(QWidget):
     def _check_blank(self):
         """Fire ONCE per page: truly empty body, OR a native browser error
         page (connection reset/refused/timeout/etc.), counts as a failed load."""
+        if getattr(self,"_tv_disposed",False) or (hasattr(self,"_tv_browser_pages") and self._tv_browser_pages.currentWidget() is self._tv_start):
+            return
         self._wd_fired = True
         self.view.page().runJavaScript(
             "(function(){"
@@ -11944,6 +11954,10 @@ class BrowserTab(QWidget):
         )
 
     def _on_blank_result(self, length):
+        if getattr(self,"_tv_disposed",False):
+            return
+        if hasattr(self,"_tv_browser_pages") and self._tv_browser_pages.currentWidget() is self._tv_start:
+            return
         # Only flag as truly blank/failed if page has no text, no media, and
         # isn't a recognized network-error page.
         if length is None or length != 0:
@@ -12011,7 +12025,10 @@ class BrowserTab(QWidget):
         self._reset_stream_state()
         self._fail_bar.hide()
         self._wd.stop()
-        self.view.load(_browser_url_from_input(text))
+        url=tv_browser.address(text)
+        if url.isValid() and not url.isEmpty():
+            tv_browser.show_page(self)
+            self.view.load(url)
 
     def _hard_reload(self, preserve_blocker=False, preserve_retry=False):
         """Bypass cache; optionally preserve blank-page recovery state."""
@@ -12026,10 +12043,12 @@ class BrowserTab(QWidget):
 
     def _smart_back(self):
         self._reset_stream_state()
+        tv_browser.show_page(self)
         self.view.back()
 
     def _smart_forward(self):
         self._reset_stream_state()
+        tv_browser.show_page(self)
         self.view.forward()
 
     def _smart_reload(self):
@@ -12065,11 +12084,16 @@ class BrowserTab(QWidget):
         on = request.toggleOn()
         self._video_native_fs = on
         if on:
+            tv_browser.show_page(self)
             self._nav_bar.hide()
+            self._site_strip_scroll.hide()
             if not self._player.isFullScreen():
                 self._player.toggle_fullscreen()
         else:
+            if self._player._is_main_fullscreen():
+                self._player.toggle_fullscreen()
             self._nav_bar.show()
+            self._site_strip_scroll.show()
         self._reposition_fs_button()
         self._update_fs_button_visibility()
 
@@ -12077,7 +12101,8 @@ class BrowserTab(QWidget):
         """Called by the main window whenever app-level fullscreen toggles."""
         self._is_fullscreen = is_fs
         if not is_fs:
-            self._nav_bar.show()
+            self._nav_bar.setVisible(not getattr(self,"_tv_reader",False))
+            self._site_strip_scroll.setVisible(not getattr(self,"_tv_reader",False))
             self._video_native_fs = False
         self._reposition_fs_button()
         self._update_fs_button_visibility()
@@ -12089,7 +12114,7 @@ class BrowserTab(QWidget):
         # all) — showing it any other time duplicates the nav bar's button
         # and, worse, can appear even though the browser isn't really in a
         # chromeless fullscreen state.
-        show = self._is_fullscreen and not self._nav_bar.isVisible()
+        show = (self._is_fullscreen or self._video_native_fs or getattr(self,"_tv_reader",False)) and not self._nav_bar.isVisible()
         self._fs_exit_btn.setVisible(show)
         if show:
             self._fs_exit_btn.raise_()
@@ -12422,6 +12447,7 @@ class BrowserTab(QWidget):
         btn_add.clicked.connect(lambda: self._player._add_browser_site())
         self._site_strip_layout.addWidget(btn_add)
         self._site_strip_layout.addStretch()
+        tv_browser.refresh_sites(self, sites)
 
 
 class BrowserPanel(QWidget):
@@ -17132,12 +17158,15 @@ class EpisodeFetcher(QObject):
 # Timestamp-indexed single-input live buffer. Core is independent of Qt/VLC.
 from timeshift import SegmentedTimeShiftRecorder
 from timeshift_player import TimeShiftPlaybackMixin
+import tv_taskbar
+import tv_browser
 
 
 class TimeShiftRecorder(SegmentedTimeShiftRecorder):
     def __init__(self):
         super().__init__(TS_DIR, _find_ffmpeg, get_active_proxy_url,
-                         max_seconds=MAX_TS_SEC, max_bytes=2 * 1024 ** 3)
+                         max_seconds=MAX_TS_SEC, max_bytes=2 * 1024 ** 3,
+                         segment_seconds=1.0)
 
 
 class _ResizeGrip(QLabel):
@@ -20392,18 +20421,9 @@ class HomeMenuWidget(QWidget):
 
         main_win = self.window()
 
-        # ── fullscreen برای پوشاندن taskbar ──────────────────────────────────
-        # فقط اگر پنجره Now نمایان است (اجرا، نه startup)؛
-        # اگر پنجره هنوز نمایش نداده، flag می‌گذاریم تا در showEvent اعمال شود.
-        if main_win.isVisible() and not main_win.isFullScreen():
-            self._was_maximized_before_wallpaper = main_win.isMaximized()
-            main_win.showFullScreen()
-        elif main_win.isFullScreen():
-            self._was_maximized_before_wallpaper = None
-        else:
-            # پنجره هنوز visible نیست (startup) — بعد از show اعمال می‌شود
-            self._was_maximized_before_wallpaper = True   # پیش‌فرض: maximized
-            self._wallpaper_needs_fullscreen = True
+        # Wallpaper fits the normal application window, including at startup.
+        self._was_maximized_before_wallpaper = None
+        self._wallpaper_needs_fullscreen = False
 
         # ── ساخت پنجره مستقل VLC — main_window برای sync geometry ──────────
         bg = _VideoWallpaperWindow(path, main_win)
@@ -20529,6 +20549,7 @@ class _VlcSeekBar(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._pos = 0; self._total = 0
+        self._live = False; self._horizon = 0; self._drag_horizon = None
         self._hx = -1; self._drag = False
         self.setFixedHeight(24)
         self.setMouseTracking(True)
@@ -20536,61 +20557,80 @@ class _VlcSeekBar(QWidget):
 
     def set_pos(self, pos_ms: int, total_ms: int):
         if self._drag: return
-        self._pos = max(0, pos_ms); self._total = max(1, total_ms); self.update()
+        self._live = False
+        self._pos = max(0, min(pos_ms, total_ms)); self._total = max(1, total_ms)
+        self._horizon = self._total
+        self.setEnabled(total_ms > 0)
+        self.update()
+
+    def set_live_window(self, pos_ms, buffered_ms):
+        if self._drag: return
+        self._live = True
+        self._total = max(0,int(buffered_ms))
+        self._pos = max(0,min(int(pos_ms),self._total))
+        # Start with a readable 15 s scale; expand only as actual retained
+        # media grows. The unused right portion is never seekable.
+        limits=(15000,30000,60000,120000,300000,600000,1200000,1800000)
+        self._horizon=next((x for x in limits if x>=self._total),max(1800000,self._total))
+        self.setEnabled(self._total>0)
+        self.setAccessibleName("Live rewind timeline")
+        self.setAccessibleDescription(f"{self._fmt(self._total)} buffered; {self._fmt(self._pos)} position")
+        self.update()
 
     @staticmethod
     def _fmt(ms: int) -> str:
         s = ms // 1000; h, m, sec = s // 3600, (s % 3600) // 60, s % 60
         return f"{h:02d}:{m:02d}:{sec:02d}" if h else f"{m:02d}:{sec:02d}"
 
-    def paintEvent(self, event):
-        try:
-            p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing)
-            w, h = self.width(), self.height()
-            hl = self._hx >= 0 or self._drag
-            th = 7 if hl else 5; ty = (h - th) // 2
-            p.setPen(Qt.PenStyle.NoPen)
-            # background track
-            p.setBrush(QBrush(QColor(255, 255, 255, 35)))
-            p.drawRoundedRect(0, ty, w, th, th / 2, th / 2)
-            if self._total > 0:
-                fw = int(w * self._pos / self._total)
-                # progress gradient
-                g = QLinearGradient(0, 0, fw, 0)
-                g.setColorAt(0, QColor("#5dc8ff")); g.setColorAt(1, QColor("#bd8bff"))
-                p.setBrush(QBrush(g))
-                p.drawRoundedRect(0, ty, max(0, fw), th, th / 2, th / 2)
-                if hl:
-                    # white handle
-                    p.setBrush(QBrush(QColor(255, 255, 255)))
-                    p.setPen(QPen(QColor(180, 210, 255), 1.5))
-                    cx = max(8, min(fw, w - 8))
-                    p.drawEllipse(cx - 8, h // 2 - 8, 16, 16)
-                if self._hx >= 0 and not self._drag:
-                    # hover tick
-                    p.setPen(QColor(255, 255, 255, 70))
-                    p.drawLine(self._hx, ty, self._hx, ty + th)
-            p.end()
-        except Exception:
-            super().paintEvent(event)
+    def paintEvent(self,event):
+        p=QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w,h=self.width(),self.height()
+        span=max(1,self._horizon or self._total)
+        left=6; right=max(left+1,w-6); width=right-left
+        y=h/2
+        track=QRectF(left,y-3,width,6)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("#34455f"))
+        p.drawRoundedRect(track,3,3)
+        extent=left+width*min(1,self._total/span)
+        cursor=left+width*min(1,self._pos/span)
+        if self._total>0:
+            if self._live:
+                # The full teal interval is seekable; unbuffered future stays grey.
+                p.setBrush(QColor("#385f70"))
+                p.drawRoundedRect(QRectF(left,y-4,max(1,extent-left),8),4,4)
+                p.setPen(QPen(QColor("#77e2c3"),1.5))
+                p.drawLine(QPointF(extent,y-8),QPointF(extent,y+8))
+                p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor("#8caffe"))
+            p.drawRoundedRect(QRectF(left,y-3,max(1,cursor-left),6),3,3)
+            p.setBrush(QColor("#edf5ff"))
+            p.setPen(QPen(QColor("#9dbfff"),1))
+            p.drawEllipse(QPointF(cursor,y),5,5)
+        p.end()
 
-    def _ms(self, x): return int(self._total * max(0, min(x, self.width())) / max(1, self.width()))
+    def _ms(self,x):
+        span=self._drag_horizon or self._horizon or self._total
+        value=int(span*max(0,min(x-6,self.width()-12))/max(1,self.width()-12))
+        return min(self._total,value)
 
-    def mousePressEvent(self, e):
-        if e.button() == Qt.MouseButton.LeftButton:
-            self._drag = True; ms = self._ms(e.pos().x())
-            self._pos = ms; self.update(); self.seek_to.emit(ms)
+    def mousePressEvent(self,e):
+        if e.button()==Qt.MouseButton.LeftButton and self._total>0:
+            self._drag=True;self._drag_horizon=self._horizon
+            self._pos=self._ms(e.pos().x());self.update()
+            e.accept()
 
-    def mouseMoveEvent(self, e):
-        self._hx = e.pos().x()
-        if self._drag:
-            ms = self._ms(e.pos().x()); self._pos = ms; self.update(); self.seek_to.emit(ms)
-        else: self.update()
+    def mouseMoveEvent(self,e):
+        self._hx=e.pos().x()
+        if self._drag:self._pos=self._ms(e.pos().x())
+        self.update()
 
-    def mouseReleaseEvent(self, e):
-        if e.button() == Qt.MouseButton.LeftButton:
-            self._drag = False; ms = self._ms(e.pos().x())
-            self._pos = ms; self.update(); self.seek_to.emit(ms)
+    def mouseReleaseEvent(self,e):
+        if e.button()==Qt.MouseButton.LeftButton and self._drag:
+            ms=self._ms(e.pos().x())
+            self._drag=False;self._drag_horizon=None;self._pos=ms
+            self.update();self.seek_to.emit(ms);e.accept()
 
     def leaveEvent(self, e): self._hx = -1; self.update()
     def enterEvent(self, e): self.update()
@@ -20737,6 +20777,10 @@ class _MiniControlBar(QWidget):
     # ── رابط سازگار با بقیه‌ی برنامه (مثل _FloatingControlBar) ─────────────
     def set_player(self, mp, vlc_inst, ch: dict = None, vol: int = 100):
         self._mp = mp; self._vlc_inst = vlc_inst; self._ch = ch or {}
+        if self._ch.get("type") == "live":
+            self._seek.set_live_window(0,0)
+        else:
+            self._seek.set_pos(0,0)
         _tv_ui.set_mini_channel(self)
         _tv_ui.sample_playback_signal(self, globals().get("vlc"), force=True)
         vlc_vol = max(0, min(200, int(vol)))
@@ -20821,7 +20865,7 @@ class _MiniControlBar(QWidget):
                 self._tv_timeshift.set_status(state)
                 pos = int(state["position"] * 1000)
                 total = int(state["buffered"] * 1000)
-                self._seek.set_pos(pos, total)
+                self._seek.set_live_window(pos, total)
                 self._lpos.setText(_VlcSeekBar._fmt(pos))
                 self._ltot.setText(_VlcSeekBar._fmt(total))
                 self._bplay.setText("▶" if state["state"] == "paused" else "⏸")
@@ -23174,6 +23218,10 @@ class _FloatingControlBar(QWidget):
     def set_player(self, mp, vlc_inst, ch: dict = None, vol: int = 100):
         self._autoplay_triggered = False  # ریست پرچم پخش Auto برای Contentی جدید
         self._mp = mp; self._vlc_inst = vlc_inst; self._ch = ch or {}
+        if self._ch.get("type") == "live":
+            self._seek.set_live_window(0,0)
+        else:
+            self._seek.set_pos(0,0)
         # ── مقیاس ──────────────────────────────────────────────────────────
         # self.volume در ParazitPlayer اکنون مستقیماً روی مقیاس ۰-۲۰۰ (همان
         # مقیاس خام VLC) است — دقیقاً هم‌مقیاس با این اسلایدر — پس تبدیلی
@@ -23374,7 +23422,7 @@ class _FloatingControlBar(QWidget):
                 buf = status["buffered"]
                 tot_ms = int(buf * 1000)
                 pos = int(status["position"] * 1000)
-                self._seek.set_pos(pos, tot_ms)
+                self._seek.set_live_window(pos, tot_ms)
                 self._lpos.setText(_VlcSeekBar._fmt(pos))
                 self._tv_timeshift.set_status(status)
                 self._blive.setVisible(True)
@@ -24391,7 +24439,7 @@ class _FullscreenVideoWindow(QWidget):
             # وقتی واقعاً وارد تمام‌صفحه‌ی واقعی می‌شویم، نه در حالت
             # بازگردانی/پنجره‌ای عادی.
             self._pre_fs_geom = self.geometry()
-            _win_taskbar_hide()
+            pass  # TaskbarPolicy owns actual fullscreen playback
             self._fs_state = True   # ── ردیابی صریح حالت
             self.showFullScreen()
         # ── هماهنگ‌سازی موقعیت نوار کنترل شناور / قرص پنجره / HUD ───────────
@@ -24536,7 +24584,7 @@ class _FullscreenVideoWindow(QWidget):
             target=_start_vlc_worker, daemon=True, name="vlc-channel-start"
         ).start()
 
-        _win_taskbar_hide()
+        pass  # TaskbarPolicy owns actual fullscreen playback
         # پنجره اصلی را پشت پلیر بفرست تا لیست کانال‌ها روی ویدیو نیاید
         if self._player_ref:
             self._player_ref.lower()
@@ -30220,6 +30268,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
 
         # ── پنجره پخش تمام‌صفحه (جداگانه — بدون WA_TranslucentBackground) ────
         self._fs_win = _FullscreenVideoWindow(player_ref=self)
+        self._taskbar_policy = tv_taskbar.TaskbarPolicy(self, _win_taskbar_hide, _win_taskbar_show)
         self._fs_win.stopped.connect(self._on_fs_win_stopped)
 
         # ── قابلیت‌های جدید — وضعیت اولیه ─────────────────────────────────────
@@ -30394,17 +30443,11 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             self._resize_edge = None
             self._resize_start_pos = None
             self._resize_start_geom = None
-            bg = getattr(self._home_menu_widget, '_video_bg_window', None)
-            if bg:
-                # video wallpaper فعال: taskbar مخفی + fullscreen
-                _win_taskbar_hide()
-                self.showFullScreen()
-                self._main_fs_state = True   # ── ردیابی صریح حالت (مثل _fs_state)
-            else:
-                self.showMaximized()
-                self._main_fs_state = False   # ── ردیابی صریح حالت (مثل _fs_state)
-                QTimer.singleShot(30, self._apply_win11_backdrop)
-                QTimer.singleShot(250, self._apply_win11_backdrop)
+            self.showMaximized()
+            self._main_fs_state = False
+            if hasattr(self, "_taskbar_policy"): self._taskbar_policy.sync()
+            QTimer.singleShot(30, self._apply_win11_backdrop)
+            QTimer.singleShot(250, self._apply_win11_backdrop)
             self.raise_()
             self.activateWindow()
 
@@ -30802,6 +30845,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
 
         # Browser pages — populated dynamically from config via _rebuild_browser_panels()
         self._browser_panels = []
+        self._browser_start = None
         self._nav_history = []   # پشته ناوبری: هر آیتم {"mode", "stack_idx"}
         # (will be populated after _refresh_site_buttons() is called from init_ui)
         # ── فیلتر سراسری Backspace روی کل QApplication ──────────────────────
@@ -31396,7 +31440,11 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
     def showFullScreen(self):
         if getattr(self, '_startup_hide_lock', False):
             return
-        super().showFullScreen()
+        if tv_taskbar.browser_video_fullscreen(self):
+            super().showFullScreen()
+        else:
+            self._main_fs_state = False
+            super().showMaximized()
 
     def _release_startup_hide_lock(self):
         """قفل را باز می‌کند (فقط باید از یک تعامل صریح کاربر صدا زده شود)."""
@@ -31422,19 +31470,8 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
                     bg._do_start()
                 else:
                     bg.show_wallpaper()
-                # از fullscreen شدن دوباره پنجره اصلی بعد از بازگشت از پلیر جلوگیری کن
-                _skip = getattr(self, '_skip_fs_on_show', False)
                 self._skip_fs_on_show = False
-                if not self._is_main_fullscreen() and not (hasattr(self, '_fs_win') and self._fs_win.isVisible()) and not _skip:
-                    # taskbar را فقط دقیقاً همین‌جا مخفی کن — یعنی فقط وقتی
-                    # واقعاً داریم وارد fullscreen می‌شویم. قبلاً این خط
-                    # همیشه بی‌قید‌وشرط بالای این if اجرا می‌شد، حتی وقتی
-                    # _skip=True بود (مثلاً درست بعد از برگشتن از پلیرِ
-                    # نیم‌پنجره با Backspace) — نتیجه این بود که با اینکه
-                    # برنامه در حالت پنجره‌ی کوچک/عادی می‌ماند، taskbar
-                    # ویندوز هم‌چنان مخفی می‌ماند.
-                    _win_taskbar_hide()
-                    QTimer.singleShot(100, self.showFullScreen)
+                bg.sync_geometry()
         except Exception:
             pass
         # بازگشت از tray: اگر صفحه folder باز است، ویوها را refresh کن
@@ -31442,7 +31479,8 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             QTimer.singleShot(80, self._force_refresh_folder_views)
 
     def _quit_app(self):
-        """خروج واقعی از برنامه."""
+        """Quit and restore desktop state."""
+        if hasattr(self, "_taskbar_policy"): self._taskbar_policy.close()
         _win_taskbar_show()   # اطمینان از نمایش taskbar قبل از بسته شدن
         self.save_resume_position(); self.save_ui_state(); self._ts_stop()
         if self.is_recording: self.stop_recording()
@@ -31482,6 +31520,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         except Exception:
             pass
 
+        tv_browser.dispose_player(self)
         # ── توقف hotkey listeners ──────────────────────────────────────────────
         QApplication.instance().quit()
 
@@ -31812,10 +31851,8 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
                 return  # از قبل واقعاً نمایش داده شده — کاری لازم نیست
             # ── بازگشت / restore از minimize ─────────────────────────────
             self._skip_fs_on_show = False
-            bg = getattr(getattr(self, '_home_menu_widget', None), '_video_bg_window', None)
-            if bg:
-                _win_taskbar_hide()
-            self.showFullScreen()
+            self.showMaximized()
+            self._main_fs_state = False
             self.raise_()
             self.activateWindow()
 
@@ -33648,6 +33685,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
 
         # ── Save سایت فعال قبل از rebuild تا صفحه سیاه نشود ──────────────
         cur_stack_idx = self.right_stack.currentIndex()
+        active_start = self.right_stack.currentWidget() is getattr(self,"_browser_start",None)
         active_key: str | None = None
         if cur_stack_idx > 0:
             cur_panel = self.right_stack.widget(cur_stack_idx)
@@ -33682,12 +33720,20 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
 
         # Destroy panels whose sites were deleted
         for orphan in existing.values():
+            tv_browser.dispose(orphan)
             orphan.deleteLater()
 
         # نوار افقی سایت‌ها را در همه پنل‌ها بازسازی کن
         for bp in self._browser_panels:
             if isinstance(bp, BrowserTab):
                 bp.refresh_site_strip(sites)
+        scratch = getattr(self, "_browser_start", None)
+        if scratch is not None:
+            self.right_stack.addWidget(scratch)
+            scratch.refresh_site_strip(sites)
+            if active_start:
+                self.right_stack.setCurrentWidget(scratch)
+                return
 
         # ── بازگردانی پنل فعال بعد از rebuild (جلوگیری از صفحه سیاه) ───────
         if active_key is not None:
@@ -33699,8 +33745,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
                         b.setChecked(i == new_idx)
                     break
             else:
-                # سایت فعال حذف شده — برگشت به ویدیو
-                self.show_video_panel()
+                self._open_browser_home()
         elif self.right_stack.currentIndex() >= self.right_stack.count():
             self.show_video_panel()
 
@@ -33833,7 +33878,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
 
     def _reset_browser_stream_detection(self):
         """Forget old stream URLs when playback returns control to the browser."""
-        for panel in tuple(getattr(self, "_browser_panels", [])):
+        for panel in [*getattr(self, "_browser_panels", []),getattr(self,"_browser_start",None)]:
             if isinstance(panel, BrowserTab):
                 try:
                     panel.reset_stream_detection()
@@ -33929,8 +33974,8 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             self.right_panel.setVisible(True)
             self.splitter.setSizes([0, 9999])
             if _fav_outer: _fav_outer.setVisible(False)
-            if self.right_stack.currentIndex() == 0 and self._browser_panels:
-                self._open_browser_site(0)
+            if self.right_stack.currentIndex() == 0:
+                self._open_browser_home()
         elif mode == "folder":
             self.btn_mode_tv.setChecked(False)
             self.btn_mode_web.setChecked(False)
@@ -33942,6 +33987,21 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             # ── پس از نمایان‌شدن پنل، viewport را force-repaint کن ─────────
             # بدون این، آیکون‌هایی که در پس‌زمینه set شده‌اند نمایش داده نمی‌شوند
             QTimer.singleShot(80, self._force_refresh_folder_views)
+
+    def _open_browser_home(self):
+        if not WEBENGINE_OK:
+            if self._browser_panels:self.right_stack.setCurrentIndex(1)
+            return
+        scratch=getattr(self,"_browser_start",None)
+        if scratch is None:
+            scratch=BrowserTab("about:blank","__tv_start__",self,self.right_panel)
+            self._browser_start=scratch
+            self.right_stack.addWidget(scratch)
+        scratch.refresh_site_strip(load_browser_sites())
+        tv_browser.toggle_reader(scratch,False)
+        self.right_stack.setCurrentWidget(scratch)
+        tv_browser.show_start(scratch)
+        for b in getattr(self,"_site_btns",[]):b.setChecked(False)
 
     def _open_browser_site(self, idx: int):
         """Show browser panel for site at index idx in the right stack."""
@@ -34110,6 +34170,12 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             self.toast.show_msg(f"خطا در پخش: {e}", 3000)
 
     def toggle_fullscreen(self):
+        if not self._is_main_fullscreen() and not tv_taskbar.browser_video_fullscreen(self):
+            # Browser reading mode and catalog maximize must leave the taskbar alone.
+            if self.isMaximized(): self.restore_to_normal()
+            else: self.showMaximized()
+            self._main_fs_state = False
+            return
         self._fs_toggle_in_progress = True
         if self._is_main_fullscreen():
             # ── خروج از تمام‌صفحه: دقیقاً به همون حالتی که قبل از ورود به
@@ -34169,7 +34235,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             self._resize_start_geom = None
             self.title_bar.hide(); self.left_panel.hide()
             try:
-                _win_taskbar_hide()
+                pass  # TaskbarPolicy owns actual fullscreen playback
             except Exception:
                 pass
             self.showFullScreen()
@@ -34192,7 +34258,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
                 QTimer.singleShot(150, bg.sync_geometry)
         except Exception:
             pass
-        for panel in getattr(self, '_browser_panels', []):
+        for panel in [*getattr(self, '_browser_panels', []),getattr(self,"_browser_start",None)]:
             if isinstance(panel, BrowserTab):
                 panel.set_fullscreen_state(is_fs)
         QTimer.singleShot(120, lambda: self.resizeEvent(None))
