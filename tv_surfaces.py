@@ -6,9 +6,10 @@ surface or a user's channel logo, nor change an item's underlying text/data.
 """
 from dataclasses import dataclass
 import re
+import logging
 import weakref
 from PyQt6 import sip
-from PyQt6.QtCore import Qt, QObject, QEvent, QTimer, QSize, QRect, QRectF
+from PyQt6.QtCore import Qt, QObject, QEvent, QTimer, QSize, QRect, QRectF, QPointF
 from PyQt6.QtGui import QIcon, QPainter, QColor, QPen, QPalette, QFont
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QDialog, QVBoxLayout, QHBoxLayout, QGridLayout,
@@ -16,7 +17,7 @@ from PyQt6.QtWidgets import (
     QAbstractButton, QPushButton, QToolButton, QCheckBox, QRadioButton,
     QComboBox, QAbstractSpinBox, QListWidget, QTreeWidget, QTableWidget,
     QAbstractItemView, QStyledItemDelegate, QStyle, QStyleFactory, QProxyStyle,
-    QStyleOptionViewItem, QScrollArea, QSplitter, QTabWidget, QGroupBox,
+    QStyleOptionViewItem, QStyleOptionButton, QStyleOptionToolButton, QStylePainter, QScrollArea, QSplitter, QTabWidget, QGroupBox,
     QProgressBar, QSlider, QMenu, QMessageBox, QFileDialog, QInputDialog,
     QDialogButtonBox, QSizePolicy
 )
@@ -120,6 +121,7 @@ EXTRA_ICONS = {
  "sort": '<path d="M7 4v16m-4-4 4 4 4-4m3-11h7m-7 5h5m-5 5h3"/>',
  "filter": '<path d="M3 4h18l-7 8v7l-4 2v-9z"/>',
  "copy": '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/>',
+ "clipboard": '<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1"/><path d="M8 12h8m-8 4h8"/>',
  "external": '<path d="M12 3h9v9m0-9L10 14m11-1v8H3V3h8"/>',
  "keyboard": '<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M7 16h10"/>',
  "connect": '<path d="M8 3v6m8-6v6M6 9h12v3a6 6 0 0 1-6 6v3m-6-9H4m14 0h2"/>',
@@ -292,6 +294,7 @@ def _polish_button(ns,w,compact=False):
     # TVPushButton/TVToolButton render legacy state text in paintEvent.
     # Do not freeze their changing play/pause, volume or recording icons.
     dynamic=isinstance(w,(ns["TVPushButton"],ns["TVToolButton"]))
+    if dynamic:w.setProperty("tvUseSemanticIcon",True)
     if w.icon().isNull() and key and not dynamic:
         w.setIcon(ns["icon"](key));w.setIconSize(QSize(20,20))
         if display!=raw:w.setText(display)
@@ -299,13 +302,14 @@ def _polish_button(ns,w,compact=False):
         w.setAccessibleName(display or tip or (key.replace("_"," ").title() if key else raw))
     intent=_button_intent(display or raw or tip)
     w.setProperty("tvIntent",intent)
+    # Color controls have their own visual data; never cover a swatch.
+    if any(v in (raw+" "+tip+" "+w.objectName()).casefold() for v in ("color", "colour", "swatch", "رنگ")) and not compact:return
     if not w.property("tvV3Styled"):
         w.setProperty("tvV3Styled",True)
         # Do not overwrite custom color swatches, icon-only transport buttons
         # or deliberately styled recording / mute state controls.
         if not compact and (display or raw) and w.maximumWidth()>=70:
-            w.setMinimumHeight(max(w.minimumHeight(),38))
-            if w.maximumHeight()<38:w.setMaximumHeight(38)
+            if w.maximumHeight()>=38:w.setMinimumHeight(max(w.minimumHeight(),38))
             w.setStyleSheet(CONTROL_QSS)
             w.setCursor(Qt.CursorShape.PointingHandCursor)
         elif not compact and w.maximumWidth()>=30:
@@ -314,6 +318,8 @@ def _polish_button(ns,w,compact=False):
         w.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
 def _field_style(w):
+    # Native spin/combo editors are painted by their containing control.
+    if isinstance(w,QLineEdit) and isinstance(w.parentWidget(),(QAbstractSpinBox,QComboBox)):return
     # Preserve validators, echo modes, input masks, ranges and user values.
     if not w.property("tvV3Field"):
         w.setProperty("tvV3Field",True);w.setStyleSheet(FIELD_QSS)
@@ -375,7 +381,7 @@ def _form_caption(ns,root,attr,en,fa):
     lay,i=found
     if not isinstance(lay,QVBoxLayout):return
     previous=lay.itemAt(i-1).widget() if i>0 else None
-    if isinstance(previous,QLabel) and previous.text().strip():
+    if isinstance(previous,QLabel) and previous.text().strip() and not isinstance(previous,ns["TVLabel"]):
         previous.setStyleSheet("QLabel{font-size:12px;font-weight:600;color:#b7c9ed;background:transparent;border:none;}")
         previous.setBuddy(field);field.setAccessibleName(previous.text())
         field.setProperty("tvCaption",True);return
@@ -439,7 +445,8 @@ def _new_header(ns,root,lay,profile):
     original,title,close=_legacy_header(lay,ns)
     if original is not None:
         # Keep existing header layout and its extra actions (e.g. Clear All).
-        title.setText(_says(root,profile.title,profile.fa))
+        # Keep the original label text: some titles include the selected channel.
+        title.setAccessibleName(_says(root,profile.title,profile.fa))
         title.setStyleSheet("QLabel{font-size:21px;font-weight:700;color:#f4f6ff;background:transparent;border:none;}")
         ico=QLabel();ico.setPixmap(ns["icon"](profile.icon,"#c1d9ff",64).pixmap(30,30))
         ico.setFixedSize(36,36);original.insertWidget(0,ico)
@@ -449,6 +456,58 @@ def _new_header(ns,root,lay,profile):
     else:
         lay.insertWidget(0,_title_header(ns,root,profile))
     root.setWindowIcon(ns["brand_icon"]())
+
+def _move_item(item,dst,stretch=0):
+    """Transfer a layout item without replacing its widget or connected signals."""
+    alignment=item.alignment()
+    w=item.widget();nested=item.layout()
+    if w is not None:
+        hidden=w.isHidden()
+        dst.addWidget(w,stretch,alignment)
+        w.setVisible(not hidden)
+    elif nested is not None:
+        nested.setParent(None)
+        dst.addLayout(nested,stretch)
+        if alignment:dst.setAlignment(nested,alignment)
+    elif item.spacerItem() is not None:
+        dst.addItem(item)
+        if stretch:dst.setStretch(dst.count()-1,stretch)
+
+def _rehost_shell(ns,root,lay,profile):
+    """Rebuild the outer composition: a stable header, scrolling body, footer."""
+    if not isinstance(lay,QVBoxLayout) or lay.count()<2:return
+    items=[]
+    while lay.count():
+        stretch=lay.stretch(0)
+        items.append((lay.takeAt(0),stretch))
+    header=_frame("tvDialogHeader")
+    hv=QVBoxLayout(header);hv.setContentsMargins(12,9,12,10);hv.setSpacing(5)
+    _move_item(items.pop(0)[0],hv)
+    if items:
+        w=items[0][0].widget()
+        if isinstance(w,QLabel) and w.text() in (profile.desc,profile.fa_desc):
+            _move_item(items.pop(0)[0],hv)
+    lay.addWidget(header)
+    footer=None
+    if items:
+        last=items[-1][0].layout()
+        if isinstance(last,QHBoxLayout):
+            buttons=[last.itemAt(i).widget() for i in range(last.count()) if last.itemAt(i).widget()]
+            if buttons and all(isinstance(w,(QPushButton,QToolButton)) for w in buttons):
+                footer=items.pop()
+    scroll=QScrollArea();scroll.setWidgetResizable(True)
+    scroll.setFrameShape(QFrame.Shape.NoFrame)
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    body=QWidget();body.setObjectName("tvDialogBody")
+    bl=QVBoxLayout(body);bl.setContentsMargins(2,2,9,3);bl.setSpacing(12)
+    for it,stretch in items:_move_item(it,bl,stretch)
+    if not any(stretch for _,stretch in items):bl.addStretch(1)
+    scroll.setWidget(body);lay.addWidget(scroll,1)
+    if footer:
+        frame=_frame("tvActionBar");fl=QVBoxLayout(frame);fl.setContentsMargins(11,7,11,7)
+        _move_item(footer[0],fl);lay.addWidget(frame)
+    root._tv_v3_scroll=scroll
+    root._tv_v3_header=header
 
 def _adaptive_size(root,profile):
     screen=root.screen() or QApplication.primaryScreen()
@@ -485,7 +544,8 @@ def _rehost_list(ns,root,control,profile):
     lay.setSpacing(16)
 
 def _master_detail(ns,root,profile):
-    control=getattr(root,"al",None) or getattr(root,"lst",None)
+    control=getattr(root,"al",None)
+    if control is None:control=getattr(root,"lst",None)
     if isinstance(control,QListWidget):_rehost_list(ns,root,control,profile)
     fields={
       "AccountManagerDialog":[("inp_name","Account name","نام حساب"),("inp_url","Server / playlist address","نشانی سرور / فهرست"),("inp_user","Username","نام کاربری"),("inp_pass","Password","رمز عبور")],
@@ -591,6 +651,7 @@ def redesign_dialog(ns,root,profile):
         _new_header(ns,root,lay,profile)
         if profile.mode=="master":_master_detail(ns,root,profile)
         _rebuild_form_rows(ns,root,profile)
+        _rehost_shell(ns,root,lay,profile)
         _adaptive_size(root,profile)
     elif profile.mode=="existing":
         if type(root).__name__=="FullSettingsWindow":_settings_sections(ns,root)
@@ -652,6 +713,31 @@ def install(ns):
     ns["icon"].cache_clear()
     base=ns["LegacySkin"]
     setup=ns["setup_application"]
+    old_button=ns["TVPushButton"].paintEvent
+    old_tool=ns["TVToolButton"].paintEvent
+
+    def button_paint(w,event):
+        if not w.property("tvUseSemanticIcon") or not w.icon().isNull():
+            return old_button(w,event)
+        k,display=_semantic_icon(ns,w.text(),w.toolTip())
+        if not k:return old_button(w,event)
+        opt=QStyleOptionButton();w.initStyleOption(opt);opt.text=display
+        size=max(9,min(22,w.width()-7,w.height()-6))
+        opt.icon=ns["icon"](k,"#e4edff",max(32,size*2));opt.iconSize=QSize(size,size)
+        p=QStylePainter(w);p.drawControl(QStyle.ControlElement.CE_PushButton,opt);p.end()
+
+    def tool_paint(w,event):
+        if not w.property("tvUseSemanticIcon") or not w.icon().isNull():
+            return old_tool(w,event)
+        k,display=_semantic_icon(ns,w.text(),w.toolTip())
+        if not k:return old_tool(w,event)
+        opt=QStyleOptionToolButton();w.initStyleOption(opt);opt.text=display
+        size=max(9,min(22,w.width()-7,w.height()-6))
+        opt.icon=ns["icon"](k,"#e4edff",max(32,size*2));opt.iconSize=QSize(size,size)
+        if not display:opt.toolButtonStyle=Qt.ToolButtonStyle.ToolButtonIconOnly
+        p=QStylePainter(w);p.drawComplexControl(QStyle.ComplexControl.CC_ToolButton,opt);p.end()
+    ns["TVPushButton"].paintEvent=button_paint
+    ns["TVToolButton"].paintEvent=tool_paint
 
     class TVStyle(QProxyStyle):
         def __init__(self):
@@ -684,9 +770,8 @@ def install(ns):
                         painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(QColor("#eaf1ff"));painter.drawEllipse(r.adjusted(4,4,-4,-4))
                     else:
                         painter.setPen(QPen(QColor("#fff"),1.8,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap,Qt.PenJoinStyle.RoundJoin))
-                        if mixed:painter.drawLine(r.left()+3,r.center().y(),r.right()-3,r.center().y())
+                        if mixed:painter.drawLine(QPointF(r.left()+3,r.center().y()),QPointF(r.right()-3,r.center().y()))
                         else:
-                            from PyQt6.QtCore import QPointF
                             painter.drawLine(QPointF(r.left()+3,r.center().y()),QPointF(r.center().x()-1,r.bottom()-4))
                             painter.drawLine(QPointF(r.center().x()-1,r.bottom()-4),QPointF(r.right()-3,r.top()+4))
                 painter.restore();return
@@ -703,7 +788,10 @@ def install(ns):
                 self._scheduled.discard(key)
                 obj=_alive(ref)
                 if obj is None or not obj.isVisible():return
-                action(obj)
+                try:action(obj)
+                except Exception:
+                    obj.setProperty("tvV3Failed",True)
+                    logging.getLogger(__name__).exception("TV surface redesign failed for %s",type(obj).__name__)
             QTimer.singleShot(0,run)
         def eventFilter(self,obj,event):
             result=super().eventFilter(obj,event)
