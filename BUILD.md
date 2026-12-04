@@ -111,6 +111,34 @@ The tests open generated local video, check the window beneath the pointer
 and click Back in fullscreen, restored playback and the mini-player.
 The suite uses isolated preferences. Standard CI uses the offscreen Qt platform.
 
+## Windows x64 release 1.4.0
+
+The distribution uses Python 3.14, PyInstaller 6.21 and VLC 3.0.23. The build
+uses the runtime source at `07e101665ad808dcfc02afc5725178603d239b71`.
+The update applies to the supported 1.3.0 installation and verifies 4,666
+runtime entries. It includes 13 changed files.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Windows update ZIP (47,224,077 bytes) | `431e16b3125d4d68fda67a26c94c53cfdd48d3c4d4c4078f91521f3da41c5d2c` |
+| SmartIPTV.exe | `b1c3a1fa3ed559c99f3259beee6c447d821107fd82b9348f5503a98942bd2709` |
+| Required 1.3.0 SmartIPTV.exe | `66d17be3badf7573ea8282b520ab8944b9d9bdc550594bae1b5232896bacb764` |
+
+On the target Windows desktop, real H.264 playback passed the native mouse
+hit-test in all three viewing modes. Both docks exposed the signal chart,
+live captions and timeshift. A mouse seek on the generated live fixture
+moved playback 12.6 seconds behind live. The LIVE control returned it to zero.
+The chart reported 35 displayed frames and zero dropped frames in one sample.
+These observations depend on the input, renderer and retained buffer.
+
+The packaged playback modules passed H.264 and MPEG-2 pause/rewind/forward/live
+checks. DirectDraw displayed frames after each seek. The staged executable
+started with an isolated profile and exited with code zero on a GUI-thread quit.
+The production transcription worker recognized a local 3.9-second speech fixture
+with the installed Whisper large-v3-turbo model on CUDA. This fixture covers
+speech recognition and segment timing. External translation and provider
+availability depend on the user's configuration.
+
 ## Historical 1.3.0 CI and release status
 
 Windows and Linux each passed 85 tests and 28 subtests on the merged 1.3.0

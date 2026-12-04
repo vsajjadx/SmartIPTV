@@ -344,7 +344,7 @@ def test_actual_live_controls_on_both_docks_without_opening_tools(dock):
     assert mini._tv_captions.isVisibleTo(mini)
 
 
-def test_signal_graph_uses_current_input_frame_deltas_and_resets_on_retune(dock):
+def test_signal_graph_uses_current_input_frame_deltas_and_resets_on_retune(dock, monkeypatch):
     fs = dock._fs
     mini = _bar_class("_MiniControlBar")(fs)
     assert mini._tv_signal.history is dock._tv_signal.history
@@ -357,14 +357,21 @@ def test_signal_graph_uses_current_input_frame_deltas_and_resets_on_retune(dock)
             vars(stats).update(counters)
             return True
     dock._mp.get_media = Media
+    # CI clocks can return the same tick for several immediate calls on Windows.
+    # Drive the elapsed media sampling interval just as the production timer does.
+    now = [100.0]
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
     dock._refresh_signal()
     assert dock._tv_signal.value == "—"
-    counters.update(read_bytes=8800, displayed_pictures=98, lost_pictures=22)
+    now[0] += 1.0
+    counters.update(read_bytes=129000, displayed_pictures=98, lost_pictures=22)
     dock._refresh_signal()
     assert dock._tv_signal.value == mini._tv_signal.value == "90%"
-    assert "Mb/s" in mini._tv_signal.toolTip()
+    assert "1.00 Mb/s" in mini._tv_signal.toolTip()
+    now[0] += 1.0
     dock._refresh_signal()
     assert dock._tv_signal.value == "—"  # No frames arrived while paused.
+    now[0] += 1.0
     dock._ch = {"type": "live", "url": "fixture://two"}
     dock._refresh_signal()
     assert list(dock._tv_signal.history.samples) == [None]

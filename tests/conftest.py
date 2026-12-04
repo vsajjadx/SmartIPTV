@@ -11,3 +11,25 @@ try:
     QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts, True)
 except ImportError:
     pass
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """Destroy fixture windows and their app style while Python's SIP wrappers are live."""
+    import gc
+    import sys
+    if "PyQt6.QtWidgets" not in sys.modules:
+        return
+    from PyQt6 import sip
+    from PyQt6.QtCore import QEvent
+    from PyQt6.QtWidgets import QApplication
+
+    app = QApplication.instance()
+    if app is None:
+        return
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    gc.collect()
+    for window in app.topLevelWidgets():
+        if window.parent() is None:
+            window.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    sip.delete(app)
