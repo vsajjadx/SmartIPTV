@@ -1,16 +1,19 @@
-# 1.6.0 candidate validation status
+# SmartIPTV 1.6.0 — verified release
 
-The two feature modules are committed in this branch. Their application integration and subsequent test-driven changes are currently in the Windows development worktree `tv-1.6.0-candidate`; they have not yet been pushed. The installed 1.5.1 executable has not been replaced.
+## Features
+- Manual HLS rendition selection and Auto mode in both playback docks. The selected master preserves referenced audio groups. Switching variant restarts the live capture session, so old retained media is not carried across incompatible renditions.
+- Live captions are indexed to the media clock, with contiguous decoded PCM including silence, recognized utterance timestamps, an ordered translation frontier and a shared local timeshift reader. The synchronized mode intentionally buffers playback to give recognition/translation time. If the processor fails or cannot keep up, it reports failure and resumes rather than pretending untranslated text is a translation.
+- Editable target-language list with 44 choices, including English and Persian. Auto translation uses local engines only; online translation is available only when explicitly selected. The optional NLLB-200 distilled 600M INT8 model is separate from application files, with resumable installation and validation. Model license: CC BY-NC 4.0 (noncommercial). See the pinned model repository and upstream attribution in tv_mt_model.py.
 
-## Measured on Windows (local candidate, isolated profile)
-- Previous full regression run: 116 tests and 28 subtests passed (exit 0).
-- New targeted tests: 5 passed (exit 0), covering HLS variant and rendition parsing, pinned master delivery, preserving channel identity, caption timeline, continuous PCM timing including silence, and language persistence.
-- Native VLC/FFmpeg HLS fixture: selected 180p -> 320×180; selected 360p -> 640×360. Two audio tracks reported, fresh timeshift buffer recorded (3 seconds), channel identity preserved. Both main and compact docks were captured. Exit 0. Changing quality recreates the capture session; previous retained media is not preserved across variant changes.
-- Native speech fixture: cached Whisper large-v3-turbo on CUDA. Three displayed cues, including a partial utterance when enabling captions mid-speech. One upstream HTTP connection. Two complete speech cues observed at media positions 8.144 s and 13.984 s against scripted onsets 8 and 14 seconds; recognized cue starts 7.864 and 13.694 s. Display timing relative to the recognized intervals was +0.28 s and +0.29 s. Pause and rewind assertions passed; exit 0. Isolated NVIDIA ComputeCache cleanup emitted a locked-file warning at interpreter shutdown. These measurements do not establish perfect synchronization on all channels.
+## Validation
+- Local Windows: 121 tests and 28 subtests passed, exit 0.
+- GitHub PR #6: Windows and Ubuntu test jobs passed.
+- Native local HTTP HLS fixture: 180p selected -> 320x180; 360p selected -> 640x360; two audio tracks reported, fresh timeshift buffer of 2 seconds, original channel identity preserved. Exit 0.
+- Native live English speech translated to Persian with CUDA Whisper large-v3-turbo and CUDA NLLB. The two complete post-priming utterances started at 8 and 14 seconds; captions became visible at 8.145 and 13.985 seconds. Playback was about five seconds behind the newest retained media. The initial cue was shown mid-utterance during startup. The generated translations were replayed after seek; pause and rewind passed. One upstream stream connection. Exit 0. The isolated test profile cleanup emitted a locked NVIDIA ComputeCache file warning.
+- All 43 non-English language targets exposed by the UI produced nonempty translated text in a single English sentence inference test; English is also available. This is inference coverage, not a linguistic accuracy guarantee for every language pair.
+- The full entry and all modified packaged modules matched the final source bytecode. Staged Windows executable startup and Qt event-loop shutdown passed with exit 0, no new crash reports. The installed executable SHA-256 matched the tested build after replacement, and the installed process responded.
+- Live tests use generated audio/video and an isolated profile. No personal playlist or subscription source is included. Real-world caption accuracy, latency and available HLS variants depend on the stream, decoder and recognition model. Frame-exact synchronization is not guaranteed. The update ZIP is incremental and requires the exact supported 1.5.1 base; it is not a standalone distribution.
 
-## Not verified or released
-- Local translation model setup: initial official full-weight transfer failed; a pinned INT8 CTranslate2 data-only conversion transfer reached about 530 MB of its 622.6 MB model.bin before the remote connection stopped responding. No successful model hash validation, local installation, or translated live caption run is claimed.
-- Latest follow-up changes (direct-play routing, worker cancellation and additional pre-roll context) were applied locally but have not completed the final regression run.
-- Windows frozen build, release, installation and end-to-end testing against personal IPTV providers remain outstanding.
-- Model license is CC BY-NC 4.0; weights are not included in the repository or release.
-- Remote Desktop Commander timed out during final model-settings integration. Recover and inspect the actual Windows worktree before attempting a merge or release.
+![Quality selector](images/v160-quality-dock.png)
+![Compact quality selector](images/v160-quality-mini.png)
+![Persian live caption controls](images/v160-caption-dock-fa.png)
