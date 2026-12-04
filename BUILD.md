@@ -1,4 +1,4 @@
-# Build and validate SmartIPTV 1.3.0
+# Build and validate SmartIPTV 1.4.0
 
 ## Windows application runtime
 
@@ -97,7 +97,21 @@ pages, and `report.json`. It checks profile coverage, visible actions and
 rehosted content, and reports Qt callback errors. Inspect the images as well as
 the report; structure assertions do not replace visual review.
 
-## CI and release status
+## Native video and mouse checks
+
+In a signed-in Windows desktop session, make FFmpeg and the matching VLC
+runtime available, then run the pointer tests using the native Qt platform.
+
+```powershell
+$env:QT_QPA_PLATFORM = 'windows'
+python -m pytest -q tests/test_playback_back.py
+```
+
+The tests open generated local video, check the window beneath the pointer
+and click Back in fullscreen, restored playback and the mini-player.
+The suite uses isolated preferences. Standard CI uses the offscreen Qt platform.
+
+## Historical 1.3.0 CI and release status
 
 Windows and Linux each passed 85 tests and 28 subtests on the merged 1.3.0
 source using Python 3.12. Both captured all 35 dialog profiles and 15

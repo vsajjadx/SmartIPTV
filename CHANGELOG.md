@@ -1,5 +1,21 @@
 # Changelog
 
+## SmartIPTV 1.4.0 — TV playback and mouse navigation
+
+- Added a persistent, mouse-accessible Back control above the VLC video surface.
+  Return to the original channel, category and scroll position from fullscreen,
+  windowed playback or the mini-player.
+- Added frame-delivery history, measured bitrate when available, live subtitle
+  controls and direct timeshift actions to both floating player docks. The chart
+  resets on a channel change. Missing decoder statistics leave it unpopulated.
+- Replaced stock widget artwork, menu indicators, window controls and remaining
+  message, confirmation and colour dialogs with original TV artwork and frames.
+- Updated the app and tray icon and home screen. The featured channel uses
+  playlist artwork and current programme information when available. The home
+  screen also supports movie-only and series-only accounts and parental locks.
+- Added coverage for native Windows pointer hit-testing, compact and wide
+  controls, caption and timeshift actions, modal responses and subtitle colours.
+
 ## SmartIPTV 1.3.0 — Complete TV surfaces and live rewind
 
 ### Interface

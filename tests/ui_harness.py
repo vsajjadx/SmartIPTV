@@ -93,7 +93,7 @@ def settle(milliseconds=40):
     QTest.qWait(milliseconds)
 
 
-def make_player(module):
+def make_player(module, *, native_playback=False):
     app = module.QApplication.instance()
     if getattr(app, "_tv_fixture_skin", None) is not None:
         app.removeEventFilter(app._tv_fixture_skin)
@@ -106,7 +106,8 @@ def make_player(module):
             return getattr(native_vlc, name)
         def Instance(self, *args, **kwargs):
             return native_vlc.Instance("--intf=dummy", "--vout=dummy", "--aout=dummy", "--quiet")
-    module.vlc = UIOnlyVLC()
+    if not native_playback:
+        module.vlc = UIOnlyVLC()
     try:
         player = module.ParazitPlayer()
     finally:

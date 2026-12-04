@@ -47,7 +47,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'FFmpeg installation failed' }
           ./tools/prepare-ci-vlc.ps1
       - name: Compile every application module
-        run: python -m compileall -q SmartIPTV.py smart_tv_ui.py tv_surfaces.py tv_transport.py tv_chrome.py timeshift.py timeshift_player.py
+        run: python -m compileall -q SmartIPTV.py smart_tv_ui.py tv_surfaces.py tv_controls.py tv_prompts.py tv_feature.py tv_transport.py tv_chrome.py timeshift.py timeshift_player.py
       - name: Run rendering, navigation and playback regressions
         id: tests
         run: python -m pytest -q --junitxml=.artifacts/test-results.xml
