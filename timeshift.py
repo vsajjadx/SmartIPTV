@@ -473,9 +473,12 @@ class SegmentedTimeShiftRecorder:
                     return
                 # stderr is deliberately not retained: it can contain a
                 # provider URL with credentials, and unbounded logs fill disk.
+                env=os.environ.copy()
+                no_proxy=env.get("no_proxy",env.get("NO_PROXY",""))
+                env["no_proxy"]=env["NO_PROXY"]=",".join(x for x in (no_proxy,"localhost","127.0.0.1","::1") if x)
                 session.process = subprocess.Popen(self._command(session), stdin=subprocess.DEVNULL,
                                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                                   creationflags=flags, start_new_session=not _WINDOWS)
+                                                   env=env,creationflags=flags, start_new_session=not _WINDOWS)
             begun = time.monotonic()
             while not session.stop_event.wait(0.1):
                 self._read_index(session)

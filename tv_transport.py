@@ -779,7 +779,9 @@ class DockInteraction(QObject):
         c = self.c
         focus = QApplication.focusWidget()
         focus_inside = focus is not None and (focus is c or c.isAncestorOf(focus))
-        if c._tv_tools_popup.isVisible() or (self.keyboard_active and focus_inside):
+        quality=getattr(getattr(c._fs,"_player_ref",None),"_tv_quality",None)
+        menu_open=bool(quality and quality.menu and quality.menu.isVisible()) or bool(getattr(c,"_tv_language_menu",None) and c._tv_language_menu.isVisible())
+        if menu_open or c._tv_tools_popup.isVisible() or (self.keyboard_active and focus_inside):
             c._hide_t.stop()
             return
         c.hide()
@@ -849,6 +851,52 @@ class DockInteraction(QObject):
         return super().eventFilter(obj, event)
 
 
+
+def install_quality_language(c,ns):
+    from tv_caption_sync import open_language_menu
+    from types import SimpleNamespace
+    def quality():
+        player=getattr(c._fs,"_player_ref",None)
+        controller=getattr(player,"_tv_quality",None)
+        if controller is not None:controller.open(c._tv_quality,ns)
+    def languages():
+        hybrid=getattr(c._fs,"_hybrid_sub",None)
+        if hybrid is not None and hasattr(hybrid,"get_translation_languages"):
+            open_language_menu(hybrid,c._tv_caption_lang,SimpleNamespace(**ns),c)
+    c._tv_quality=_button(ns,c,"tv","Stream quality","کیفیت پخش",quality)
+    c._tv_quality.setParent(c);c._tv_quality.setText("Auto")
+    c._tv_quality.setIconSize(QSize(14,14))
+    c._tv_caption_lang=_button(ns,c,"language","Caption translation language","زبان ترجمه",languages)
+    c._tv_caption_lang.setParent(c);c._tv_caption_lang.setIconSize(QSize(14,14))
+    c._tv_caption_lang.setText("FA")
+    for button in (c._tv_quality,c._tv_caption_lang):
+        button.setStyleSheet(BUTTON_QSS+"QPushButton{font-size:11px;}")
+    c._tv_feature_timer=QTimer(c)
+    c._tv_feature_timer.setInterval(250)
+    c._tv_feature_timer.timeout.connect(lambda:sync_quality_language(c))
+    c._tv_feature_timer.start()
+    sync_quality_language(c)
+
+def sync_quality_language(c):
+    player=getattr(c._fs,"_player_ref",None)
+    controller=getattr(player,"_tv_quality",None)
+    hybrid=getattr(c._fs,"_hybrid_sub",None)
+    live=c._ch.get("type")=="live"
+    if c._tv_quality.isHidden()==live:c._tv_quality.setVisible(live)
+    c._tv_quality.setEnabled(controller is not None)
+    if controller is not None:
+        value=controller.label()
+        if c._tv_quality.text()!=value:
+            c._tv_quality.setText(value)
+            c._tv_quality.setAccessibleName("Stream quality: "+value)
+    if hybrid is not None and hasattr(hybrid,"get_translation_target"):
+        text=hybrid.get_translation_target().upper() if hybrid.get_translation_enabled() else "SRC"
+        if c._tv_caption_lang.text()!=text:
+            c._tv_caption_lang.setText(text)
+            c._tv_caption_lang.setAccessibleName("Caption language: "+text)
+        c._tv_caption_lang.setEnabled(True)
+    else:c._tv_caption_lang.setEnabled(False)
+
 def modernize_transport(c, ns):
     if getattr(c, "_tv_transport_done", False):
         return
@@ -892,6 +940,7 @@ def modernize_transport(c, ns):
     c._tv_signal = SignalChart(c)
     c._tv_signal.show()
     c._tv_captions = caption_control(c, ns, getattr(c, "_bai_sub_bar", None))
+    install_quality_language(c,ns)
     c._tv_timeshift = TimeshiftButton(c, ns)
     c._ts_badge.hide()
     # Remove auxiliary indicators/buttons from the playback row. They are
@@ -1002,14 +1051,22 @@ def reflow_transport(c):
         inner = max(1, width - 2 * pad)
         c._logo.move(pad, 13)
         c._tv_recording.move(pad + 24, 10)
-        cc_width = 116 if width >= 700 else 36
-        signal_width = min(220, max(112, inner // 3))
+        cc_width = 106 if width >= 800 else 36
+        quality_width=72 if live else 0
+        lang_width=48
+        signal_width = min(220, max(100, inner // 4))
         cc_x = width - pad - cc_width
         c._tv_captions.setFixedSize(cc_width, 32)
-        c._tv_captions.setText(c._tv_captions.accessibleName() if width >= 700 else "")
+        c._tv_captions.setText(c._tv_captions.accessibleName() if width >= 800 else "")
         c._tv_captions.move(cc_x, 12)
-        c._tv_signal.setGeometry(cc_x - 7 - signal_width, 12, signal_width, 32)
-        c._htitle.setGeometry(pad + 44, 13, cc_x - signal_width - pad - 62, 32)
+        lang_x=cc_x-lang_width-5
+        c._tv_caption_lang.setGeometry(lang_x,12,lang_width,32)
+        quality_x=lang_x-quality_width-(5 if live else 0)
+        c._tv_quality.setGeometry(quality_x,12,quality_width,32)
+        c._tv_quality.setVisible(live)
+        signal_x=quality_x-signal_width-5
+        c._tv_signal.setGeometry(signal_x,12,signal_width,32)
+        c._htitle.setGeometry(pad+44,13,max(1,signal_x-pad-50),32)
         c._tv_timeshift.setVisible(live)
         c._blive.setVisible(live)
         ts_width = 122 if width >= 650 else 104
@@ -1073,7 +1130,7 @@ def install_mini_dock(c, ns):
     _managed(c)
     install_no_hover_tips(c)
     c.setFixedHeight(88)
-    c.resize(max(420, c.width()), 88)
+    c.resize(max(440, c.width()), 88)
     bg = c._bg
     old = bg.layout()
     row = QWidget(bg)
@@ -1092,7 +1149,7 @@ def install_mini_dock(c, ns):
     tools.setSpacing(5)
     tools.setDirection(QHBoxLayout.Direction.LeftToRight)
     c._tv_signal = SignalChart(c)
-    c._tv_signal.setMinimumSize(112, 28)
+    c._tv_signal.setMinimumSize(96, 28)
     tools.addWidget(c._tv_signal, 1)
     hybrid = getattr(c._fs, "_hybrid_sub", None)
     button = hybrid.make_toggle_button(c) if hybrid is not None else None
@@ -1100,15 +1157,20 @@ def install_mini_dock(c, ns):
     c._tv_captions.setText("")
     c._tv_captions.setFixedSize(36, 28)
     tools.addWidget(c._tv_captions)
+    install_quality_language(c,ns)
+    c._tv_quality.setFixedSize(66,28)
+    c._tv_caption_lang.setFixedSize(45,28)
+    tools.addWidget(c._tv_quality)
+    tools.addWidget(c._tv_caption_lang)
     c._tv_timeshift = TimeshiftButton(c, ns)
-    c._tv_timeshift.setFixedSize(115, 28)
+    c._tv_timeshift.setFixedSize(86, 28)
     tools.addWidget(c._tv_timeshift)
     def go_live():
         ref = c._ts_ref()
         if ref is not None:
             ref.return_to_live()
     c._blive = live_edge_button(c, ns, QPushButton(c))
-    c._blive.setFixedSize(64, 28)
+    c._blive.setFixedSize(55, 28)
     c._blive.clicked.connect(go_live)
     tools.addWidget(c._blive)
     shell.addLayout(tools)

@@ -1195,7 +1195,7 @@ _SUB_STT_ENGINE_OPTIONS    = ("whisper", "seamless")
 _SUB_STT_ENGINE_PREF_FILE  = "subtitle_engine_pref.json"
 
 # ── موتور ترجمه (Translation engine) ─────────────────────────────────────────
-_SUB_TRANS_ENGINE_DEFAULT   = "auto"        # auto = cascade: NLLB → Argos → Google
+_SUB_TRANS_ENGINE_DEFAULT   = "auto"        # auto = local NLLB → Argos; online Google only if selected
 _SUB_TRANS_ENGINE_OPTIONS   = ("auto", "nllb", "argos", "google")
 _SUB_TRANS_ENGINE_PREF_FILE = "subtitle_trans_engine_pref.json"
 _SUB_TRANS_TARGET_PREF_FILE = "subtitle_trans_target_pref.json"
@@ -1792,7 +1792,7 @@ _SUB_TRANS_DST        = "fa"     # Persian (Farsi) — default target
 # precision. If VRAM ever gets tight running this alongside large-v3 Whisper,
 # _ensure_loaded() already falls back to CPU automatically — no crash, just
 # a slower path — so it's safe to push for max quality here.
-_SUB_LOCAL_MT_MODEL   = "facebook/nllb-200-distilled-1.3B"
+_SUB_LOCAL_MT_MODEL   = "facebook/nllb-200-distilled-600M"
 _SUB_LOCAL_MT_DEVICE  = "cuda"
 _SUB_LOCAL_MT_COMPUTE = "float16"
 _SUB_TRANS_TIMEOUT    = 8.0
@@ -2193,7 +2193,11 @@ class SubtitleOverlay(QWidget):
             return
         _sub_log.debug(f"SubtitleOverlay.show_text: {text[:80]!r}")
         # Prepend RLM to force RTL for mixed lines
-        lines = ["\u200F" + ln for ln in text.strip().splitlines()]
+        import html as _html
+        import unicodedata as _ud
+        rtl=next((_ud.bidirectional(ch) in ("R","AL") for ch in text if _ud.bidirectional(ch) in ("R","AL","L")),False)
+        mark="\u200F" if rtl else "\u200E"
+        lines = [mark + _html.escape(ln) for ln in text.strip().splitlines()]
         html = "<br>".join(lines)
         self._lbl.setText(html)
         for sl in self._shadow_labels:
@@ -2834,6 +2838,7 @@ class RawAudioCaptureThread(QThread):
 
     def run(self):
         _sub_log.info("RawAudioCaptureThread started — direct-from-source capture")
+        if self.isInterruptionRequested():return
         self._running = True
         try:
             import numpy as np
@@ -2863,7 +2868,7 @@ class RawAudioCaptureThread(QThread):
             args += ["-http_proxy", _px]
         args += [
             "-i", self._url,
-            "-vn", "-ac", str(_SUB_AUDIO_CHANNELS), "-ar", str(_SUB_AUDIO_SAMPLERATE),
+            "-vn", "-af", "aresample=async=1:first_pts=0", "-ac", str(_SUB_AUDIO_CHANNELS), "-ar", str(_SUB_AUDIO_SAMPLERATE),
             "-f", "s16le", "-",
         ]
 
@@ -2871,7 +2876,7 @@ class RawAudioCaptureThread(QThread):
             creationflags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
             self._proc = subprocess.Popen(
                 args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                bufsize=0, creationflags=creationflags,
+                bufsize=0, creationflags=creationflags, start_new_session=os.name!="nt",
             )
         except Exception as exc:
             msg = f"راه‌اندازی ffmpeg (صدای خام) ناموفق: {exc}"
@@ -2882,100 +2887,95 @@ class RawAudioCaptureThread(QThread):
         self.status_changed.emit("🎙 دریافت صدای خام مستقیم از منبع (حالت هماهنگ‌سازی زنده)…")
         try:
             self._capture_loop(np)
+            if self._running:self.error_occurred.emit("Caption audio reader ended.")
         except Exception as exc:
             _sub_log.error(f"RawAudioCaptureThread: fatal error: {exc}\n{traceback.format_exc()}")
             self.error_occurred.emit(f"خطا در دریافت صدای خام: {exc}")
         finally:
-            try:
-                if self._proc:
-                    self._proc.kill()
-            except Exception:
-                pass
+            self._terminate_process()
+
+    def _terminate_process(self):
+        proc=self._proc
+        if proc is None or proc.poll() is not None:return
+        try:
+            if os.name=="nt":
+                subprocess.run([os.path.join(os.environ.get("SystemRoot",r"C:\Windows"),"System32","taskkill.exe"),
+                                "/PID",str(proc.pid),"/T","/F"],stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                               timeout=3,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+            else:
+                import signal
+                os.killpg(proc.pid,signal.SIGTERM)
+            proc.wait(timeout=2)
+        except Exception:
+            try:proc.kill()
+            except OSError:pass
 
     def _capture_loop(self, np):
-        chunk_samples   = int(_SUB_AUDIO_SAMPLERATE * _SUB_AUDIO_CHUNK_SEC)
-        bytes_per_chunk = chunk_samples * 2  # s16le mono → 2 bytes/sample
+        rate = _SUB_AUDIO_SAMPLERATE
+        chunk_bytes = int(rate * .10) * 2
+        max_samples = int(rate * 3.2)
+        min_samples = int(rate * .65)
+        pause_samples = int(rate * .22)
+        blocks = []
+        size = offset = silence = 0
+        voiced = False
+        pending = b""
 
-        buf_samples     = int(_SUB_AUDIO_SAMPLERATE * _SUB_VAD_MAX_SEC)
-        buf             = np.zeros(buf_samples, dtype=np.float32)
-        buf_pos         = 0
-        buf_start_off   = 0.0    # offset_sec of the FIRST sample currently buffered
-        buf_end_off     = 0.0    # offset_sec of the END of the LAST voiced chunk appended
-        silence_samples = 0
-        silence_thresh  = int(_SUB_AUDIO_SAMPLERATE * _SUB_VAD_SILENCE_SEC)
-        total_samples   = 0
-        _segments_sent  = 0
-
-        stdout = self._proc.stdout
-        while self._running:
-            try:
-                raw = stdout.read(bytes_per_chunk)
-            except Exception as exc:
-                _sub_log.debug(f"RawAudioCaptureThread: read error: {exc}")
-                break
-
-            if not raw:
-                if self._proc.poll() is not None:
-                    _sub_log.warning("RawAudioCaptureThread: ffmpeg exited — stopping capture")
-                    break
-                time.sleep(0.05)
-                continue
-
-            n = len(raw) // 2
-            if n <= 0:
-                continue
-            chunk = np.frombuffer(raw[:n * 2], dtype=np.int16).astype(np.float32) / 32768.0
-            chunk_off = total_samples / _SUB_AUDIO_SAMPLERATE
-            total_samples += n
-            rms = float(np.sqrt(np.mean(chunk ** 2))) if n else 0.0
-
-            if rms > _SUB_VAD_RMS_THRESH:
-                silence_samples = 0
-                if buf_pos == 0:
-                    buf_start_off = chunk_off
-                end  = min(buf_pos + n, buf_samples)
-                take = end - buf_pos
-                buf[buf_pos:end] = chunk[:take]
-                buf_pos = end
-                # لحظه‌ی واقعی (بر حسب stream-time) پایان همین chunk صدادار —
-                # این دقیق‌تر از len(segment)/samplerate است، چون اگه بین
-                # وسط segment یه مکث کوتاه (کمتر از silence_thresh) باشه که
-                # از buf رد شده، آن گپ اینجا لحاظ می‌شه.
-                buf_end_off = chunk_off + (n / _SUB_AUDIO_SAMPLERATE)
-            else:
-                silence_samples += n
-
-            flush = buf_pos > 0 and (
-                silence_samples >= silence_thresh or buf_pos >= buf_samples
-            )
-            if flush:
-                segment     = buf[:buf_pos].copy()
-                offset_sec  = buf_start_off
-                duration_sec = max(0.1, buf_end_off - buf_start_off)
-                buf_pos = 0
-                silence_samples = 0
-                _segments_sent += 1
-                _sub_log.debug(
-                    f"RawAudioCapture: flushing segment #{_segments_sent} "
-                    f"({len(segment)/_SUB_AUDIO_SAMPLERATE:.2f}s) @offset={offset_sec:.2f}s "
-                    f"span={duration_sec:.2f}s"
-                )
+        def flush():
+            nonlocal size, offset, silence, voiced, blocks
+            if not size: return
+            # Every audio sample, including interior silence, owns media time.
+            event = (time.monotonic(), np.concatenate(blocks), offset / rate, size / rate)
+            while self._running:
                 try:
-                    self._q.put((time.monotonic(), segment, offset_sec, duration_sec), block=False)
+                    self._q.put(event, timeout=.2)
+                    break
                 except queue.Full:
-                    _sub_log.warning("RawAudioCapture: audio_q full — segment dropped")
+                    continue
+            offset += size
+            blocks = []
+            size = silence = 0
+            voiced = False
 
+        while self._running:
+            raw = self._proc.stdout.read(chunk_bytes - len(pending))
+            if not raw:
+                if self._proc.poll() is not None: break
+                time.sleep(.02)
+                continue
+            pending += raw
+            if len(pending) < chunk_bytes:
+                continue
+            chunk = np.frombuffer(pending, dtype="<i2").astype(np.float32) / 32768.
+            pending = b""
+            n=len(chunk)
+            rms=float(np.sqrt(np.mean(chunk**2)))
+            blocks.append(chunk)
+            size+=n
+            if rms > max(.0005, _SUB_VAD_RMS_THRESH):
+                voiced=True
+                silence=0
+            else:
+                silence+=n
+            if size>=max_samples or (voiced and size>=min_samples and silence>=pause_samples) or (not voiced and size>=rate):
+                flush()
+        if self._running:
+            if pending:
+                pending=pending[:len(pending)//2*2]
+                if pending:
+                    chunk=np.frombuffer(pending,dtype="<i2").astype(np.float32)/32768.
+                    blocks.append(chunk);size+=len(chunk)
+            flush()
 
     def stop(self):
         # See AudioCaptureThread.stop() above — no blocking wait() on the
         # caller (GUI thread). Killing the ffmpeg subprocess is still done
         # immediately since Popen.kill() itself doesn't block.
+        self.requestInterruption()
         self._running = False
-        try:
-            if self._proc:
-                self._proc.kill()
-        except Exception:
-            pass
+        # Wake a blocked pipe read in a separate worker; never stall the UI.
+        threading.Thread(target=self._terminate_process,daemon=True,name="caption-stop").start()
         self.quit()
         try:
             self.finished.connect(self.deleteLater)
@@ -3141,6 +3141,7 @@ class WhisperThread(QThread):
 
     def run(self):
         _sub_log.info("WhisperThread.run() started")
+        if self.isInterruptionRequested():return
         self._running = True
         try:
             self._load_model()
@@ -3189,11 +3190,13 @@ class WhisperThread(QThread):
                 offset_sec = None
                 duration_sec = None
             age = time.monotonic() - ts
-            if age > _SUB_QUEUE_MAX_AGE:
+            if offset_sec is None and age > _SUB_QUEUE_MAX_AGE:
                 _sub_log.debug(f"WhisperThread: dropped stale audio segment (age={age:.1f}s)")
                 continue   # too old, skip
 
             try:
+                if offset_sec is not None and float(abs(audio).max(initial=0)) < .0005:
+                    continue
                 _sub_log.debug(f"WhisperThread: transcribing {len(audio)/16000:.1f}s audio…")
 
                 def _do_transcribe(vad: bool):
@@ -3253,6 +3256,7 @@ class WhisperThread(QThread):
                     "(noise)", "...", "…", "[♪]", "♪", "[ music ]",
                 }
                 text_parts = []
+                timed_parts = []
                 for seg in segments:
                     # Skip segments Whisper itself flagged as non-speech
                     _nsp = getattr(seg, 'no_speech_prob', 0.0)
@@ -3269,24 +3273,38 @@ class WhisperThread(QThread):
                         continue
                     if t:
                         text_parts.append(t)
+                        if offset_sec is not None:
+                            start=max(0.,float(seg.start))
+                            end=min(float(duration_sec or len(audio)/16000.),float(seg.end))
+                            if end>start:timed_parts.append((t,offset_sec+start,end-start))
 
                 full_text = " ".join(text_parts).strip()
                 detected_lang = getattr(info, 'language', 'en') or 'en'
 
                 if full_text:
                     _sub_log.info(f"WhisperThread: transcription [{detected_lang}]: {full_text[:80]!r}")
-                    self.transcription_ready.emit(detected_lang, full_text, offset_sec, duration_sec)
+                    if offset_sec is not None:
+                        for text,start,length in timed_parts:
+                            self.transcription_ready.emit(detected_lang,text,start,length)
+                    else:
+                        self.transcription_ready.emit(detected_lang,full_text,None,None)
                 else:
                     _sub_log.debug("WhisperThread: transcription produced empty text")
 
             except Exception as exc:
                 _sub_log.error(f"WhisperThread: transcription error: {exc}\n{traceback.format_exc()}")
+                self.error_occurred.emit("Speech recognition failed: "+type(exc).__name__)
+                if offset_sec is not None:self._running=False
+            finally:
+                if offset_sec is not None and duration_sec is not None and self._running:
+                    self.transcription_ready.emit("", "", offset_sec+duration_sec, 0.)
 
     def stop(self):
         # See AudioCaptureThread.stop() above — no blocking wait() here.
         # This one matters most: Whisper inference can run several seconds
         # per segment, so the old wait(3000) was the single most likely
         # source of a long GUI freeze on every pipeline restart.
+        self.requestInterruption()
         self._running = False
         self.quit()
         try:
@@ -3629,52 +3647,27 @@ class _LocalNLLB:
         return cls._instance
 
     def _ensure_loaded(self):
-        if self._translator is not None or self._init_error is not None:
-            return
+        if self._translator is not None:return
         with self._init_lock:
-            if self._translator is not None or self._init_error is not None:
-                return
-            try:
-                import ctranslate2
-                from transformers import AutoTokenizer
-
-                ct2_dir = os.path.join(
-                    USER_DATA_DIR, "mt_model_ct2",
-                    _SUB_LOCAL_MT_MODEL.replace("/", "_")
-                )
-                if not os.path.isdir(ct2_dir) or not os.listdir(ct2_dir):
-                    self._convert_model(ct2_dir)
-
-                attempts = [_SUB_LOCAL_MT_DEVICE]
-                if _SUB_LOCAL_MT_DEVICE != "cpu":
-                    attempts.append("cpu")
-
-                for dev in attempts:
-                    try:
-                        compute = _SUB_LOCAL_MT_COMPUTE if dev != "cpu" else "int8"
-                        self._translator = ctranslate2.Translator(
-                            ct2_dir, device=dev, compute_type=compute,
-                            device_index=0, inter_threads=4, intra_threads=4,
-                        )
-                        break
-                    except Exception:
-                        self._translator = None
-
-                if self._translator is None:
-                    raise RuntimeError("CTranslate2 بارگذاری نشد")
-
+            if self._translator is not None:return
+            import ctranslate2
+            from tokenizers import Tokenizer
+            ct2_dir=os.path.join(USER_DATA_DIR,"mt_model_ct2",_SUB_LOCAL_MT_MODEL.replace("/","_"))
+            if not (os.path.isfile(os.path.join(ct2_dir,"model.bin")) and os.path.isfile(os.path.join(ct2_dir,"tokenizer.json"))):
+                raise RuntimeError("Local NLLB model is not installed. See the translation model setup guide.")
+            errors=[]
+            for dev in (_SUB_LOCAL_MT_DEVICE,"cpu") if _SUB_LOCAL_MT_DEVICE!="cpu" else ("cpu",):
                 try:
-                    self._tokenizer = AutoTokenizer.from_pretrained(
-                        ct2_dir, local_files_only=True
-                    )
-                except Exception:
-                    self._tokenizer = AutoTokenizer.from_pretrained(_SUB_LOCAL_MT_MODEL)
-                    try:
-                        self._tokenizer.save_pretrained(ct2_dir)
-                    except Exception:
-                        pass
-            except Exception as exc:
-                self._init_error = str(exc)
+                    tokenizer=Tokenizer.from_file(os.path.join(ct2_dir,"tokenizer.json"))
+                    translator=ctranslate2.Translator(ct2_dir,device=dev,compute_type="int8_float16" if dev=="cuda" else "int8",device_index=0,inter_threads=2,intra_threads=4)
+                    self._tokenizer=tokenizer
+                    self._translator=translator
+                    self._device=dev
+                    self._init_error=None
+                    return
+                except Exception as exc:errors.append(str(exc))
+            raise RuntimeError("Cannot load local NLLB: "+("; ".join(errors))[:300])
+
 
     def _convert_model(self, ct2_dir: str):
         """Convert the HuggingFace NLLB model to CTranslate2 format.
@@ -3686,29 +3679,17 @@ class _LocalNLLB:
         converter.convert(ct2_dir, quantization="int8_float16", force=True)
 
     def translate(self, text: str, src_code: str, tgt_code: str) -> str:
-        """src_code/tgt_code are NLLB FLORES-200 codes, e.g. 'eng_Latn', 'pes_Arab'."""
         self._ensure_loaded()
-        if self._init_error or self._translator is None:
-            raise RuntimeError(self._init_error or "مدل بارگذاری نشده")
+        with self._init_lock:
+            if self._tokenizer.token_to_id(src_code) is None or self._tokenizer.token_to_id(tgt_code) is None:
+                raise ValueError("Unsupported NLLB language")
+            tokens=[src_code]+self._tokenizer.encode(text,add_special_tokens=False).tokens+["</s>"]
+            result=self._translator.translate_batch([tokens],target_prefix=[[tgt_code]],beam_size=2,max_decoding_length=128)
+            words=list(result[0].hypotheses[0])
+            if words and words[0]==tgt_code:words=words[1:]
+            ids=[self._tokenizer.token_to_id(x) for x in words]
+            return self._tokenizer.decode([i for i in ids if i is not None],skip_special_tokens=True)
 
-        # NLLB tokenizer needs src_lang set BEFORE encoding so it prepends
-        # the correct source-language token. Safe to mutate here because
-        # TranslationThread processes items one at a time (single QThread).
-        self._tokenizer.src_lang = src_code
-        tokens = self._tokenizer.convert_ids_to_tokens(
-            self._tokenizer.encode(text)
-        )
-        target_prefix = [tgt_code]
-        results = self._translator.translate_batch(
-            [tokens], target_prefix=[target_prefix]
-        )
-        # First token of the hypothesis is the target-language tag we
-        # supplied as target_prefix — strip it before decoding.
-        out_tokens = results[0].hypotheses[0][1:]
-        return self._tokenizer.decode(
-            self._tokenizer.convert_tokens_to_ids(out_tokens),
-            skip_special_tokens=True,
-        )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -3756,6 +3737,7 @@ class TranslationThread(QThread):
     def run(self):
         _sub_log.info(f"TranslationThread started (target={self._target_lang}, "
                       f"translate={self._translation_enabled})")
+        if self.isInterruptionRequested():return
         self._running = True
         while self._running:
             try:
@@ -3773,18 +3755,27 @@ class TranslationThread(QThread):
                 offset_sec = None
                 duration_sec = None
             age = time.monotonic() - ts
-            if age > _SUB_QUEUE_MAX_AGE:
+            if offset_sec is None and age > _SUB_QUEUE_MAX_AGE:
                 _sub_log.debug(f"TranslationThread: dropped stale text (age={age:.1f}s)")
                 continue
 
+            if not raw_text and offset_sec is not None:
+                if self._running:self.subtitle_ready.emit("",offset_sec,0.)
+                continue
             try:
                 _sub_log.debug(f"TranslationThread: processing [{src_lang}]: {raw_text[:60]!r}")
                 result = self._process(src_lang, raw_text)
-                if result and result.strip():
+                if self._running and result and result.strip():
                     _sub_log.info(f"TranslationThread: emitting subtitle: {result[:60]!r}")
                     self.subtitle_ready.emit(result.strip(), offset_sec, duration_sec)
+                elif offset_sec is not None and raw_text and self._running:
+                    self._running=False
+                    self.error_occurred.emit("Translation is unavailable for the selected language. Check the translation model.")
             except Exception as exc:
                 _sub_log.error(f"TranslationThread: error processing text: {exc}\n{traceback.format_exc()}")
+                if offset_sec is not None:
+                    self._running=False
+                    self.error_occurred.emit("Caption translation failed: "+type(exc).__name__)
 
     def _is_already_target(self, lang: str) -> bool:
         return lang.lower().startswith(self._target_lang.lower())
@@ -3854,11 +3845,11 @@ class TranslationThread(QThread):
         # instead of silently displaying source-language text when one backend
         # is missing or does not support this language pair.
         engine_order = {
-            "auto": ("nllb", "argos", "google"),
-            "nllb": ("nllb", "argos", "google"),
-            "argos": ("argos", "nllb", "google"),
+            "auto": ("nllb", "argos"),
+            "nllb": ("nllb",),
+            "argos": ("argos",),
             "google": ("google", "nllb", "argos"),
-        }.get(eng, ("nllb", "argos", "google"))
+        }.get(eng, ("nllb", "argos"))
         translators = {
             "nllb": _try_nllb,
             "argos": _try_argos,
@@ -3884,10 +3875,11 @@ class TranslationThread(QThread):
                 f"ترجمه به زبان انتخاب‌شده ({self._target_lang}) انجام نشد؛ "
                 "موتورهای ترجمه در دسترس نیستند یا این جفت‌زبان پشتیبانی نمی‌شود."
             )
-        return text
+        return ""  # Do not present untranslated text as a successful translation.
 
     def stop(self):
         # See AudioCaptureThread.stop() above — no blocking wait() here.
+        self.requestInterruption()
         self._running = False
         self.quit()
         try:
@@ -4094,6 +4086,8 @@ class HybridSubtitleSystem(QObject):
         self._mp                   = None
         self._translation_enabled  = True
         self._translation_target   = self._load_translation_target_pref()
+        self._translation_languages=tv_caption_sync.load_languages(os.path.join(USER_DATA_DIR,'subtitle_languages.json'),_NLLB_LANG_MAP,self._translation_target)
+        self._retired_workers=[]
         self._style                = dict(DEFAULT_SUBTITLE_STYLE)
 
         # Queues
@@ -4150,6 +4144,7 @@ class HybridSubtitleSystem(QObject):
         # Overlay
         self.overlay = SubtitleOverlay(video_widget)
         self._video_widget = video_widget
+        self._caption_clock=tv_caption_sync.SyncClock(self)
 
         # Thread-safe subtitle display
         self._subtitle_signal.connect(self.overlay.show_text)
@@ -4191,16 +4186,16 @@ class HybridSubtitleSystem(QObject):
         if self._enabled:
             self._start_pipeline()
         # Check for HLS CC tracks after stream loads
-        QTimer.singleShot(2500, self._try_auto_spu)
+        if self._mode=='extract': QTimer.singleShot(2500, self._try_auto_spu)
 
     def detach(self):
-        _sub_log.info("HybridSubtitleSystem.detach()")
-        self._stop_pipeline()
-        self._mp = None
-        self._live_url   = ""
-        self._player_ref = None
-        self._is_live     = False
+        self._stop_pipeline(return_live=False)
+        self._mp=None
+        self._live_url=""
+        self._player_ref=None
+        self._is_live=False
         self.overlay.clear_text()
+
 
     def toggle_enabled(self) -> bool:
         self._enabled = not self._enabled
@@ -4245,14 +4240,16 @@ class HybridSubtitleSystem(QObject):
         return self._enabled
 
     def set_mode(self, mode: str):
-        self._mode = mode
+        if mode not in ("auto","ai","extract") or mode==self._mode:return
+        self._mode=mode
         for c in self._mode_combos:
-            idx = {"auto": 0, "ai": 1, "extract": 2}.get(mode, 0)
-            if c.currentIndex() != idx:
+            idx={"auto":0,"ai":1,"extract":2}[mode]
+            if c.currentIndex()!=idx:
+                previous=c.blockSignals(True)
                 c.setCurrentIndex(idx)
-        if self._enabled and self._mp:
-            self._stop_pipeline()
-            self._start_pipeline()
+                c.blockSignals(previous)
+        if self._enabled and self._mp:self._start_pipeline()
+
 
     def set_style(self, style: dict):
         self._style = dict(style)
@@ -4283,9 +4280,11 @@ class HybridSubtitleSystem(QObject):
         return self._translation_enabled
 
     def set_translation_enabled(self, v: bool):
-        self._translation_enabled = v
-        if self._transl:
-            self._transl.set_translation_enabled(v)
+        v=bool(v)
+        if v==self._translation_enabled:return
+        self._translation_enabled=v
+        if self._enabled and self._mp:self._start_pipeline()
+
 
     def get_translation_target(self) -> str:
         return self._translation_target
@@ -4312,90 +4311,81 @@ class HybridSubtitleSystem(QObject):
             _sub_log.warning(f"_save_translation_target_pref: {exc}")
 
     def set_translation_target(self, lang: str):
-        lang = str(lang or _SUB_TRANS_DST).strip().lower()
-        if lang not in _NLLB_LANG_MAP:
-            _sub_log.warning(f"set_translation_target: unsupported target {lang!r}")
-            lang = _SUB_TRANS_DST
-        self._translation_target = lang
+        lang=str(lang or _SUB_TRANS_DST).strip().lower()
+        if lang not in _NLLB_LANG_MAP:return False
+        if lang not in self._translation_languages:
+            self._translation_languages.append(lang)
+            self._save_translation_languages()
+        if lang==self._translation_target:return True
+        self._translation_target=lang
         self._save_translation_target_pref()
-        if self._transl:
-            self._transl.set_target_lang(lang)
-        # Seamless می‌کند «گفتار → متنِ ترجمه‌شده به زبان مقصد» را مستقیماً
-        # تولید می‌کند، پس با تغییر زبان مقصد باید خودِ SeamlessThread هم
-        # بلافاصله مطلع شود (بدون این کار، همچنان به زبان مقصد قبلی ترجمه
-        # می‌کرد تا وقتی pipeline دوباره راه‌اندازی شود).
-        if self._whisper is not None and hasattr(self._whisper, "set_target_lang"):
-            try:
-                self._whisper.set_target_lang(lang)
-            except Exception:
-                pass
+        if self._enabled and self._mp:self._start_pipeline()
+        return True
+
+    def select_translation_language(self,lang):
+        if lang not in self._translation_languages:return False
+        changed=not self._translation_enabled or lang!=self._translation_target
+        self._translation_enabled=True
+        self._translation_target=lang
+        self._save_translation_target_pref()
+        if changed and self._enabled and self._mp:self._start_pipeline()
+        return True
+
+    def supported_translation_languages(self):
+        return tuple(_NLLB_LANG_MAP)
+
+    def get_translation_languages(self):
+        return tuple(self._translation_languages)
+
+    def _save_translation_languages(self):
+        try:tv_caption_sync.atomic_json(os.path.join(USER_DATA_DIR,'subtitle_languages.json'),{'languages':self._translation_languages})
+        except OSError as exc:_sub_log.warning("Unable to save caption languages: %s",exc)
+
+    def set_translation_languages(self,codes):
+        self._translation_languages=tv_caption_sync.normalize_languages(codes,_NLLB_LANG_MAP)
+        self._save_translation_languages()
+        if self._translation_target not in self._translation_languages:
+            self.set_translation_target(self._translation_languages[0])
+
 
     # ── Pipeline management ───────────────────────────────────────────────────
 
     def _start_pipeline(self):
-        _sub_log.info(f"_start_pipeline: mode={self._mode!r} mp={self._mp!r}")
-        self._stop_pipeline()
-        mode = self._resolve_mode()
-        _sub_log.info(f"_start_pipeline: resolved mode → {mode!r}")
-        if mode == "hls_cc":
-            self._start_hls_pipeline()
-        elif mode == "ai":
-            self._start_ai_pipeline()
-        else:
-            _sub_log.info("_start_pipeline: extract mode — VLC handles natively")
+        self._stop_pipeline(return_live=False)
+        mode=self._resolve_mode()
+        if self._is_live and self._live_sync_enabled and mode!="extract":
+            mode="ai"
+        if mode=="hls_cc":self._start_hls_pipeline()
+        elif mode=="ai":self._start_ai_pipeline()
 
-    def _stop_pipeline(self):
-        _sub_log.debug("_stop_pipeline: stopping all workers…")
-        for worker in (self._capture, self._raw_capture, self._whisper, self._transl):
+
+    def _stop_pipeline(self,return_live=True):
+        from PyQt6 import sip
+        old_sync=self._sync_active
+        self._caption_clock.stop()
+        self._sync_active=False
+        for timer in (self._drift_timer,self._sync_watch_timer):
+            if timer is not None:timer.stop()
+        workers=(self._capture,self._raw_capture,self._whisper,self._transl,self._hls)
+        self._capture=self._raw_capture=self._whisper=self._transl=self._hls=None
+        self._retired_workers=[w for w in self._retired_workers if not sip.isdeleted(w) and w.isRunning()]
+        for worker in workers:
             if worker is not None:
+                for signal_name in ("status_changed","error_occurred","transcription_ready","subtitle_ready","text_ready"):
+                    try:getattr(worker,signal_name).disconnect()
+                    except (AttributeError,RuntimeError,TypeError):pass
                 try:
+                    self._retired_workers.append(worker)
+                    worker.requestInterruption()
                     worker.stop()
-                except Exception as exc:
-                    _sub_log.warning(f"_stop_pipeline: error stopping worker: {exc}")
-        if self._hls is not None:
-            try:
-                self._hls.stop()
-            except Exception as exc:
-                _sub_log.warning(f"_stop_pipeline: error stopping HLS thread: {exc}")
-        if self._drift_timer is not None:
-            try:
-                self._drift_timer.stop()
-            except Exception:
-                pass
-        if self._sync_watch_timer is not None:
-            try:
-                self._sync_watch_timer.stop()
-            except Exception:
-                pass
-        # اگر خودمون پخش رو به بافر تأخیردار سوییچ کرده بودیم، برگردون به زنده
-        if self._sync_active and self._player_ref is not None:
-            try:
-                self._player_ref.return_to_live()
-            except Exception as exc:
-                _sub_log.warning(f"_stop_pipeline: return_to_live failed: {exc}")
-        # اگر هنوز در مرحله‌ی فریز/انتظار بافر بودیم (سوییچ کامل نشده بود)،
-        # overlay فریز رو پاک کن — وگرنه صفحه برای همیشه فریز می‌مونه
-        if self._player_ref is not None:
-            try:
-                self._player_ref._ts_hide_freeze_frame()
-            except Exception:
-                pass
-        self._sync_active  = False
-        self._raw_epoch    = None
-        self._capture      = None
-        self._raw_capture  = None
-        self._whisper      = None
-        self._transl       = None
-        self._hls          = None
-        self._hls_got_text = False
-        # Drain queues
-        for q in (self._audio_q, self._trans_q):
-            while not q.empty():
-                try:
-                    q.get_nowait()
-                except queue.Empty:
-                    break
-        _sub_log.debug("_stop_pipeline: done")
+                except Exception:pass
+        self._audio_q=queue.Queue(maxsize=30)
+        self._trans_q=queue.Queue(maxsize=60)
+        self._raw_epoch=None
+        self._raw_buffer_request=None
+        self._hls_got_text=False
+        self.overlay.clear_text()
+
 
     def _resolve_mode(self) -> str:
         if self._mode != "auto":
@@ -4440,7 +4430,7 @@ class HybridSubtitleSystem(QObject):
         _sub_log.info(f"_start_ai_pipeline: Stage 2 — STT engine={self._stt_engine!r}")
         self._whisper = self._new_stt_thread()
         self._whisper.error_occurred.connect(self._on_error)
-        self._whisper.status_changed.connect(self.overlay.show_text)
+        self._whisper.status_changed.connect(self._on_worker_status)
         self._whisper.transcription_ready.connect(self._on_transcription)
 
         # ── Stage 3: Translation ──────────────────────────────────────────────────────
@@ -4481,274 +4471,36 @@ class HybridSubtitleSystem(QObject):
         _sub_log.info("_start_ai_pipeline: Stage 1 — AudioCaptureThread (loopback)")
         self._capture = AudioCaptureThread(self._audio_q)
         self._capture.error_occurred.connect(self._on_error)
-        self._capture.status_changed.connect(self.overlay.show_text)
+        self._capture.status_changed.connect(self._on_worker_status)
         self._capture.start()
         _sub_log.info("_start_ai_pipeline: all threads started successfully")
 
     # ── Live-sync (delayed-buffer dual-architecture) ───────────────────────────
 
     def _live_sync_prepare(self):
-        """Live-sync Stage 0: freeze the screen immediately, start recording
-        the timeshift buffer, AND start the raw (undelayed) audio capture
-        at the very same moment — so Whisper/translation are already
-        working on this exact segment while the screen is frozen. By the
-        time enough buffer (_sync_delay seconds) has accumulated and we
-        unfreeze into it, the matching subtitles are already computed and
-        ready to display in perfect sync with the resumed playback."""
-        ref = self._player_ref
+        ref=self._player_ref
         try:
-            # فریز فوری — تا وقتی بافر پر و اولین بخش ترجمه آماده نشه، تصویر عوض نمی‌شه
-            ref._ts_show_freeze_frame()
-            ref.is_timeshifting = True
-
-            rec = ref.ts_recorder
-            if not getattr(rec, "is_active", False):
+            if not ref.ts_recorder.is_active:
                 ref._ts_ensure_recording()
-                if not ref._ts_playback_url:
-                    raise RuntimeError("Live buffer is unavailable")
-            ref.is_timeshifting = True
-
-            # صدای خام رو دقیقاً همزمان با شروع فریز/بافر شروع کن — نه بعد
-            # از سوییچ. اینطوری در تمام مدتی که صفحه فریزه، Whisper + ترجمه
-            # دارن روی همون بخش صدا کار می‌کنن و تا لحظه‌ی unfreeze، زیرنویس
-            # اول از قبل آماده‌ست.
-            self._latency_samples.clear()
-            self._raw_epoch   = time.monotonic()
-            self._raw_buffer_request = rec.playback_request(None)
-            self._raw_capture = RawAudioCaptureThread(self._raw_buffer_request.url, self._audio_q)
-            self._raw_capture.error_occurred.connect(self._on_error)
-            self._raw_capture.status_changed.connect(self.overlay.show_text)
-            self._raw_capture.start()
-
-            self._live_sync_wait_buffer(0)
-        except Exception as exc:
-            _sub_log.warning(f"_live_sync_prepare: failed ({exc}) — falling back to loopback mode")
-            self._live_sync_abort_to_loopback()
-
-    def _live_sync_abort_to_loopback(self):
-        """Cleans up a live-sync attempt that failed/timed out before the
-        switch-over completed (screen still frozen, raw capture running)
-        and falls back to normal (undelayed) loopback subtitles."""
-        ref = self._player_ref
-        try:
-            if ref is not None:
-                ref._ts_hide_freeze_frame()
-                ref.is_timeshifting = False
+                if not ref._ts_playback_url:raise RuntimeError("No recorder route")
+            self._caption_clock.begin()
         except Exception:
-            pass
-        try:
-            if self._raw_capture is not None:
-                self._raw_capture.stop()
-        except Exception:
-            pass
-        self._raw_capture = None
-        self._raw_epoch   = None
-        self._start_loopback_capture()
+            self._sync_clock_failed("Live buffer is unavailable for synchronized captions.")
 
-    def _live_sync_wait_buffer(self, attempt: int):
-        """Poll (non-blocking, via QTimer) until the timeshift buffer holds
-        at least _sync_delay seconds (the same window Whisper/translation
-        have already been working on since the freeze started), then
-        switch the player over. The screen stays frozen for the whole
-        wait — no live video is shown in between."""
-        ref = self._player_ref
-        if ref is None or self._mp is None or not self._is_live:
-            return   # channel changed / detached while we were waiting
-        try:
-            buf = ref.ts_recorder.get_buffered_seconds()
-        except Exception as exc:
-            _sub_log.warning(f"_live_sync_wait_buffer: {exc} — falling back to loopback")
-            self._live_sync_abort_to_loopback()
-            return
+    def _start_clock_capture(self,url):
+        self._raw_capture=RawAudioCaptureThread(url,self._audio_q)
+        self._raw_capture.error_occurred.connect(self._on_error)
+        self._raw_capture.start()
 
-        if buf >= self._sync_delay:
-            self._live_sync_switch_player(buf)
-            return
-        # سقف انتظار بر اساس زمان واقعی سپری‌شده از لحظه‌ی شروع فریز، نه
-        # تعداد attempt — چون _sync_delay می‌تونه تا ۳۰ ثانیه هم باشه
-        elapsed = (time.monotonic() - self._raw_epoch) if self._raw_epoch else 0.0
-        if elapsed > self._sync_delay + 8.0:
-            _sub_log.warning("_live_sync_wait_buffer: timed out waiting for buffer — falling back to loopback")
-            self._live_sync_abort_to_loopback()
-            return
-        QTimer.singleShot(100, lambda: self._live_sync_wait_buffer(attempt + 1))
+    def _sync_clock_failed(self,message):
+        self._stop_pipeline(return_live=False)
+        self._enabled=False
+        self._sync_toggle_ui()
+        if self._player_ref is not None:
+            self._player_ref.status_lbl.setText(str(message))
+        self.overlay.show_text(str(message))
 
-    def _live_sync_switch_player(self, buf: float):
-        """Unfreeze the screen into the delayed local buffer (the raw audio
-        capture — and therefore Whisper/translation — has already been
-        running since the freeze started, so the subtitle matching this
-        exact moment is either ready or arrives within milliseconds)."""
-        ref   = self._player_ref
-        delay = self._sync_delay
-        target = max(0.0, buf - delay)
-        try:
-            # _ts_open_buffer خودش overlay فریز رو، وقتی واقعاً پخش شروع
-            # شد، برمی‌داره (نه زودتر) — پس تصویر دقیقاً از همون لحظه‌ای که
-            # آماده‌ست جابه‌جا می‌شه، بدون پرش/لرزش دیداری.
-            ref._ts_open_buffer(target)
-            if hasattr(ref, "video_slider"):
-                ref.video_slider.setEnabled(True)
-        except Exception as exc:
-            _sub_log.warning(f"_live_sync_switch_player: could not switch to delayed buffer: {exc}")
-            self._live_sync_abort_to_loopback()
-            return
 
-        self._sync_active = True
-        self._start_drift_timer()
-        self._start_sync_watch_timer()
-        self.overlay.show_text(f"🔄 هماهنگ‌سازی زنده فعال شد ({delay:.0f} ثانیه تأخیر پخش)")
-        _sub_log.info("_start_ai_pipeline: all threads started successfully (live-sync)")
-
-    def _start_drift_timer(self):
-        if self._drift_timer is None:
-            self._drift_timer = QTimer(self)
-            self._drift_timer.timeout.connect(self._check_live_sync_drift)
-        self._drift_timer.start(int(_SUB_LIVE_SYNC_DRIFT_CHECK * 1000))
-
-    def _start_sync_watch_timer(self):
-        """
-        تایمر سریع (۱ ثانیه) — چون پلیر اصلی خودش یک edge-monitor داره که
-        وقتی فاصله‌ی پخش تأخیردار تا لبه‌ی زنده کمتر از _TS_SAFE_MARGIN
-        (پیش‌فرض ۳ ثانیه) بشه، خودکار و بدون اطلاع ما به پخش زنده برمی‌گرده
-        (return_to_live). قبلاً فقط هر _SUB_LIVE_SYNC_DRIFT_CHECK ثانیه چک
-        می‌کردیم که خیلی کند بود — در همون فاصله ممکن بود پلیر از حالت
-        delayed خارج بشه ولی زیرنویس هنوز با فرض «X ثانیه تأخیر داریم» با
-        تأخیر اشتباه نمایش داده بشه (دقیقاً همون چیزی که باعث «هنوز هماهنگ
-        نیست» می‌شد). این تایمر هر ۱ ثانیه چک می‌کند و به‌محض این‌که پلیر از
-        timeshift خارج شد، فوراً حالت sync را تمیز می‌بندد.
-        """
-        if self._sync_watch_timer is None:
-            self._sync_watch_timer = QTimer(self)
-            self._sync_watch_timer.timeout.connect(self._check_sync_alive)
-        self._sync_watch_timer.start(1000)
-
-    def _check_sync_alive(self):
-        ref = self._player_ref
-        if not self._sync_active:
-            if self._sync_watch_timer is not None:
-                self._sync_watch_timer.stop()
-            return
-        if ref is None or self._mp is None or not getattr(ref, "is_timeshifting", False):
-            self._live_sync_teardown(
-                "⚠️ پخش به زنده برگشت — هماهنگ‌سازی زیرنویس غیرفعال شد (بازگشت به حالت معمولی)"
-            )
-
-    def _live_sync_teardown(self, message: str = ""):
-        """
-        اگر sync mode به هر دلیلی (بازگشت خودکار edge-monitor به لبه‌ی زنده،
-        فشردن دکمه‌ی Live توسط کاربر، خطای بافر) از زیر پامون کنده شد، تمیز
-        به حالت loopback capture معمولی برمی‌گردیم — تا زیرنویس قطع نشه، فقط
-        دیگه sync نباشه — به‌جای این‌که با فرض غلط «هنوز delay داریم» با
-        offset اشتباه زیرنویس رو دیر نشون بدیم.
-        """
-        if not self._sync_active:
-            return
-        _sub_log.info(f"_live_sync_teardown: {message or 'sync mode ended'}")
-        self._sync_active = False
-        self._raw_epoch    = None
-        if self._drift_timer is not None:
-            try:
-                self._drift_timer.stop()
-            except Exception:
-                pass
-        if self._sync_watch_timer is not None:
-            try:
-                self._sync_watch_timer.stop()
-            except Exception:
-                pass
-        if self._raw_capture is not None:
-            try:
-                self._raw_capture.stop()
-            except Exception:
-                pass
-            self._raw_capture = None
-        # اگه pipeline هنوز فعاله و capture معمولی در حال اجرا نیست، سوییچ کن
-        # به loopback تا زیرنویس (بدون sync) ادامه پیدا کنه
-        if self._enabled and self._mp is not None and self._capture is None:
-            self._start_loopback_capture()
-        if message:
-            self.overlay.show_text(message)
-
-    def _check_live_sync_drift(self):
-        """هر _SUB_LIVE_SYNC_DRIFT_CHECK ثانیه چک می‌کند که فاصله‌ی واقعی
-        پخش تا لبه‌ی زنده هنوز نزدیک به _sync_delay هست یا نه (network
-        jitter می‌تواند این فاصله را کم/زیاد کند)؛ در صورت انحراف زیاد یک
-        seek کوچک برای اصلاح انجام می‌دهد — این کار پیشگیرانه است، طوری که
-        فاصله هیچ‌وقت آن‌قدر کم نشود که edge-monitor پلیر (با margin ۳
-        ثانیه‌ای‌اش) خودش را فعال کند."""
-        ref = self._player_ref
-        if ref is None or self._mp is None or not self._sync_active:
-            if self._drift_timer is not None:
-                self._drift_timer.stop()
-            return
-        if not getattr(ref, "is_timeshifting", False):
-            # پلیر از حالت delayed خارج شده — _check_sync_alive (هر ۱ ثانیه)
-            # معمولاً زودتر از این متوجه می‌شه، ولی برای اطمینان اینجا هم چک می‌کنیم
-            self._live_sync_teardown(
-                "⚠️ پخش به زنده برگشت — هماهنگ‌سازی زیرنویس غیرفعال شد (بازگشت به حالت معمولی)"
-            )
-            return
-        self._reseek_to_target_delay(source="drift-check")
-
-    def _reseek_to_target_delay(self, source: str = "manual", force: bool = False) -> bool:
-        """فاصله‌ی واقعی پخش تا لبه‌ی زنده را با self._sync_delay فعلی
-        هماهنگ می‌کند — با یک seek سبک روی همان buffer دلی که از قبل در
-        حال پخش است (بدون فریز مجدد صفحه یا ری‌استارت pipeline).
-
-        این متد هم توسط تایمر drift-check دوره‌ای (هر
-        _SUB_LIVE_SYNC_DRIFT_CHECK ثانیه) صدا زده می‌شود، و هم بلافاصله
-        وقتی _sync_delay عوض می‌شود (چه دستی، چه توسط auto-delay) — تا
-        دیگر لازم نباشد کل pipeline دوباره راه‌اندازی شود (که یعنی فریز
-        دوباره‌ی صفحه و از نو بافر گرفتن).
-
-        Returns True اگر seek واقعاً انجام شد.
-        """
-        ref = self._player_ref
-        if ref is None or self._mp is None or not self._sync_active:
-            return False
-        if not getattr(ref, "is_timeshifting", False):
-            # اگر این تابع از drift-timer صدا زده شده، تیرداون خودش را
-            # هندل می‌کند؛ برای بقیه‌ی caller ها فقط بی‌خیال می‌شویم.
-            if source == "drift-check":
-                if self._drift_timer is not None:
-                    self._drift_timer.stop()
-                self._live_sync_teardown(
-                    "⚠️ پخش به زنده برگشت — هماهنگ‌سازی زیرنویس غیرفعال شد (بازگشت به حالت معمولی)"
-                )
-            return False
-        try:
-            buf    = ref.ts_recorder.get_buffered_seconds()
-            cur_sec       = ref.timeshift_position_seconds()
-            actual_delay  = buf - cur_sec
-            drift         = actual_delay - self._sync_delay
-            if buf < self._sync_delay:
-                # هنوز بافر کافی برای delay جدید (که بزرگ‌تر از قبلیه)
-                # جمع نشده. اگه اینجا seek کنیم، max(0, buf-delay) صفر
-                # می‌شه و پخش یهو به همون ابتدای بافر (چند ثانیه قبل)
-                # می‌پره — در حالی که زمان‌بندی زیرنویس‌ها بر اساس delay
-                # بزرگ‌ترِ جدید محاسبه می‌شه؛ همین باعث به‌هم‌ریختگی کامل
-                # هماهنگی می‌شه. پس فعلاً seek نمی‌کنیم و می‌ذاریم بافر با
-                # سرعت طبیعی جمع بشه؛ به‌محض این‌که buf >= sync_delay شد،
-                # همین تابع (از تایمر drift-check) خودش seek درست را انجام
-                # می‌دهد.
-                _sub_log.info(
-                    f"_reseek_to_target_delay[{source}]: buffer not deep enough yet "
-                    f"({buf:.1f}s < target delay {self._sync_delay:.1f}s) — skipping seek, "
-                    f"will retry once buffered"
-                )
-                return False
-            if force or abs(drift) > _SUB_LIVE_SYNC_DRIFT_TOL:
-                target_ms = max(0, int((buf - self._sync_delay) * 1000))
-                _sub_log.info(
-                    f"_reseek_to_target_delay[{source}]: drift={drift:+.2f}s "
-                    f"(actual_delay={actual_delay:.2f}s) — re-seeking to {target_ms}ms "
-                    f"(lightweight, no pipeline restart)"
-                )
-                ref.timeshift_seek_to(target_ms / 1000.0)
-                return True
-        except Exception as exc:
-            _sub_log.debug(f"_reseek_to_target_delay[{source}]: {exc}")
-        return False
 
     def _start_hls_pipeline(self):
         """Fast HLS CC pipeline: WebVTT → translate → overlay."""
@@ -4791,15 +4543,12 @@ class HybridSubtitleSystem(QObject):
     # ── Slot callbacks ────────────────────────────────────────────────────────
 
     def _on_transcription(self, lang: str, text: str, offset_sec=None, duration_sec=None):
-        """Whisper result → translation queue."""
-        _sub_log.info(f"_on_transcription: [{lang}] {text[:60]!r}")
-        try:
-            self._trans_q.put(
-                (time.monotonic(), lang, text, offset_sec, duration_sec),
-                block=False
-            )
+        sender=self.sender()
+        if sender is not None and sender is not self._whisper:return
+        try:self._trans_q.put_nowait((time.monotonic(),lang,text,offset_sec,duration_sec))
         except queue.Full:
-            _sub_log.warning("_on_transcription: trans_q is full — dropped")
+            if self._sync_active:self._caption_clock.fail("Translation queue is overloaded.")
+
 
     def _on_hls_text(self, lang: str, text: str):
         """HLS CC text → translation queue (no live-sync offset — HLS CC is
@@ -4815,83 +4564,30 @@ class HybridSubtitleSystem(QObject):
             _sub_log.warning("_on_hls_text: trans_q is full — dropped")
 
     def _on_subtitle_ready(self, text: str, offset_sec=None, duration_sec=None):
-        """Final Persian subtitle → overlay (thread-safe via signal).
-
-        In normal mode (offset_sec is None) this shows the subtitle
-        immediately, same as before. In live-sync mode, offset_sec is the
-        number of seconds (relative to when RawAudioCaptureThread started)
-        at which the matching speech was captured; we schedule display for
-        the moment the (delayed) on-screen playback reaches that same
-        point, so the subtitle appears in sync with the speaker instead of
-        as soon as translation finishes. duration_sec (when known) is how
-        long that speech segment itself lasted — we use it to clear the
-        subtitle right as the segment ends, instead of leaving stale text
-        on screen until the next one happens to arrive.
-        """
-        _sub_log.info(f"Subtitle Render: {text[:60]!r}")
-        if offset_sec is None or self._raw_epoch is None or not self._sync_active:
-            self._subtitle_gen += 1
-            gen = self._subtitle_gen
-            self._displayed_gen = gen
+        sender=self.sender()
+        if sender is not None and sender is not self._transl:return
+        if not self._enabled:return
+        if offset_sec is not None and self._sync_active:
+            self._caption_clock.add(text,offset_sec,duration_sec)
+        elif text:
             self._subtitle_signal.emit(text)
-            return
-        # واقعی‌سازی auto-detect: قبل از هر چیز، latency واقعی end-to-end
-        # پایپ‌لاین رو ثبت کن (ممکنه _sync_delay رو خودکار تنظیم کنه)
-        self._record_pipeline_latency(offset_sec)
-        # نکته‌ی مهم: به‌جای فرض کردن که تصویر همین الان دقیقاً
-        # self._sync_delay ثانیه عقبه، مستقیماً موقعیت واقعیِ پخش رو از
-        # پلیر می‌خونیم و حساب می‌کنیم چقدر دیگه طول می‌کشه تا پخش به
-        # همین «offset_sec» برسه. این‌طوری حتی اگه بافر هنوز به‌اندازه‌ی
-        # delay هدف پر نشده باشه (و seekِ اخیر رد/clamp شده باشه) یا
-        # auto-delay تازه sync_delay رو عوض کرده باشه، زمان‌بندی زیرنویس
-        # همیشه با چیزی که *واقعاً* روی صفحه‌ست هماهنگ می‌مونه — نه با یک
-        # delay آرمانی که هنوز محقق نشده.
-        delay_s = None
-        ref = self._player_ref
-        try:
-            if ref is not None and self._mp is not None:
-                raw_request = getattr(self, "_raw_buffer_request", None)
-                if raw_request is not None and raw_request.start is not None:
-                    delay_s = raw_request.start + offset_sec - ref._ts_playback_absolute()
-        except Exception as exc:
-            _sub_log.debug(f"_on_subtitle_ready: live-position read failed ({exc})")
-        if delay_s is None:
-            # fallback ایمنی (پلیر در دسترس نبود) — همون فرمول قبلی بر
-            # اساس sync_delay هدف
-            target_mono = self._raw_epoch + offset_sec + self._sync_delay
-            delay_s = target_mono - time.monotonic()
 
-        self._subtitle_gen += 1
-        gen = self._subtitle_gen
 
-        def _do_show(t=text, g=gen):
-            self._displayed_gen = g
-            self._subtitle_signal.emit(t)
-
-        def _do_hide(g=gen):
-            # فقط اگه هنوز همین زیرنویس روی صفحه‌ست پاکش کن — اگه یکی
-            # جدیدتر جایگزینش شده، دست نمی‌زنیم.
-            if self._displayed_gen == g:
-                self.overlay.clear_text()
-
-        # اگر خیلی دیر شده (drift زیاد/پردازش کند) یا منفی است، همین الان نشون بده
-        if delay_s <= 0.03:
-            _do_show()
+    def _on_error(self,msg: str):
+        sender=self.sender()
+        if sender is not None and sender not in (self._whisper,self._transl,self._capture,self._raw_capture,self._hls):return
+        _sub_log.error("SubtitleSystem error: %s",msg)
+        if self._sync_active:
+            self._caption_clock.fail(str(msg))
         else:
-            # سقف امنیتی — اگر چیزی خیلی غیرعادی شد، بیش از حد معطل نکن
-            delay_s = min(delay_s, self._sync_delay + 5.0)
-            QTimer.singleShot(int(delay_s * 1000), _do_show)
+            self.overlay.show_text(str(msg))
 
-        # زمان‌بندی پاک‌سازی دقیقاً در لحظه‌ای که همین بخش گفتار تموم
-        # می‌شه — تا زیرنویس قبلی روی صحبت/سکوت بعدی نمونه و به‌محض آماده
-        # شدن ترجمه‌ی بعدی، جاش سریع باز باشه.
-        if duration_sec and duration_sec > 0:
-            hide_delay_s = max(0.0, delay_s) + duration_sec
-            QTimer.singleShot(int(hide_delay_s * 1000), _do_hide)
 
-    def _on_error(self, msg: str):
-        _sub_log.error(f"SubtitleSystem error: {msg}")
-        self.overlay.show_text(f"⚠️ {msg}")
+    def _on_worker_status(self,msg):
+        if self.sender() not in (None,self._whisper,self._capture,self._raw_capture):return
+        if not self._sync_active or self._caption_clock.state!="playing":
+            self.overlay.show_text(msg)
+
 
     def _try_auto_spu(self):
         """Attempt to auto-enable VLC's native SPU track."""
@@ -5019,14 +4715,10 @@ class HybridSubtitleSystem(QObject):
         return self._stt_engine
 
     def _new_stt_thread(self):
-        """
-        فکتوری thread زیرنویس زنده بر اساس موتور فعلی — تا منطق ساخت
-        WhisperThread/SeamlessThread فقط یک‌جا نوشته شده باشد و همزمان
-        توسط _start_ai_pipeline و set_stt_engine (hot-swap) استفاده شود.
-        """
-        if self._stt_engine == "seamless":
-            return SeamlessThread(self._audio_q, target_lang=self._translation_target)
+        if self._stt_engine=="seamless" and self._translation_enabled and self._translation_target in _SEAMLESS_LANG_MAP and not (self._is_live and self._live_sync_enabled):
+            return SeamlessThread(self._audio_q,target_lang=self._translation_target)
         return WhisperThread(self._audio_q)
+
 
     def _prewarm_current_engine(self):
         if self._stt_engine == "seamless":
@@ -5035,49 +4727,12 @@ class HybridSubtitleSystem(QObject):
             _prewarm_whisper_model()
 
     def set_stt_engine(self, engine: str):
-        """
-        Switch the active STT engine (whisper|seamless) and persist the
-        choice immediately. If the subtitle pipeline is running, performs a
-        hot-swap:
-          - Stops the current STT thread only (capture/translation untouched).
-          - Drains the audio queue to clear stale audio.
-          - Starts the new STT thread immediately.
-          - Video playback and Time Shift buffer are NOT interrupted.
-        """
-        if engine not in _SUB_STT_ENGINE_OPTIONS:
-            _sub_log.warning(f"set_stt_engine: unknown {engine!r}")
-            return
-        if engine == self._stt_engine:
-            return
-        _sub_log.info(f"set_stt_engine: {self._stt_engine!r} → {engine!r}")
-        self._stt_engine = engine
+        if engine not in _SUB_STT_ENGINE_OPTIONS or engine==self._stt_engine:return
+        self._stt_engine=engine
         self._save_engine_pref()
         self._prewarm_current_engine()
-        if not (self._enabled and self._mp):
-            return
-        # ─ Hot-swap STT stage
-        _sub_log.info("set_stt_engine: hot-swapping STT stage")
-        old_stt = self._whisper
-        if old_stt is not None:
-            try:
-                old_stt.stop()
-            except Exception as _exc:
-                _sub_log.warning(f"set_stt_engine stop: {_exc}")
-        self._whisper = None
-        while not self._audio_q.empty():
-            try:
-                self._audio_q.get_nowait()
-            except queue.Empty:
-                break
-        self._whisper = self._new_stt_thread()
-        self._whisper.error_occurred.connect(self._on_error)
-        self._whisper.status_changed.connect(self.overlay.show_text)
-        self._whisper.transcription_ready.connect(self._on_transcription)
-        self._whisper.start()
-        if self._transl:
-            self._transl.set_translation_enabled(self._translation_enabled)
-        _label = "Seamless-M4T" if engine == "seamless" else "Whisper"
-        self.overlay.show_text(f"🔄 موتور STT: {_label}")
+        if self._enabled and self._mp:self._start_pipeline()
+
 
     
 
@@ -5112,25 +4767,11 @@ class HybridSubtitleSystem(QObject):
         return self._trans_engine
 
     def set_trans_engine(self, engine: str):
-        """
-        تغییر موتور ترجمه و ذخیره روی دیسک.
-        اگه pipeline در حال اجرا باشه، بلافاصله hot-swap می‌کنه — بدون restart.
-        """
-        if engine not in _SUB_TRANS_ENGINE_OPTIONS:
-            _sub_log.warning(f"set_trans_engine: unknown {engine!r}")
-            return
-        if engine == self._trans_engine:
-            return
-        _sub_log.info(f"set_trans_engine: {self._trans_engine!r} → {engine!r}")
-        self._trans_engine = engine
+        if engine not in _SUB_TRANS_ENGINE_OPTIONS or engine==self._trans_engine:return
+        self._trans_engine=engine
         self._save_trans_engine_pref()
-        # hot-swap بدون restart
-        if self._transl:
-            self._transl.set_trans_engine(engine)
-        labels = {"auto": "خودکار (NLLB→Argos→Google)",
-                  "nllb": "NLLB-200", "argos": "ArgosTranslate",
-                  "google": "Google Translate"}
-        self.overlay.show_text(f"🌐 موتور ترجمه: {labels.get(engine, engine)}", duration=2.5)
+        if self._enabled and self._mp:self._start_pipeline()
+
 
     def set_live_sync_enabled(self, v: bool):
         """
@@ -5155,24 +4796,13 @@ class HybridSubtitleSystem(QObject):
         return self._sync_delay
 
     def set_live_sync_delay(self, seconds: float):
-        try:
-            seconds = float(seconds)
-        except (TypeError, ValueError):
-            return
-        seconds = max(2.0, min(seconds, 30.0))
-        if seconds == self._sync_delay:
-            return
-        self._sync_delay = seconds
+        try:seconds=max(2.,min(float(seconds),30.))
+        except (TypeError,ValueError):return
+        if seconds==self._sync_delay:return
+        self._sync_delay=seconds
         self._save_live_sync_pref()
-        _sub_log.info(f"Live-sync delay set to {seconds:.1f}s")
-        if self._enabled and self._mp and self._is_live:
-            if self._sync_active:
-                # sync از قبل فعاله — دیگه لازم نیست کل pipeline (فریز +
-                # بافر از نو) دوباره راه بیفته؛ فقط با یک seek سبک روی
-                # همون buffer، فاصله رو با delay جدید هماهنگ می‌کنیم.
-                self._reseek_to_target_delay(source="manual-delay-change", force=True)
-            else:
-                self._start_pipeline()
+        if self._enabled and self._mp and self._is_live and self._live_sync_enabled:self._start_pipeline()
+
 
     def get_auto_delay_enabled(self) -> bool:
         """آیا تشخیص خودکار تأخیر (بر اساس latency واقعی pipeline) فعال است؟"""
@@ -5186,69 +4816,6 @@ class HybridSubtitleSystem(QObject):
         self._latency_samples.clear()
         self._save_live_sync_pref()
         _sub_log.info(f"Auto-detect subtitle delay {'enabled' if v else 'disabled'}")
-
-    def _record_pipeline_latency(self, offset_sec: float):
-        """
-        Called from _on_subtitle_ready whenever we have a real offset_sec —
-        i.e. we know exactly how long it took the pipeline (capture → VAD/
-        Whisper → translation) to turn a moment of speech into a
-        displayable subtitle. Feeds a rolling window that
-        _maybe_auto_adjust_delay() uses to keep _sync_delay just ahead of
-        what the pipeline actually needs.
-        """
-        if self._raw_epoch is None:
-            return
-        latency = time.monotonic() - (self._raw_epoch + offset_sec)
-        if latency <= 0 or latency > 60:
-            return  # پرت (clock skew/اولین نمونه‌ها) — نادیده بگیر
-        self._latency_samples.append(latency)
-        self._maybe_auto_adjust_delay()
-
-    def _maybe_auto_adjust_delay(self):
-        """اگر auto-detect فعال باشه و نمونه‌ی کافی جمع شده باشه، delay رو
-        بر اساس بدترین (worst-case) latency اخیر + حاشیه‌ی امن تنظیم کن."""
-        if not self._auto_delay_enabled:
-            return
-        n = len(self._latency_samples)
-        if n < 5:
-            return  # هنوز داده کافی برای تصمیم مطمئن نداریم
-        worst  = max(self._latency_samples)
-        target = worst + self._auto_delay_margin
-        target = max(2.0, min(round(target, 1), 30.0))
-        # فقط وقتی تغییر واقعاً معنی‌دار باشه (>0.5s) به‌روزرسانی کن تا با
-        # هر نوسان کوچیک، بافر/seek دوباره جا‌به‌جا نشه
-        if abs(target - self._sync_delay) < 0.5:
-            return
-        # محدود کردن اندازه‌ی هر گام: حتی اگه target واقعی خیلی با
-        # sync_delay فعلی فاصله داشته باشه (مثلاً یه تغییر بزرگ دستی یا
-        # نوسان اولیه‌ی latency)، یک‌باره به اون نمی‌پریم — حداکثر
-        # _SUB_LIVE_SYNC_MAX_STEP ثانیه در هر adjustment جابه‌جا می‌شیم؛
-        # این‌طوری seekِ متناظرش هم همیشه کوچیک و نامحسوس می‌مونه، نه یک
-        # پرش بزرگ که حس «به‌هم‌ریختن هماهنگی» بده. اگه فاصله بیشتر
-        # باشه، همین تابع در adjustment بعدی (با نمونه‌های جدید) دوباره
-        # یک گام دیگه جلو می‌ره تا کامل به target برسه.
-        step = max(-_SUB_LIVE_SYNC_MAX_STEP, min(_SUB_LIVE_SYNC_MAX_STEP, target - self._sync_delay))
-        new_delay = round(self._sync_delay + step, 1)
-        if abs(new_delay - self._sync_delay) < 0.05:
-            return
-        _sub_log.info(
-            f"Auto-delay: measured worst latency={worst:.2f}s over {n} samples "
-            f"→ target={target:.1f}s, stepping sync_delay {self._sync_delay:.1f}s → {new_delay:.1f}s"
-        )
-        self._sync_delay = new_delay
-        self._save_live_sync_pref()
-        if self._enabled and self._mp and self._is_live:
-            if self._sync_active:
-                # نکته‌ی کلیدی: قبلاً اینجا _start_pipeline() صدا زده
-                # می‌شد که یعنی فریز مجدد صفحه + از نو بافر گرفتن — دقیقاً
-                # همون چیزی که چند ثانیه بعد از شروع، پخش هماهنگ رو
-                # به‌هم می‌ریخت. حالا به‌جاش فقط یک seek سبک روی buffer
-                # موجود انجام می‌دیم (همون مکانیزم drift-corrector).
-                self._reseek_to_target_delay(source="auto-delay-adjust", force=True)
-            else:
-                self._start_pipeline()
-
-    # ── UI factory methods (same API as before) ───────────────────────────────
 
     def make_toggle_button(self, parent: Optional[QWidget] = None) -> QPushButton:
         """Create a CC toggle button. All instances stay in sync."""
@@ -5569,15 +5136,22 @@ class SubtitleSettingsDialog(QDialog):
         lang_row.addWidget(QLabel("زبان مقصد:"))
         self._combo_lang = QComboBox()
         cur_lang = hybrid_sub.get_translation_target()
-        for label, code in _LANG_OPTIONS:
-            self._combo_lang.addItem(label, code)
+        for code in hybrid_sub.get_translation_languages():
+            self._combo_lang.addItem(tv_caption_sync.language_label(code),code)
         for i in range(self._combo_lang.count()):
             if self._combo_lang.itemData(i) == cur_lang:
                 self._combo_lang.setCurrentIndex(i)
                 break
         lang_row.addWidget(self._combo_lang, 1)
         tg.addLayout(lang_row)
-
+        manage_lang=QPushButton("مدیریت زبان‌های ترجمه")
+        manage_lang.setIcon(_tv_ui.icon("language"))
+        def edit_languages():
+            if tv_caption_sync.LanguageEditor(hybrid_sub,_tv_ui,self).exec():
+                tv_caption_sync.populate_combo(self._combo_lang,hybrid_sub)
+        manage_lang.clicked.connect(edit_languages)
+        tg.addWidget(manage_lang)
+        tg.addWidget(tv_mt_model.model_panel(_tv_ui,USER_DATA_DIR))
         root.addWidget(trans_grp)
 
         # ── Translation Engine selector ───────────────────────────────────────
@@ -5617,7 +5191,7 @@ class SubtitleSettingsDialog(QDialog):
 
 
         # ── Live Sync (delayed-buffer dual-architecture) ─────────────────────────
-        sync_grp = QGroupBox("هماهنگ‌سازی زنده (تجربی)")
+        sync_grp = QGroupBox("هماهنگ‌سازی بر اساس زمان واقعی گفتار")
         sg = QVBoxLayout(sync_grp)
         sg.setSpacing(6)
 
@@ -5665,10 +5239,9 @@ class SubtitleSettingsDialog(QDialog):
         sg.addWidget(_delay_note)
 
         sync_note = _tv_ui.TVLabel(
-            "⚠️ این حالت یک اتصال دوم و مستقل به لینک زنده باز می‌کند (علاوه بر "
-            "اتصال ضبط بافر). در پنل‌های IPTV اشتراکی که فقط یک اتصال هم‌زمان "
-            "مجاز است، ممکن است باعث قطعی/فریز شود — فقط در صورت اطمینان از "
-            "پشتیبانی چند اتصال هم‌زمان فعال کنید."
+            "صدا و تصویر از همان بافر مشترک دریافت می‌شوند؛ اتصال دوم به شبکه باز نمی‌شود. "
+            "برای آماده شدن ترجمه، پخش به اندازهٔ لازم عقب می‌افتد. اگر پردازش عقب بماند، "
+            "پخش موقتاً منتظر می‌ماند تا متن اشتباه یا دیرهنگام نمایش داده نشود."
         )
         sync_note.setWordWrap(True)
         sync_note.setStyleSheet("color:rgba(160,110,10,230);font-size:10px;")
@@ -5979,7 +5552,8 @@ class SubtitleSettingsDialog(QDialog):
     def _on_cancel(self):
         self._hybrid.set_style(self._orig_style)
         self._hybrid.set_translation_enabled(self._orig_trans)
-        self._hybrid.set_translation_target(self._orig_lang)
+        if self._orig_lang in self._hybrid.get_translation_languages():
+            self._hybrid.set_translation_target(self._orig_lang)
         self._hybrid.set_trans_engine(self._orig_trans_engine)
         self._hybrid.set_stt_engine(self._orig_stt_engine)
         self._hybrid.overlay.clear_text()
@@ -6352,7 +5926,7 @@ USER_DATA_DIR = os.path.join(_APPDATA, 'SmartIPTV')
 os.makedirs(USER_DATA_DIR, exist_ok=True)
 
 # نسخه‌ی برنامه — همین‌جا برای هر ریلیز جدید به‌روزرسانی شود
-APP_VERSION    = "1.5.1"
+APP_VERSION    = "1.6.0"
 APP_BUILD_DATE = "2026-12-04"
 
 
@@ -14790,6 +14364,13 @@ class FullSettingsWindow(QDialog):
         lay.setContentsMargins(28, 24, 28, 24)
         lay.setSpacing(14)
         lay.addWidget(self._section_label(tr("live_subtitle_settings")))
+        hybrid=getattr(getattr(self.player,"_fs_win",None),"_hybrid_sub",None)
+        if hybrid is not None:
+            manage=QPushButton("مدیریت زبان‌های ترجمه / Caption languages")
+            manage.setIcon(_tv_ui.icon("language"))
+            manage.clicked.connect(lambda:tv_caption_sync.LanguageEditor(hybrid,_tv_ui,self).exec())
+            lay.addWidget(manage)
+            lay.addWidget(tv_mt_model.model_panel(_tv_ui,USER_DATA_DIR))
         lay.addWidget(self._desc(
             "موتور تشخیص گفتار Whisper که برای زیرنویس "
             "هوشمند زنده استفاده می‌شود را مدیریت کنید. برای تنظیمات "
@@ -17161,6 +16742,9 @@ from timeshift_player import TimeShiftPlaybackMixin
 import tv_taskbar
 import tv_browser
 import tv_pointer
+import tv_quality
+import tv_caption_sync
+import tv_mt_model
 
 
 class TimeShiftRecorder(SegmentedTimeShiftRecorder):
@@ -24521,7 +24105,8 @@ class _FullscreenVideoWindow(QWidget):
         self.setCursor(Qt.CursorShape.BlankCursor)
 
     # ── پخش ──────────────────────────────────────────────────────────────────
-    def play(self, media_player, vlc_instance, url: str, volume: int = 100, ch_info: dict = None):
+    def play(self, media_player, vlc_instance, url: str, volume: int = 100, ch_info: dict = None, preserve_window=False):
+        stay_windowed=bool(preserve_window and self.isVisible() and not self._is_effectively_fullscreen())
         # VLC stop/set_media/play can block on a stalled IPTV connection. Run
         # those native calls serially in a worker so a channel change never
         # blocks Qt's UI thread. Generation checks make rapid channel changes
@@ -24606,11 +24191,13 @@ class _FullscreenVideoWindow(QWidget):
         # کوچک/عجیب می‌ماند یا اصلاً تغییری نمی‌کرد.
         if self._pre_fs_geom is None and self._last_normal_geom is None:
             self._pre_fs_geom = self._default_normal_geom()
-        self._fs_state = True   # ── ردیابی صریح حالت — نه فقط اتکا به geometry
+        self._fs_state = not stay_windowed
         if not self.isVisible() and self._player_ref is not None:
             self._player_ref._remember_playback_origin()
         self._back_button.update_destination()
-        self.showFullScreen(); self.raise_(); self.activateWindow()
+        if stay_windowed:self.showNormal()
+        else:self.showFullScreen()
+        self.raise_();self.activateWindow()
         self._tv_back_reveal.reveal()
         QTimer.singleShot(100, self._video.setFocus)
         # init control bar — هر دو نسخه (تمام‌صفحه و نیم‌صفحه) هم‌زمان با
@@ -31491,8 +31078,17 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
     def _quit_app(self):
         """Quit and restore desktop state."""
         if hasattr(self, "_taskbar_policy"): self._taskbar_policy.close()
+        if hasattr(self,"_tv_quality"):self._tv_quality.close()
         _win_taskbar_show()   # اطمینان از نمایش taskbar قبل از بسته شدن
-        self.save_resume_position(); self.save_ui_state(); self._ts_stop()
+        self.save_resume_position(); self.save_ui_state()
+        hybrid=getattr(getattr(self,'_fs_win',None),'_hybrid_sub',None)
+        if hybrid is not None:hybrid.detach()
+        self._ts_stop()
+        if hybrid is not None:
+            for worker in list(hybrid._retired_workers):
+                try:
+                    if worker.isRunning():worker.wait(3000)
+                except RuntimeError:pass
         if self.is_recording: self.stop_recording()
 
         # ── توقف fetch thread (بارگذاری پلی‌لیست) ─────────────────────────────
@@ -32982,7 +32578,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             if "Series" in self.tabs.tabText(i): self.tabs.setCurrentIndex(i); break
         self.render_list("series")
 
-    def play_index(self, index, _skip_resume_save=False):
+    def play_index(self, index, _skip_resume_save=False, _quality_change=False):
         if not (0<=index<len(self.current_items)): return
         # ریست شمارنده reconnect هنگام تغییر کانال
         self._reconnect_count = 0; self._last_reconnect_time = 0.0; self._reconnect_pending = False
@@ -32995,6 +32591,9 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         self.current_index = index
         ch = self.current_items[index]
         self.current_playing_channel = ch
+        if not hasattr(self,'_tv_quality'):
+            self._tv_quality=tv_quality.QualityController(self,get_active_proxy_url)
+        actual_url=self._tv_quality.route(ch) if ch.get('type','live')=='live' else ch['url']
 
         # ── بارگذاری موقعیت Save‌شده برای VOD/Series ─────────────────────────
         saved_ms = self.config_data.get("resume_data", {}).get(ch.get("url", ""), -1)
@@ -33009,8 +32608,11 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             self.watch_stats.start_tracking(ch.get("url",""), ch.get("name",""))
         except Exception: pass
 
-        try: self._start_ts_if_live(ch)
-        except Exception: pass
+        try:
+            route=dict(ch,url=actual_url)
+            if actual_url!=ch["url"]:route["_quality_pinned"]=True
+            self._start_ts_if_live(route)
+        except Exception:pass
 
         try:
             self.btn_play.setText("⏸")
@@ -33024,9 +32626,10 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             self._fs_win.play(
                 media_player=self.media_player,
                 vlc_instance=self.instance,
-                url=getattr(self, "_ts_playback_url", "") or ch["url"],
+                url=getattr(self, "_ts_playback_url", "") or actual_url,
                 volume=self.volume,
                 ch_info=ch,
+                preserve_window=_quality_change,
             )
             # Hide the background only after the player has successfully
             # created and started its media.  Hiding it before play() leaves
@@ -33231,7 +32834,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
 
         QTimer.singleShot(0, _finish_rebuild)
 
-    def play_channel_direct(self, ch: dict):
+    def play_channel_direct(self, ch: dict, _quality_change=False):
         """پخش مستقیم یک کانال به‌عنوان ویدیوی اصلی، حتی اگر در current_items
         نباشد — برای جابه‌جایی PiP ↔ ویدیوی اصلی."""
         if not ch or not ch.get("url"):
@@ -33239,8 +32842,9 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         self._reconnect_count = 0; self._last_reconnect_time = 0.0; self._reconnect_pending = False
         self._reconnect_session = getattr(self, "_reconnect_session", 0) + 1
 
-        try: self.save_resume_position()
-        except Exception: pass
+        if not _quality_change:
+            try: self.save_resume_position()
+            except Exception: pass
 
         idx = None
         try:
@@ -33251,6 +32855,8 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         if idx is not None:
             self.current_index = idx
         self.current_playing_channel = ch
+        if not hasattr(self,'_tv_quality'):self._tv_quality=tv_quality.QualityController(self,get_active_proxy_url)
+        actual_url=self._tv_quality.route(ch) if ch.get('type','live')=='live' else ch['url']
 
         saved_ms = self.config_data.get("resume_data", {}).get(ch.get("url", ""), -1)
         if saved_ms and saved_ms > 15000 and ch.get("type") in ("vod", "episode", "series"):
@@ -33263,8 +32869,11 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             self.watch_stats.start_tracking(ch.get("url",""), ch.get("name",""))
         except Exception: pass
 
-        try: self._start_ts_if_live(ch)
-        except Exception: pass
+        try:
+            route=dict(ch,url=actual_url)
+            if actual_url!=ch["url"]:route["_quality_pinned"]=True
+            self._start_ts_if_live(route)
+        except Exception:pass
 
         try:
             self.btn_play.setText("⏸")
@@ -33282,9 +32891,10 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             self._fs_win.play(
                 media_player=self.media_player,
                 vlc_instance=self.instance,
-                url=getattr(self, "_ts_playback_url", "") or ch["url"],
+                url=getattr(self, "_ts_playback_url", "") or actual_url,
                 volume=self.volume,
                 ch_info=ch,
+                preserve_window=_quality_change,
             )
         except Exception as e:
             self.status_lbl.setText(f"❌ خطا در پخش: {e}")
