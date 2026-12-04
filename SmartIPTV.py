@@ -6352,7 +6352,7 @@ USER_DATA_DIR = os.path.join(_APPDATA, 'SmartIPTV')
 os.makedirs(USER_DATA_DIR, exist_ok=True)
 
 # نسخه‌ی برنامه — همین‌جا برای هر ریلیز جدید به‌روزرسانی شود
-APP_VERSION    = "1.5.0"
+APP_VERSION    = "1.5.1"
 APP_BUILD_DATE = "2026-12-04"
 
 
@@ -17160,6 +17160,7 @@ from timeshift import SegmentedTimeShiftRecorder
 from timeshift_player import TimeShiftPlaybackMixin
 import tv_taskbar
 import tv_browser
+import tv_pointer
 
 
 class TimeShiftRecorder(SegmentedTimeShiftRecorder):
@@ -17961,9 +17962,8 @@ class _WinControlPill(QWidget):
                 # Snap هنگام کشیدن به لبه/گوشه‌ی صفحه) — دقیقاً همون منطقی
                 # که برای درگ بدنه‌ی پنجره استفاده شده ────────────────────
                 wh = par.windowHandle() if hasattr(par, 'windowHandle') else None
-                if wh is not None and hasattr(wh, "startSystemMove"):
+                if wh is not None and hasattr(wh, "startSystemMove") and wh.startSystemMove():
                     self._drag_pos = None
-                    wh.startSystemMove()
                 else:
                     par.move(e.globalPosition().toPoint() - self._drag_pos)
             e.accept(); return
@@ -23089,7 +23089,8 @@ class _FloatingControlBar(QWidget):
                 stats = counters
         except (AttributeError, OSError, RuntimeError):
             pass
-        self._tv_signal.history.observe((self._ch.get("url"), _mrl_s), stats, _time.monotonic())
+        from tv_transport import observe_dock_signal
+        observe_dock_signal(self,(self._ch.get("url"), _mrl_s),stats,_time.monotonic())
         history = self._tv_signal.history
         _got = stats is not None
         _read_bytes = max(getattr(stats, "read_bytes", 0), getattr(stats, "demux_read_bytes", 0))
@@ -24290,6 +24291,15 @@ class _FullscreenVideoWindow(QWidget):
         self._back_button = _PlaybackBackButton(self, player_ref, self.stop)
         self._back_button.setAttribute(Qt.WidgetAttribute.WA_NativeWindow)
         self._back_button.move(16, 16)
+        self._move_handle=QLabel("Move window", self)
+        self._move_handle.setAttribute(Qt.WidgetAttribute.WA_NativeWindow,True)
+        self._move_handle.setFixedSize(134,36)
+        self._move_handle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._move_handle.setCursor(Qt.CursorShape.SizeAllCursor)
+        self._move_handle.setStyleSheet("QLabel{background:#172542;color:#dce7ff;border:1px solid #637da9;border-radius:10px;font-weight:600;}")
+        self._move_handle.setText(_tv_ui.lang_text(player_ref,"Move window","جابجایی پنجره") if player_ref is not None else "Move window")
+        tv_pointer.install_drag(self._move_handle,self,allow_restore=False)
+        tv_pointer.install_back_reveal(self,self._back_button,self._move_handle)
 
         # ── HUD گوشه راست (حجم audio و ابعاد) ────────────────────────────────
         self._hud = HUDOverlay(self)
@@ -24601,8 +24611,7 @@ class _FullscreenVideoWindow(QWidget):
             self._player_ref._remember_playback_origin()
         self._back_button.update_destination()
         self.showFullScreen(); self.raise_(); self.activateWindow()
-        self._back_button.show()
-        self._back_button.raise_()
+        self._tv_back_reveal.reveal()
         QTimer.singleShot(100, self._video.setFocus)
         # init control bar — هر دو نسخه (تمام‌صفحه و نیم‌صفحه) هم‌زمان با
         # اطلاعات کانال به‌روزرسانی می‌شوند تا اگر کاربر بین حالت‌ها سوییچ
@@ -24739,7 +24748,7 @@ class _FullscreenVideoWindow(QWidget):
         if mp is not None:
             self._vlc_stop_event = stop_event
         self._ctrl.hide()
-        self._back_button.hide()
+        self._tv_back_reveal.hide()
         self._qsearch.hide()
         ref = self._player_ref
         if ref is not None and ref.osd_menu.isVisible():
@@ -24906,10 +24915,9 @@ class _FullscreenVideoWindow(QWidget):
                 # چیزی که با self.move() دستی (روش قبلی) اصلاً رخ نمی‌داد چون
                 # ویندوز اصلاً از این جابه‌جایی خبردار نمی‌شد.
                 wh = self.windowHandle()
-                if wh is not None and hasattr(wh, "startSystemMove"):
+                if wh is not None and hasattr(wh, "startSystemMove") and wh.startSystemMove():
                     self._drag_pos = None
                     self._drag_start_global = None
-                    wh.startSystemMove()
                 else:
                     self.move(gpos - self._drag_pos)  # Fallback دستی
             return
@@ -29500,6 +29508,8 @@ class MiniPlayerWindow(QWidget):
           btn_x.clicked.connect(self._on_close)
           hl.addWidget(btn_x)
           root.addWidget(hdr)
+          tv_pointer.install_drag(hdr,self,allow_restore=False)
+          tv_pointer.install_back_reveal(self,self._back_button)
 
           # ویجت ویدیو
           self._video = QWidget()

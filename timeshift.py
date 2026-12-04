@@ -94,6 +94,8 @@ class _Session:
         self.clients = set()
         self.last_progress = time.monotonic()
         self.total_bytes = 0
+        self.completed_bytes = 0
+        self.captured_bytes = 0
         self.tcp_servers = []
 
     def window(self):
@@ -306,6 +308,13 @@ class SegmentedTimeShiftRecorder:
 
     def file_size(self):
         return self.window().bytes
+
+    def traffic_snapshot(self):
+        """Monotonic captured TS bytes, not total NIC speed or loopback replay."""
+        session = self._session
+        if session is None: return None
+        with session.condition:
+            return session.token, session.captured_bytes
 
     def get_buffered_seconds(self):
         return self.window().duration
@@ -569,6 +578,8 @@ class SegmentedTimeShiftRecorder:
                     if size <= 0:
                         continue
                     session.segments.append(Segment(number, path, start, end, size))
+                    session.completed_bytes += size
+                    session.captured_bytes = max(session.captured_bytes, session.completed_bytes)
                     session.last_number = number
                     session.last_progress = time.monotonic()
                 except (ValueError, OSError):
@@ -607,6 +618,11 @@ class SegmentedTimeShiftRecorder:
                 except OSError:
                     continue
             physical = sum(sizes.values())
+            # The completed total never decreases when the retention window evicts.
+            # Include bytes already written to the current unfinished TS segment.
+            active = sum(size for path,size in sizes.items()
+                         if int(path.stem.removeprefix('part-')) > session.last_number)
+            session.captured_bytes = max(session.captured_bytes, session.completed_bytes + active)
             while physical > self.max_bytes and len(session.segments) > 1:
                 oldest = session.segments.pop(0)
                 try:

@@ -338,6 +338,9 @@ def apply_home(home, history, request_image, guide, recordings):
         home._tv_keys.watch(btn);hl.addWidget(btn);btn.show()
     home._btn_home_vpn.setParent(header);hl.insertWidget(hl.count()-3,home._btn_home_vpn);home._btn_home_vpn.show()
     old_layout.addWidget(header)
+    from tv_pointer import install_drag
+    home._tv_header=header
+    install_drag(header,p)
     # These are kept directly under _fg: original search overlay geometry depends on that.
     for row in (home._search_bar_row,home._history_row):
         row.setParent(home._fg);old_layout.addWidget(row);row.hide()
@@ -1093,6 +1096,8 @@ def apply_library(player,central,guide,all_category="ALL",favorite_category="Fav
         for b,key in ((bar.btn_vpn,"shield"),(bar.btn_min,"minimize"),(bar.btn_max,"maximize"),(bar.btn_close,"close")):
             b.setStyleSheet(BTN);b.setFixedSize(39,36);lay.addWidget(b);b.show()
             if key!="shield":b.setIcon(icon(key));b.setIconSize(QSize(20,20));b.setText("")
+    from tv_pointer import install_drag
+    install_drag(bar,p)
     mv=central.layout()
     fav=p._fav_strips.get("live",{}).get("outer")
     if fav:mv.removeWidget(fav)
