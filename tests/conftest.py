@@ -13,6 +13,19 @@ except ImportError:
     pass
 
 
+def pytest_sessionstart(session):
+    # Chromium's CommandLine requires argv[0]; a QApplication([]) from an
+    # earlier Qt fixture aborts the process on the first WebEngine navigation.
+    global _session_app
+    try:
+        from PyQt6.QtWebEngineWidgets import QWebEngineView
+    except ImportError:
+        pass
+    from PyQt6.QtWidgets import QApplication
+    _session_app = QApplication.instance() or QApplication(["SmartIPTV-tests"])
+    _session_app.setQuitOnLastWindowClosed(False)
+
+
 def pytest_sessionfinish(session, exitstatus):
     """Destroy fixture windows and their app style while Python's SIP wrappers are live."""
     import gc
