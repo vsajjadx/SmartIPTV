@@ -3,7 +3,7 @@ from pathlib import Path
 
 from PyQt6.QtCore import QDir, Qt, QRectF, QPointF
 from PyQt6.QtGui import QColor, QPainter, QPen
-from PyQt6.QtWidgets import QFrame, QStyle, QStyleOptionHeader
+from PyQt6.QtWidgets import QAbstractButton, QFrame, QStyle, QStyleOptionHeader
 
 
 def register_assets():
@@ -99,7 +99,7 @@ QCalendarWidget QAbstractItemView { background:#132138; color:#e5f0ff; selection
 # provide their own spacing; these are the defaults for transient Qt widgets.
 BASE_CHROME = """
 QPushButton, QToolButton {
-    background:#243550; color:#e8f1ff; border:1px solid #40587a; border-radius:8px;
+    background:#243550; color:#e8f1ff; border:1px solid #40587a; border-radius:8px; outline:0;
 }
 QPushButton:hover, QToolButton:hover { background:#32496d; border-color:#82a7db; }
 QPushButton:checked, QToolButton:checked { background:#375886; border-color:#a2c7ff; }
@@ -153,6 +153,14 @@ PANEL_COLORS = {
 def paint_primitive(element, option, painter, widget, icon):
     """Paint stock bevels and glyphs requested outside the stylesheet engine."""
     name = element.name
+    if name == "PE_FrameFocusRect" and isinstance(widget, QAbstractButton):
+        # These buttons draw their focus perimeter in QSS. A second focus
+        # frame from Fusion lands inside that boundary, on top of the icon.
+        owner = widget
+        while owner is not None:
+            if ":focus" in owner.styleSheet():
+                return True
+            owner = owner.parentWidget()
     glyph = ARROWS.get(name)
     state = option.state
     if name == "PE_IndicatorBranch":

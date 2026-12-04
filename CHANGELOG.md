@@ -13,6 +13,8 @@
 - Updated the app and tray icon and home screen. The featured channel uses
   playlist artwork and current programme information when available. The home
   screen also supports movie-only and series-only accounts and parental locks.
+- Fixed a Windows shutdown race with a slow local TCP/HTTP timeshift reader.
+  Recorder cleanup finishes promptly while writes preserve partial-send offsets.
 - Added coverage for native Windows pointer hit-testing, compact and wide
   controls, caption and timeshift actions, modal responses and subtitle colours.
 

@@ -42,7 +42,7 @@ def _hybrid_factories():
     source = ast.parse(path.read_text(encoding="utf-8-sig"))
     hybrid = next(node for node in source.body
         if isinstance(node, ast.ClassDef) and node.name == "HybridSubtitleSystem")
-    methods = {"make_toggle_button", "_style_toggle_btn", "make_proxy_button", "make_mode_selector"}
+    methods = {"make_toggle_button", "_style_toggle_btn", "_sync_toggle_ui", "make_proxy_button", "make_mode_selector"}
     body = [node for node in hybrid.body if isinstance(node, ast.FunctionDef) and node.name in methods]
     cls = ast.ClassDef(name="Factories", bases=[], keywords=[], body=body, decorator_list=[])
     namespace = {"_tv_ui": tv, "Optional": Optional}
@@ -55,7 +55,11 @@ def _hybrid_factories():
     obj._proxy_btns = []
     obj._mode_combos = []
     obj.events = []
-    obj.toggle_enabled = lambda: obj.events.append("toggle")
+    def toggle():
+        obj.events.append("toggle")
+        obj._enabled = not obj._enabled
+        obj._sync_toggle_ui()
+    obj.toggle_enabled = toggle
     obj._open_network_dialog = lambda: obj.events.append("network")
     obj.set_mode = lambda mode: obj.events.append(("mode", mode))
     return obj
@@ -323,7 +327,9 @@ def test_actual_live_controls_on_both_docks_without_opening_tools(dock):
                 regions.append(rect)
             assert bar._seek.width() >= 50
             assert not dock._tv_tools_popup.isVisible()
+            checked = bar._tv_captions.isChecked()
             bar._tv_captions.click()
+            assert dock._tv_captions.isChecked() == mini._tv_captions.isChecked() == (not checked)
             bar._tv_timeshift.click()
             bar._blive.click()
             bar._bplay.click()

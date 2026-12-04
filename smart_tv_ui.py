@@ -5,6 +5,7 @@ import os
 import re
 import weakref
 import tv_prompts
+from tv_controls import FIELD_ART
 from PyQt6.QtCore import Qt, QObject, QEvent, QTimer, QSize, QRectF, QPointF, QByteArray
 from PyQt6.QtGui import QIcon, QPixmap, QPainter, QColor, QLinearGradient, QRadialGradient, QPainterPath
 from PyQt6.QtSvg import QSvgRenderer
@@ -384,7 +385,10 @@ def apply_home(home, history, request_image, guide, recordings):
         home._tv_keys.watch(b);home._tile_btns[mode]=b;grid.addWidget(b,0,i)
     content.addLayout(grid)
     def section(key,action):
-        box=QWidget();l=QVBoxLayout(box);l.setContentsMargins(0,0,0,0);l.setSpacing(7)
+        box=QWidget()
+        if lang_text(p,"en","fa") == "fa":
+            box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        l=QVBoxLayout(box);l.setContentsMargins(0,0,0,0);l.setSpacing(7)
         row=QHBoxLayout();row.addWidget(label(name(p,key),21,"#eaf0ff",650));row.addStretch()
         if action:
             all_b=button(lang_text(p,"View all","مشاهده همه"),action,None,30);home._tv_keys.watch(all_b);row.addWidget(all_b)
@@ -486,7 +490,7 @@ from PyQt6.QtWidgets import (QDialog, QMenu, QComboBox, QCheckBox, QRadioButton,
     QSlider, QSpinBox, QDoubleSpinBox, QTextEdit, QPlainTextEdit, QGroupBox,
     QTabWidget, QTableWidget, QTreeWidget, QProgressBar, QStyledItemDelegate, QStyle,
     QStyleOptionButton, QStylePainter, QListWidgetItem, QSplitter, QAbstractItemView,
-    QStackedWidget, QStyleOption, QToolTip)
+    QStackedWidget, QStyleOption, QToolTip, QListView)
 
 # Original screen/play mark, used consistently by the title bar, EXE, tray and windows.
 BRAND_SVG = '''<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
@@ -814,11 +818,14 @@ class PosterCard(QAbstractButton):
             ic.paint(p,QRect(int(art_r.center().x()-sz/2),int(art_r.center().y()-sz/2),sz,sz))
         shade=QLinearGradient(0,r.bottom()-43,0,r.bottom());shade.setColorAt(0,QColor(11,17,34,40));shade.setColorAt(1,QColor(11,17,34,245));p.fillRect(QRectF(r.left(),r.bottom()-43,r.width(),43),shade)
         font=QFont(self.font());font.setPixelSize(16 if self.height()>=150 else 13);font.setWeight(QFont.Weight.DemiBold);p.setFont(font);p.setPen(QColor("#f3f6ff"))
-        fm=QFontMetrics(font);p.drawText(QRectF(r.left()+9,r.bottom()-32,r.width()-18,20),int(Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft),fm.elidedText(self.title,Qt.TextElideMode.ElideRight,int(r.width()-18)))
+        rtl = lang_text(self.home._player, "en", "fa") == "fa"
+        alignment = Qt.AlignmentFlag.AlignRight if rtl else Qt.AlignmentFlag.AlignLeft
+        elide = Qt.TextElideMode.ElideLeft if rtl else Qt.TextElideMode.ElideRight
+        fm=QFontMetrics(font);p.drawText(QRectF(r.left()+9,r.bottom()-32,r.width()-18,20),int(Qt.AlignmentFlag.AlignVCenter|alignment),fm.elidedText(self.title,elide,int(r.width()-18)))
         pos=self.home._player.config_data.get("resume_data",{}).get(self.ch.get("url",""),0)
         if isinstance(pos,(int,float)) and pos>0 and self.kind!="tv":
             font.setPixelSize(10);p.setFont(font);p.setPen(QColor("#becaeb"))
-            sec=int(pos//1000);p.drawText(QRectF(r.left()+9,r.bottom()-15,r.width()-18,12),int(Qt.AlignmentFlag.AlignLeft),f"{sec//60:02}:{sec%60:02}")
+            sec=int(pos//1000);p.drawText(QRectF(r.left()+9,r.bottom()-15,r.width()-18,12),int(alignment),f"{sec//60:02}:{sec%60:02}")
         p.setClipping(False);p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(QPen(QColor("#c1ceff" if self.hasFocus() else accent if self.underMouse() else "#52678f"),2.5 if self.hasFocus() else 1));p.drawRoundedRect(r,13,13);p.end()
 
 RecentCard=PosterCard
@@ -845,16 +852,21 @@ class CatalogDelegate(QStyledItemDelegate):
         accent,bg=colors.get(kind,COLORS.get(self.tid if self.tid!="live" else "tv",("#a1c5ff","#283c68")))
         _paint_panel(p,r,bg,"#172642","#d0dcff" if selected else accent if hover else "#42587d",13)
         title=str(ch.get("name") or data.get("val") or index.data(Qt.ItemDataRole.DisplayRole) or "").strip()
-        title=clean_chrome_text(title) if category else title
+        title=category_title(self.player,title) if category else title
         p.setPen(QColor("#f0f3ff"));font=QFont(option.font);font.setPixelSize(16 if category else 14);font.setWeight(QFont.Weight.DemiBold);p.setFont(font);fm=QFontMetrics(font)
         qicon=index.data(Qt.ItemDataRole.DecorationRole)
         if category or action in ("open_season","back") or not isinstance(qicon,QIcon) or qicon.isNull():
             qicon=icon("back" if action=="back" else kind,accent,96)
         if self.tid=="live" and not category:
             sz=min(52,int(r.height()-16))
-            qicon.paint(p,QRect(int(r.left()+12),int(r.center().y()-sz/2),sz,sz))
-            text_r=QRectF(r.left()+sz+23,r.top()+5,r.width()-sz-35,r.height()-10)
-            p.drawText(text_r,int(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter),fm.elidedText(title,Qt.TextElideMode.ElideRight,max(1,int(text_r.width()))))
+            rtl = lang_text(self.player, "en", "fa") == "fa"
+            icon_x = r.right() - sz - 12 if rtl else r.left() + 12
+            qicon.paint(p,QRect(int(icon_x),int(r.center().y()-sz/2),sz,sz))
+            text_x = r.left() + 12 if rtl else r.left() + sz + 23
+            text_r=QRectF(text_x,r.top()+5,r.width()-sz-35,r.height()-10)
+            alignment = Qt.AlignmentFlag.AlignRight if rtl else Qt.AlignmentFlag.AlignLeft
+            elide = Qt.TextElideMode.ElideLeft if rtl else Qt.TextElideMode.ElideRight
+            p.drawText(text_r,int(alignment|Qt.AlignmentFlag.AlignVCenter),fm.elidedText(title,elide,max(1,int(text_r.width()))))
         else:
             height=int(r.height()-44)
             image_size=QSize(max(1,int(r.width()-18)),max(1,height))
@@ -985,6 +997,51 @@ def _library_mode(p):
     if idx==1 or (not p.left_panel.isVisible() and p.right_stack.currentIndex()>0):return "web"
     return {"live":"tv","vod":"vod","series":"series"}.get(p.get_current_tid(),"tv")
 
+def category_title(player, raw):
+    if raw == getattr(player, "_tv_all_category", None):
+        return lang_text(player, "All", "همه")
+    if raw == getattr(player, "_tv_fav_category", None):
+        return name(player, "fav")
+    return clean_chrome_text(raw)
+
+
+_COUNTRY_NAMES_FA = {
+    "All": "همه", "Iran": "ایران", "USA": "آمریکا", "UK": "بریتانیا",
+    "Germany": "آلمان", "France": "فرانسه", "Arabic": "عربی", "Turkey": "ترکیه",
+    "Italy": "ایتالیا", "Spain": "اسپانیا", "Russia": "روسیه",
+    "Pakistan": "پاکستان", "India": "هند", "China": "چین",
+}
+
+
+def configure_country_filter(player, combo, keys):
+    # Store the original regex-dictionary key in UserRole, independent of the
+    # label. A plain list view keeps popup rows free of native menu decorations.
+    view = QListView(combo)
+    combo.setView(view)
+    view.setItemDelegate(QStyledItemDelegate(view))
+    view.setSpacing(0)
+    view.setFrameShape(QFrame.Shape.NoFrame)
+    view.setStyleSheet("""
+        QListView { background:#17253e; color:#edf2ff; outline:0; border:0; padding:4px; }
+        QListView::item { background:#17253e; color:#edf2ff; border:0; padding:6px 10px; min-height:21px; }
+        QListView::item:selected, QListView::item:hover { background:#374f77; color:white; border-radius:6px; }
+    """)
+    combo.setStyleSheet("""
+        QComboBox { background:#243657; color:#edf2ff; border:1px solid #5d74a4;
+            border-radius:8px; padding:3px 9px; font-size:13px; }
+        QComboBox:hover, QComboBox:focus { border-color:#b8d1ff; }
+    """ + FIELD_ART)
+    combo.setLayoutDirection(Qt.LayoutDirection.RightToLeft if lang_text(player,"en","fa") == "fa"
+                             else Qt.LayoutDirection.LeftToRight)
+    combo.setAccessibleName(lang_text(player, "Country or language", "کشور یا زبان"))
+    for key in keys:
+        english = key.split(maxsplit=1)[-1]
+        combo.addItem(lang_text(player, english, _COUNTRY_NAMES_FA.get(english, english)), key)
+    combo.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+    combo.setFixedHeight(30)
+    combo.setFixedWidth(max(110, int(player.width() * .20)))
+
+
 def refresh_library(p,force=False):
     if not hasattr(p,"_tv_cat_list"):return
     mode=_library_mode(p);tid={"tv":"live","vod":"vod","series":"series"}.get(mode)
@@ -995,19 +1052,19 @@ def refresh_library(p,force=False):
     data=p.all_data.get(tid,[]) if tid else []
     crumb=str(state.get("cat") or "")
     counts=lang_text(p,f"{len(data):,} items","{:,.0f} مورد".format(len(data))) if tid else ""
-    if state.get("level","cats")!="cats" and crumb:counts+="  /  "+clean_chrome_text(crumb)
+    if state.get("level","cats")!="cats" and crumb:counts+="  /  "+category_title(p,crumb)
     p._tv_library_meta.setText(counts)
     cat_panel=p._tv_cat_panel;cat_panel.setVisible(bool(tid) and p.width()>=1050)
     if not tid:return
     cats=p._tv_cat_list
-    key=(tid,id(data),len(data),len(p.favorites))
+    key=(tid,id(data),len(data),len(p.favorites),lang_text(p,"en","fa"))
     if force or key!=getattr(p,"_tv_cat_key",None):
         p._tv_cat_key=key;cats.blockSignals(True);cats.clear()
         labels=[p._tv_all_category]
         if tid=="live" and p.favorites:labels.append(p._tv_fav_category)
         labels+=list(dict.fromkeys(str(x.get("category") or "Other") for x in data if isinstance(x,dict)))
         for cat in dict.fromkeys(labels):
-            item=QListWidgetItem(icon(category_key(cat)),clean_chrome_text(cat));item.setData(Qt.ItemDataRole.UserRole,cat);cats.addItem(item)
+            item=QListWidgetItem(icon(category_key(cat)),category_title(p,cat));item.setData(Qt.ItemDataRole.UserRole,cat);cats.addItem(item)
         cats.blockSignals(False)
     if cats.count():
         target=state.get("cat") if state.get("level")!="cats" else None
@@ -1073,6 +1130,8 @@ def apply_library(player,central,guide,all_category="ALL",favorite_category="Fav
     cl=QVBoxLayout(cat_panel);cl.setContentsMargins(9,11,9,10);cl.setSpacing(6)
     cl.addWidget(label(lang_text(p,"Categories","دسته‌بندی‌ها"),18,"#e6edff",650))
     cats=QListWidget();cats.setStyleSheet(NAV_STYLE);cats.setIconSize(QSize(23,23));cl.addWidget(cats,1)
+    if lang_text(p,"en","fa") == "fa":
+        cats.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
     p._tv_cat_list=cats;p._tv_cat_panel=cat_panel
     def on_cat(item):
         tid=p.get_current_tid();cat=item.data(Qt.ItemDataRole.UserRole)
@@ -1115,8 +1174,6 @@ def apply_library(player,central,guide,all_category="ALL",favorite_category="Fav
             if back is not None:
                 back.setText(name(p,"back"));back.setIcon(icon("back"));back.setIconSize(QSize(18,18))
                 back.setFixedHeight(34);back.setStyleSheet(BTN+"QPushButton{padding:4px 7px;font-size:13px;}")
-    for cb in p._country_filters.values():
-        cb.setStyleSheet("QComboBox{background:#243657;color:#edf2ff;border:1px solid #5d74a4;border-radius:9px;padding:5px 9px;}QComboBox QAbstractItemView{background:#17253e;color:#eff4ff;selection-background-color:#354e7e;selection-color:white;}")
     p._tv_library_focus=LibraryKeys(p)
     for control in (*p._tv_library_nav.values(),cats,*p.lists.values(),*p.searches.values(),
                     getattr(p,"_folder_list_movie",None),getattr(p,"_folder_list_series",None)):

@@ -47,13 +47,13 @@ PANEL_QSS = """
 QFrame#tvPlaybackTools {background:#111c32; border:1px solid #455b82; border-radius:16px;}
 QFrame#tvToolTile {background:#1b2942; border:1px solid #2d405f; border-radius:10px;}
 QFrame#tvToolTile:hover {background:#223650; border-color:#617ba7;}
-QTabWidget::pane {border:none; background:transparent;}
+QTabWidget, QTabWidget::pane, QTabBar, QStackedWidget {border:none; background:#111c32;}
+QTabBar {outline:0;}
 QTabBar::tab {color:#aebfdf;background:#1a2740;border:none;border-radius:8px;
     padding:9px 16px;margin:0 4px 8px 0;font-size:13px;font-weight:600;}
 QTabBar::tab:selected {color:#f1f5ff;background:#3a4b7f;}
 QTabBar::tab:focus {border:1px solid #b6ccff;}
-QScrollArea {border:none;background:transparent;}
-QScrollArea>QWidget>QWidget {background:transparent;}
+QScrollArea, QScrollArea>QWidget, QWidget#tvToolsBody {border:none;background:#111c32;}
 QScrollBar:vertical {background:transparent;width:7px;}
 QScrollBar::handle:vertical {background:#536688;border-radius:3px;min-height:28px;}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {height:0;}
@@ -384,6 +384,7 @@ class PlaybackTools(QFrame):
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         body = _managed(QWidget())
+        body.setObjectName("tvToolsBody")
         layout = QVBoxLayout(body)
         layout.setContentsMargins(2, 2, 4, 4)
         layout.setSpacing(11)

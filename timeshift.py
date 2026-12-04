@@ -150,11 +150,31 @@ class _BufferTCPServer(_TrackedReaders, ThreadingTCPServer):
 
 class _BufferTCPHandler(BaseRequestHandler):
     def handle(self):
-        self.request.settimeout(3.0)
-        _stream_segments(self.server.session, self.server.playback, self.request.sendall)
+        _stream_segments(self.server.session, self.server.playback, self.request)
 
 
-def _stream_segments(session, request, write):
+def _send_chunk(connection, chunk, stop_event):
+    """Write one complete chunk, checking shutdown while a slow decoder is blocked."""
+    remaining = memoryview(chunk)
+    deadline = time.monotonic() + 3
+    while remaining and not stop_event.is_set():
+        time_left = deadline - time.monotonic()
+        if time_left <= 0:
+            return False
+        # Winsock may keep a send asleep after shutdown from another thread.
+        # Poll well within the reader cleanup deadline.
+        connection.settimeout(min(0.1, time_left))
+        try:
+            sent = connection.send(remaining)
+        except socket.timeout:
+            continue
+        if not sent:
+            return False
+        remaining = remaining[sent:]
+    return not remaining
+
+
+def _stream_segments(session, request, connection):
     """Feed complete segments continuously until EOF, eviction or cancellation."""
     cursor = None
     while not session.stop_event.is_set():
@@ -186,8 +206,9 @@ def _stream_segments(session, request, write):
                     chunk = source.read(64 * 1024)
                     if not chunk:
                         break
-                    write(chunk)
-        except (OSError, socket.timeout):
+                    if not _send_chunk(connection, chunk, session.stop_event):
+                        return
+        except OSError:
             return
         cursor += 1
 
@@ -227,8 +248,8 @@ class _BufferHandler(BaseHTTPRequestHandler):
         self.end_headers()
         if not body:
             return
-        self.connection.settimeout(3.0)
-        _stream_segments(session, request, self.wfile.write)
+        self.wfile.flush()
+        _stream_segments(session, request, self.connection)
 
 
 class SegmentedTimeShiftRecorder:
@@ -633,7 +654,7 @@ class SegmentedTimeShiftRecorder:
             with session.condition:
                 clients = list(session.clients)
                 session.condition.notify_all()
-            # Interrupt blocked sendall/read requests before removing files.
+            # Interrupt socket reads and writes before removing files.
             # Windows cannot unlink a segment still open in a reader thread.
             for client in clients:
                 try:

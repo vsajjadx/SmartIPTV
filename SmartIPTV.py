@@ -30662,21 +30662,6 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         ch_page = QWidget(); cl = QVBoxLayout(ch_page); cl.setContentsMargins(0,0,0,0); cl.setSpacing(8)
         self.tabs = QTabWidget(); self.tabs.setMovable(True); self.lists={}; self.searches={}
 
-        # ── دلگیت اجباری متن تیره برای لیست بازشوی فیلتر کشور ──────────────
-        # روش‌های قبلی (QSS تودرتو، QSS مستقیم روی view، ForegroundRole مدل)
-        # هیچ‌کدام به‌طور قابل‌اعتماد رنگ متن ردیف‌های غیرانتخاب‌شده را عوض
-        # نکردند — به‌نظر می‌رسد یک استایل/پالت سراسری در برنامه رنگ روشن را
-        # حین رسم دوباره اعمال می‌کند. این دلگیت مستقیماً هنگام paint شدن هر
-        # ردیف، پالت را override می‌کند؛ چون رنگ در لحظه‌ی رسم اعمال می‌شود،
-        # هیچ استایل دیگری نمی‌تواند رویش override کند.
-        class _DarkComboItemDelegate(QStyledItemDelegate):
-            def paint(self, painter, option, index):
-                option.palette.setColor(QPalette.ColorRole.Text, QColor("#0a0e16"))
-                option.palette.setColor(QPalette.ColorRole.WindowText, QColor("#0a0e16"))
-                option.palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#0a0e16"))
-                super().paint(painter, option, index)
-        self._dark_combo_delegate = _DarkComboItemDelegate(self)
-
         for tid,tname in [("live",tr("tab_live")),("vod",tr("tab_movies")),("series",tr("tab_series"))]:
             tab=QWidget(); lay=QVBoxLayout(tab); lay.setContentsMargins(0,8,0,0); lay.setSpacing(6)
             srch=QLineEdit(); srch.setPlaceholderText(tr("search_ph")); srch.textChanged.connect(lambda txt,t=tid: self.perform_search(t,txt))
@@ -30745,39 +30730,9 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             # هم برای خوانایی بهتر روی پس‌زمینه‌ی ویدیو/والپیپر تیره‌تر و
             # پرکنتراست‌تر شدند.
             country_combo = QComboBox()
-            country_combo.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-            country_combo.setStyleSheet(
-                "QComboBox{background:rgba(18,26,40,215);color:#eef4ff;"
-                "border:1px solid rgba(66,133,244,140);border-radius:8px;padding:3px 10px;"
-                "font-size:11px;font-weight:600;}"
-                "QComboBox:hover{border:1px solid rgba(66,133,244,220);}"
-                "QComboBox::drop-down{border:none;width:18px;}"
-                "QComboBox QAbstractItemView{background:rgb(238,244,253);"
-                "border:1px solid rgba(66,133,244,140);outline:0;padding:2px;}"
-                "QComboBox QAbstractItemView::item{color:#10151f;background:transparent;"
-                "padding:5px 10px;min-height:20px;}"
-                "QComboBox QAbstractItemView::item:hover{background:rgba(66,133,244,60);color:#0a0a0a;}"
-                "QComboBox QAbstractItemView::item:selected{background:rgba(66,133,244,150);color:#0a0a0a;}")
-            country_combo.setFixedHeight(28)
-            country_combo.setFixedWidth(max(110, int(self.width() * 0.20)) if self.width() else 180)
-            country_combo.view().setStyleSheet(
-                "QListView{background:rgb(238,244,253);color:#0a0e16;"
-                "border:1px solid rgba(66,133,244,140);outline:0;padding:2px;}"
-                "QListView::item{background:transparent;padding:5px 10px;min-height:20px;}"
-                "QListView::item:hover{background:rgba(66,133,244,60);}"
-                "QListView::item:selected{background:rgba(66,133,244,150);}")
-            country_combo.view().setItemDelegate(self._dark_combo_delegate)
-            for c_name in _COUNTRY_PATTERNS.keys(): country_combo.addItem(c_name)
-            # ── رنگ متن مستقیم روی مدل ────────────────────────────────────
-            # رنگ متن ::item در QSS برای popup ی QComboBox در حالت عادی
-            # (نه hover/selected) قابل‌اعتماد اعمال نمی‌شود — به همین دلیل
-            # قبلاً ردیف‌ها فقط زیر ماوس خوانا می‌شدند. اینجا رنگ را مستقیم
-            # روی داده‌ی مدل (ForegroundRole) ست می‌کنیم که همیشه اعمال شود.
-            _cc_model = country_combo.model()
-            for _i in range(_cc_model.rowCount()):
-                _cc_model.setData(_cc_model.index(_i, 0), QColor("#10151f"), Qt.ItemDataRole.ForegroundRole)
-            country_combo.currentTextChanged.connect(
-                lambda txt, t=tid: self._set_country_filter(t, txt))
+            _tv_ui.configure_country_filter(self, country_combo, _COUNTRY_PATTERNS)
+            country_combo.currentIndexChanged.connect(
+                lambda index, t=tid, combo=country_combo: self._set_country_filter(t, combo.itemData(index)))
             country_row = QHBoxLayout(); country_row.setContentsMargins(0, 0, 0, 0); country_row.setSpacing(0)
             country_row.addWidget(country_combo); country_row.addStretch(1)
             lay.addWidget(srch)
