@@ -1613,3 +1613,7 @@ def _polished_style_widget(self,w):
             if k and display:
                 act.setIcon(icon(k));act.setText(display)
 LegacySkin.style_widget=_polished_style_widget
+
+# TV Glass 3: adaptive auxiliary surfaces and native vector chrome.
+from tv_surfaces import install as _install_tv_surfaces
+_install_tv_surfaces(globals())
