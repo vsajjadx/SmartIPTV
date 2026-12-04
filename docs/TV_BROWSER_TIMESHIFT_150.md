@@ -6,8 +6,8 @@
 
 ## Validation
 Windows regression: 113 tests and 28 subtests passed (exit 0).
-Native VLC/FFmpeg over a paced local HTTP provider: rewind clicked 5.064 s (H.264) and 5.099 s (MPEG-2) after the first visible frame. Retained durations were 10.021 s and 10.040 s. Both sought earlier keyframes, selected the earliest retained timestamp, returned to LIVE and restored the taskbar in windowed playback. Each used one upstream connection.
-The real WebEngine fixture loaded a local HTML document and verified its DOM and rendered browser/theatre modes. The standalone combined native probe completed all functional assertions and wrote its report, but exited with Windows access violation during native teardown; its process exit is NOT counted as a pass. These fixtures do not establish compatibility with every IPTV provider.
+Native VLC/FFmpeg over a paced local HTTP provider: rewind clicked 5.063 s (H.264) and 5.064 s (MPEG-2) after the first visible frame. Retained durations were 10.021 s and 10.040 s. Both sought earlier keyframes, selected the earliest retained timestamp, returned to LIVE and restored the taskbar in windowed playback. Each used one upstream connection.
+The real WebEngine fixture loaded a local HTML document and verified its DOM and rendered browser/theatre modes. The first combined native probe exposed a Windows access violation in test teardown. Retaining the Qt application and fixture references through explicit cleanup fixed the probe: the final combined browser/playback run completed all assertions and exited with code 0. These fixtures do not establish compatibility with every IPTV provider.
 
 ![Browser](images/tv-browser-150.png)
 ![Live buffer](images/live-timeline-150.png)

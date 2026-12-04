@@ -21,6 +21,7 @@ def wait(condition,seconds=15,why="condition"):
     raise AssertionError("Timeout: "+why)
 
 def main():
+    global app, m, p
     m=load_application();app=qt_application(m)
     user32=ctypes.windll.user32
     hwnd=user32.FindWindowW("Shell_TrayWnd",None)
