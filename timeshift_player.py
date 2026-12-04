@@ -36,7 +36,7 @@ class TimeShiftPlaybackMixin:
         self._ts_stop()
         live = channel.get("type", "live") == "live"
         self.ts_live_url = channel.get("url", "") if live else ""
-        if live and self.config_data.get("settings", {}).get("ts_auto_record", True):
+        if live and (channel.get("_quality_pinned",False) or self.config_data.get("settings", {}).get("ts_auto_record", True)):
             self._ts_prepare_route()
         self.video_slider.setEnabled(not live)
         if hasattr(self, "fs_bar"):
@@ -234,6 +234,13 @@ class TimeShiftPlaybackMixin:
         if not self.ts_live_url:
             return
         if self.ts_recorder.get_buffered_seconds() > 0:
+            hybrid=getattr(getattr(self,"_fs_win",None),"_hybrid_sub",None)
+            clock=getattr(hybrid,"_caption_clock",None)
+            target=clock.live_target() if clock is not None else None
+            if target is not None:
+                self._ts_open_request(self.ts_recorder.playback_request(target),delayed=True)
+                self.status_lbl.setText("Live captions: synchronized live position")
+                return
             self._ts_open_request(self.ts_recorder.playback_request(None), delayed=False)
             self.status_lbl.setText("پخش زنده")
         elif not self.ts_recorder.is_active:

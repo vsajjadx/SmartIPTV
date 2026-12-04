@@ -126,6 +126,7 @@ class SyncClock(QObject):
         self.held_at = self.started = 0.
         self.shown = None
         self.priming_paused = False
+        self.prime_position=None
         self.lags = []
         self.session = None
 
@@ -151,6 +152,7 @@ class SyncClock(QObject):
         self.release_pause()
         self.state = "idle"
         self.request = self.raw = None
+        self.prime_position=None
         self.shown = None
         self.timeline = CaptionTimeline()
         self.lags = []
@@ -207,6 +209,15 @@ class SyncClock(QObject):
             self.held_at = time.monotonic()
             self.request = request
 
+    def live_target(self):
+        ref=self.h._player_ref
+        if self.state!="playing" or self.raw is None or self.raw.start is None or ref is None:return None
+        window=ref.ts_recorder.window()
+        margin=max(2.5,min(30.,float(self.h._sync_delay)))
+        if self.h._auto_delay_enabled and self.lags:margin=max(2.5,min(30.,max(self.lags)+1.4))
+        absolute=min(window.end-margin,self.raw.start+self.timeline.frontier-1.0)
+        return max(0.,absolute-window.start)
+
     def tick(self):
         h = self.h
         ref = h._player_ref
@@ -230,7 +241,10 @@ class SyncClock(QObject):
             if self.raw is None:
                 absolute = ref._ts_playback_absolute()
                 self.priming_paused = getattr(ref, "_ts_paused_at", None) is not None
-                relative = max(0., min(window.duration, absolute - window.start))
+                self.prime_position=max(window.start,min(window.end,absolute))
+                # Decode a short context before the currently displayed position;
+                # enabling CC in the middle of a sentence should not clip words.
+                relative = max(0., min(window.duration, self.prime_position - window.start - 2.))
                 self.raw = ref.ts_recorder.playback_request(relative)
                 h._raw_buffer_request = self.raw
                 snapshot = ref.ts_recorder.traffic_snapshot()
@@ -238,6 +252,12 @@ class SyncClock(QObject):
                 self.request = request
                 self._hold(ref, request)
                 h._start_clock_capture(self.raw.url)
+            if self.request is not request:
+                # The viewer deliberately sought while priming. Do not reopen
+                # an old generation's location over that user choice.
+                self.timer.stop()
+                h._start_pipeline()
+                return
             if self.raw.start is None:
                 return
             if self.raw.start < window.start:
@@ -246,10 +266,11 @@ class SyncClock(QObject):
             needed = max(3., min(30., float(h._sync_delay)))
             if h._auto_delay_enabled and self.lags:
                 needed = max(3., min(30., max(self.lags) + 1.4))
-            if window.end - self.raw.start < needed or self.timeline.frontier < 1.6:
+            prime=self.prime_position if self.prime_position is not None else self.raw.start
+            if window.end-prime < needed or self.timeline.frontier < max(1.6,prime-self.raw.start+1.6):
                 return
             self.held = False
-            play = ref.ts_recorder.playback_request(max(0., self.raw.start - window.start))
+            play = ref.ts_recorder.playback_request(max(0., prime - window.start))
             self.request = play
             self.state = "playing"
             ref._ts_open_request(play, delayed=True, paused=self.priming_paused)
@@ -259,9 +280,6 @@ class SyncClock(QObject):
         snapshot = ref.ts_recorder.traffic_snapshot()
         if not snapshot or snapshot[0] != self.session:
             self.fail("Live source changed; caption synchronization stopped.")
-            return
-        if not getattr(ref, "is_timeshifting", False):
-            self.fail("Returned to LIVE: captions use normal latency mode.")
             return
         if request is None or request.start is None or getattr(ref, "_ts_seeking", False):
             self.clear()
@@ -287,7 +305,9 @@ class SyncClock(QObject):
             return
         ahead = self.timeline.frontier - position
         if self.held:
-            if ahead >= .85:
+            if self._state()=="Playing":
+                self.held=False
+            elif ahead >= .85:
                 self.release_pause()
             elif now - self.held_at > 20:
                 self.fail("Caption processor stalled; resumed unsynchronized playback.")

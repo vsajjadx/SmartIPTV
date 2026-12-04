@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import re
 import secrets
 import threading
+import time
 from urllib.parse import urljoin, urlsplit
 
 from PyQt6.QtCore import QObject, pyqtSignal
@@ -110,12 +111,15 @@ def fetch_master(url, proxy=None):
     if urlsplit(url).scheme.lower() not in ("http", "https"):
         return Master(url, (), (), ())
     import requests
-    proxies = {"http": proxy, "https": proxy} if proxy else None
+    local=urlsplit(url).hostname in ("127.0.0.1","localhost","::1")
+    proxies = {"http": proxy, "https": proxy} if proxy and not local else None
     with requests.get(url, proxies=proxies, stream=True, timeout=(4, 6),
                       headers={"Accept": "application/vnd.apple.mpegurl, application/x-mpegURL, */*"}) as r:
         r.raise_for_status()
         data = bytearray()
+        deadline=time.monotonic()+12
         for block in r.iter_content(chunk_size=4096):
+            if time.monotonic()>deadline:raise TimeoutError("Master playlist probe timed out")
             data.extend(block)
             if len(data) >= 16 and not bytes(data).lstrip(b"\xef\xbb\xbf\r\n ").startswith(b"#EXTM3U"):
                 return Master(url, (), (), ())
@@ -210,7 +214,12 @@ class QualityController(QObject):
             # Avoid retaining old subscription URLs or stale master paths.
             self.selected.clear()
             self.selected[source] = (variant, route)
-        p.play_index(p.current_index, _skip_resume_save=True, _quality_change=True)
+        index=getattr(p,"current_index",-1)
+        items=getattr(p,"current_items",None)
+        if items is not None and not (0<=index<len(items) and items[index].get("url")==source):
+            p.play_channel_direct(p.current_playing_channel,_quality_change=True)
+        else:
+            p.play_index(index, _skip_resume_save=True, _quality_change=True)
         return True
 
     def open(self, button, icons):
