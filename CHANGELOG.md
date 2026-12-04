@@ -52,16 +52,13 @@
 - Visual coverage includes 35 dialog profiles and 15 settings pages; home,
   live/VOD/series catalogs, local media and guide were reviewed at 800, 1300
   and 1920 px window widths.
-- Linux and Windows GitHub Actions jobs completed successfully in
-  [run 47255015471](https://github.com/vsajjadx/SmartIPTV/actions/runs/47255015471)
-  with 84 tests and 28 subtests passed on each platform, plus 35 dialog captures
-  and 15 settings pages without callback errors. The Windows JUnit report has
-  112 cases with zero failures, errors or skips.
-- A new Windows bundle has not been built or validated in this iteration.
-  Installed-copy replacement awaits the offline target PC. Provider services, AI/CUDA, casting,
-  VPN connectivity and every recording scenario are not claimed as fully
-  end-to-end tested. Offscreen Qt/native-media checks do not verify the Windows
-  desktop video compositor.
+- Windows and Linux each passed 85 tests and 28 subtests on the merged
+  1.3.0 source. [CI results](https://github.com/vsajjadx/SmartIPTV/actions/runs/47258799223)
+- The [Windows x64 update](https://github.com/vsajjadx/SmartIPTV/releases/tag/v1.3.0)
+  was installed over the supported 1.2.0 executable and runtime.
+  The packaged executable started and exited cleanly. Tests of its embedded
+  recorder and bundled VLC runtime covered pause, rewind, forward, return to
+  LIVE and cleanup with H.264 and MPEG-2 streams. [Build details](BUILD.md#ci-and-release-status)
 
 ## SmartIPTV 1.2.0 — TV Glass expansion
 

@@ -130,14 +130,12 @@ local media and guide were reviewed at 800, 1300 and 1920 px window widths.
 Screenshots use synthetic fixtures, not a user's accounts or playlists. Run the
 suite and regenerate surface evidence using [BUILD.md](../BUILD.md).
 
-Both Linux and Windows validation jobs in
-[run 47255015471](https://github.com/vsajjadx/SmartIPTV/actions/runs/47255015471)
-passed 84 tests and 28 subtests each, plus all 35 dialog captures and 15 settings
-pages without callback errors. The Windows artifact contains 112 JUnit cases
-with zero failures, errors or skips, and 50 screenshots.
+The merged release source passed 85 tests and 28 subtests on both Windows
+and Linux. Both runners produced all 50 interface captures without callback
+errors. [CI results](https://github.com/vsajjadx/SmartIPTV/actions/runs/47258799223)
 
-A new Windows bundle has not been built or validated in this iteration.
-Installed-copy replacement awaits access to the offline target PC. The checks
-do not establish full end-to-end operation of real IPTV providers, AI inference,
-CUDA, casting devices, VPN services or every recording scenario. Native
-offscreen Qt/libVLC tests do not verify the Windows desktop video compositor.
+The Windows x64 executable reached its tray event loop and exited cleanly
+after a native quit message. Under Qt, DirectDraw displayed video in all
+four playback phases checked. The incremental update was installed over the
+supported 1.2.0 base.
+[Windows build and test details](../BUILD.md#ci-and-release-status)

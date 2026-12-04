@@ -99,30 +99,31 @@ the report; structure assertions do not replace visual review.
 
 ## CI and release status
 
-[`.github/workflows/tv-validation.yml`](.github/workflows/tv-validation.yml)
-defines Linux and Windows jobs for module compilation, `pytest`, and the same
-surface captures. Both jobs in
-[run 47255015471](https://github.com/vsajjadx/SmartIPTV/actions/runs/47255015471)
-completed successfully:
+Windows and Linux each passed 85 tests and 28 subtests on the merged 1.3.0
+source using Python 3.12. Both captured all 35 dialog profiles and 15
+settings sections without callback errors. [CI results](https://github.com/vsajjadx/SmartIPTV/actions/runs/47258799223)
 
-| Runner | Regression result | Test duration | Interface evidence |
-| --- | --- | --- | --- |
-| Windows | 84 tests and 28 subtests passed | 96.30 s | 35 dialog profiles and 15 settings pages; no callback errors |
-| Linux | 84 tests and 28 subtests passed | 35.84 s | 35 dialog profiles and 15 settings pages; no callback errors |
+On the Windows build machine, Python 3.14 recorded the same passing results
+in JUnit. The test-host process subsequently crashed during interpreter
+shutdown.
 
-The downloaded Windows evidence contains 112 JUnit cases with zero failures,
-errors or skips, and 50 screenshots. Local Linux real-Qt and real-media checks
-have also passed.
+The Windows x64 distribution was built with PyInstaller from commit
+`aedc169baee8b9b45c831259f6a4a6c58881a72b`. Its incremental ZIP requires
+the matching 1.2.0 executable and runtime. The installer checks base and payload
+hashes and backs up replaced files. Installation over the supported 1.2.0 base
+was verified. [Windows x64 update](https://github.com/vsajjadx/SmartIPTV/releases/tag/v1.3.0)
 
-The timeshift cleanup handles FFmpeg executables reached through Windows
-package-manager shims: it stops the spawned process tree and interrupts local
-reader sockets before removing session files. A session is marked closed only
-after its owned files are removed. See [cleanup details](docs/TIMESHIFT.md).
+| Verified artifact | SHA-256 |
+| --- | --- |
+| Update ZIP (47,579,953 bytes) | `7954d0063dbe824150c1958e21d57c23d1e918e6c5caeb180a82442b22623e9f` |
+| Installed 1.3.0 executable | `66d17be3badf7573ea8282b520ab8944b9d9bdc550594bae1b5232896bacb764` |
 
-A new Windows onedir package has not been built or validated in this iteration.
-Replacing the user's installed copy requires access to the target PC, which
-was offline during this work. The tests do not
-establish end-to-end operation of subscription providers, native Windows desktop
-video composition, AI/CUDA, LAN casting or VPN services. Offscreen native-runtime
-tests are separate from desktop compositor testing. Release notes should record
-the eventual Windows build and installation results separately.
+The packaged executable reached its tray event loop and exited with code zero
+after a native Windows quit message. No new crash report appeared. A separate media check
+loaded the recorder and VLC bindings from the executable's embedded archive.
+Using the bundled VLC runtime and the installed FFmpeg, it exercised pause, rewind, forward,
+return to LIVE and session cleanup for H.264/AAC and MPEG-2/MP2 test streams.
+Under Qt, a native Windows window displayed video during all four checked
+playback phases with DirectDraw and automatic decoder selection, then exited
+with code zero. A standalone decoder harness without a Qt context crashed on
+stop in D3D11 teardown. [Timeshift verification](docs/TIMESHIFT.md#verification)

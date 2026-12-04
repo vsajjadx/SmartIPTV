@@ -84,22 +84,16 @@ bindings, catalog cancellation, playback-state transitions and timeshift media
 behavior. UI captures use isolated fixture data; they do not use saved accounts
 or contact external services.
 
-The [GitHub validation workflow](.github/workflows/tv-validation.yml) defines
-Linux and Windows jobs. Both jobs in
-[run 47255015471](https://github.com/vsajjadx/SmartIPTV/actions/runs/47255015471)
-passed **84 tests and 28 subtests each**, plus all 35 dialog captures and 15
-settings pages with no callback errors. The Windows JUnit report contains 112
-cases with zero failures, errors or skips. These checks use offscreen Qt and
-native FFmpeg/libVLC; they do not exercise the Windows desktop video compositor.
-A new Windows distribution has not been built or validated in this iteration.
-Replacement of the installed copy awaits access to the target PC, which was
-offline during this work.
+Windows and Linux each passed **85 tests and 28 subtests** on the merged
+release source. Both runners captured all 35 dialog profiles and 15 settings
+pages without callback errors. [CI results](https://github.com/vsajjadx/SmartIPTV/actions/runs/47258799223)
 
-This is not end-to-end verification of every feature. Real subscription
-providers, Windows video composition, AI inference/CUDA, LAN casting and VPN
-connectivity still require their respective runtime checks. See the linked
-coverage notes for the distinction between interface coverage and service
-verification.
+The [Windows x64 update](https://github.com/vsajjadx/SmartIPTV/releases/tag/v1.3.0)
+was installed over the supported 1.2.0 executable and runtime.
+The packaged executable started in the notification area and exited cleanly. Tests of its
+embedded timeshift code with native VLC and FFmpeg covered pause, rewind,
+forward, return to LIVE and cleanup with H.264 and MPEG-2 fixtures.
+[Build and validation details](BUILD.md#ci-and-release-status)
 
 ## Licensing
 
@@ -107,4 +101,4 @@ No new application license is granted by this source publication.
 PyQt6, Qt, VLC, CUDA libraries, AI models and other dependencies have
 their own terms. Review applicable licenses and redistribution obligations
 before distributing a bundled executable. No third-party runtime or model
-weights are included in the repository or release archive.
+weights are included in the source archive.

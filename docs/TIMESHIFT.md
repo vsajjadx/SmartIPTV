@@ -98,13 +98,16 @@ expiration, last-request-wins seeking, stop/channel-switch cancellation, and
 that returning to LIVE reuses the recorder. Native libVLC tests skip explicitly
 when the runtime is not installed; this is not counted as playback verification.
 
-The Linux and Windows jobs in
-[validation run 47255015471](https://github.com/vsajjadx/SmartIPTV/actions/runs/47255015471)
-each passed the complete suite of 84 tests and 28 subtests with real Qt,
-FFmpeg and native libVLC. The Windows JUnit report records 112 cases with zero
-failures, errors or skips. These fixture tests do not verify a packaged Windows
-executable, the installed copy on the offline target PC, or the Windows desktop
-video compositor.
+The merged release source passed 85 tests and 28 subtests on both Windows and
+Linux. [CI results](https://github.com/vsajjadx/SmartIPTV/actions/runs/47258799223)
+
+A Windows packaging check loaded the release recorder and VLC bindings
+directly from the executable's embedded archive. Generated H.264/AAC and
+MPEG-2/MP2 streams exercised pause, rewind, forward, return to LIVE and
+session cleanup with the packaged VLC runtime and FFmpeg under Qt. A native
+Windows display check also confirmed visible frames across all four checked
+playback phases using DirectDraw and automatic decoder selection.
+[Build details](../BUILD.md#ci-and-release-status)
 
 FFmpeg segment reference:
 https://ffmpeg.org/ffmpeg-formats.html#segment_002c-stream_005fsegment_002c-ssegment
