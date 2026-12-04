@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 import secrets
 import shutil
+import signal
 import socket
 import subprocess
 import threading
@@ -26,6 +27,9 @@ from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from socketserver import BaseRequestHandler, ThreadingTCPServer
 from urllib.parse import urlsplit
+
+
+_WINDOWS = os.name == "nt"
 
 
 @dataclass(frozen=True)
@@ -72,8 +76,11 @@ class _Session:
         self.index = self.directory / "segments.csv"
         self.condition = threading.Condition(threading.RLock())
         self.stop_event = threading.Event()
+        self.termination_lock = threading.Lock()
+        self.cleanup_lock = threading.Lock()
         self.process = None
         self.worker = None
+        self.cleanup_thread = None
         self.server = None
         self.server_thread = None
         self.segments = []
@@ -83,6 +90,8 @@ class _Session:
         self.finished = False
         self.error = ""
         self.closed = threading.Event()
+        self.cleanup_error = ""
+        self.clients = set()
         self.last_progress = time.monotonic()
         self.total_bytes = 0
         self.tcp_servers = []
@@ -103,12 +112,37 @@ class _Session:
             self.condition.notify_all()
 
 
-class _BufferHTTPServer(ThreadingHTTPServer):
+class _TrackedReaders:
+    """Register accepted sockets before a reader thread can open a segment."""
+    def process_request(self, request, client_address):
+        session = self.session
+        with session.condition:
+            if session.stop_event.is_set():
+                self.shutdown_request(request)
+                return
+            session.clients.add(request)
+            try:
+                super().process_request(request, client_address)
+            except Exception:
+                session.clients.discard(request)
+                session.condition.notify_all()
+                raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            with self.session.condition:
+                self.session.clients.discard(request)
+                self.session.condition.notify_all()
+
+
+class _BufferHTTPServer(_TrackedReaders, ThreadingHTTPServer):
     daemon_threads = True
     block_on_close = False
 
 
-class _BufferTCPServer(ThreadingTCPServer):
+class _BufferTCPServer(_TrackedReaders, ThreadingTCPServer):
     daemon_threads = True
     block_on_close = False
     allow_reuse_address = True
@@ -323,6 +357,8 @@ class SegmentedTimeShiftRecorder:
         if session is None:
             raise RuntimeError("Live rewind is not recording")
         with session.condition:
+            if session.stop_event.is_set():
+                raise RuntimeError("Live rewind is closing")
             window = session.window()
             target = None
             if seconds is not None:
@@ -401,7 +437,7 @@ class SegmentedTimeShiftRecorder:
                     return
             if session.stop_event.is_set():
                 return
-            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if _WINDOWS else 0
             with session.condition:
                 if session.stop_event.is_set():
                     return
@@ -409,7 +445,7 @@ class SegmentedTimeShiftRecorder:
                 # provider URL with credentials, and unbounded logs fill disk.
                 session.process = subprocess.Popen(self._command(session), stdin=subprocess.DEVNULL,
                                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                                   creationflags=flags)
+                                                   creationflags=flags, start_new_session=not _WINDOWS)
             begun = time.monotonic()
             while not session.stop_event.wait(0.1):
                 self._read_index(session)
@@ -436,17 +472,58 @@ class SegmentedTimeShiftRecorder:
         except Exception:
             session.fail("FFmpeg could not start the live buffer. Check its installation and disk access.")
         finally:
+            if not self._terminate_capture(session):
+                session.fail("The live buffer process could not be closed. Reconnect after it exits.")
+
+    @staticmethod
+    def _terminate_capture(session):
+        """Stop the owned writer tree, including executable package-manager shims.
+
+        Windows Popen.terminate()/kill() only stop the parent. Chocolatey's
+        FFmpeg shim waits for a separate writer that retains the segment file
+        handles. Never kill that parent before taskkill /T has found its child.
+        Both cleanup and the capture worker use this lock and the same path.
+        """
+        with session.termination_lock:
             process = session.process
-            if process and process.poll() is None:
+            if process is None or process.poll() is not None:
+                return True
+            if _WINDOWS:
+                taskkill = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
+                                        "System32", "taskkill.exe")
                 try:
-                    process.terminate()
-                    process.wait(timeout=2)
-                except Exception:
-                    try:
-                        process.kill()
-                        process.wait(timeout=1)
-                    except Exception:
-                        pass
+                    result = subprocess.run([taskkill, "/PID", str(process.pid), "/T", "/F"],
+                                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                            stderr=subprocess.DEVNULL, timeout=2.5,
+                                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                    if result.returncode and process.poll() is None:
+                        return False
+                except (OSError, subprocess.SubprocessError):
+                    return process.poll() is not None
+            else:
+                # The capture starts in its own session. Killing this group
+                # cannot affect the player, and also covers POSIX wrappers.
+                try:
+                    os.killpg(process.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                except OSError:
+                    return False
+                try:
+                    process.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    pass
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                except OSError:
+                    return False
+            try:
+                process.wait(timeout=1)
+                return True
+            except (OSError, subprocess.TimeoutExpired):
+                return False
 
     def _read_index(self, session):
         try:
@@ -536,42 +613,67 @@ class SegmentedTimeShiftRecorder:
                 with session.condition:
                     session.condition.notify_all()
                 self._closing.append(session)
-                threading.Thread(target=self._close_session, args=(session,), daemon=True,
-                                 name="timeshift-cleanup").start()
+            for pending in self._closing:
+                # Channel changes call stop(), so retry transient Windows
+                # sharing violations here as well as during final close().
+                if pending is session or pending.cleanup_error:
+                    if pending.cleanup_thread and pending.cleanup_thread.is_alive():
+                        continue
+                    pending.cleanup_thread = threading.Thread(target=self._close_session,
+                                                              args=(pending,), daemon=True,
+                                                              name="timeshift-cleanup")
+                    pending.cleanup_thread.start()
 
     def _close_session(self, session):
-        session.stop_event.set()
-        with session.condition:
-            session.condition.notify_all()
-        process = session.process
-        if process and process.poll() is None:
-            try:
-                process.terminate()
-            except OSError:
-                pass
-        if session.server:
-            session.server.shutdown()
-            session.server.server_close()
-        for server in session.tcp_servers:
-            self._close_tcp(server)
-        if session.worker and session.worker is not threading.current_thread():
-            session.worker.join(timeout=3.5)
-        # Only this generation's directory is removed; an older stop can
-        # never delete the new channel's files.
-        for _ in range(10):
-            try:
-                shutil.rmtree(session.directory)
-                break
-            except FileNotFoundError:
-                break
-            except OSError:
-                time.sleep(0.1)
-        session.closed.set()
+        with session.cleanup_lock:
+            if session.closed.is_set():
+                return
+            session.cleanup_error = ""
+            session.stop_event.set()
+            with session.condition:
+                clients = list(session.clients)
+                session.condition.notify_all()
+            # Interrupt blocked sendall/read requests before removing files.
+            # Windows cannot unlink a segment still open in a reader thread.
+            for client in clients:
+                try:
+                    client.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+            stopped = self._terminate_capture(session)
+            if session.server:
+                session.server.shutdown()
+                session.server.server_close()
+            for server in session.tcp_servers:
+                self._close_tcp(server)
+            if session.worker and session.worker is not threading.current_thread():
+                session.worker.join(timeout=1)
+            deadline = time.monotonic() + 1
+            with session.condition:
+                while session.clients and time.monotonic() < deadline:
+                    session.condition.wait(max(0, deadline - time.monotonic()))
+                readers_closed = not session.clients
+            if (not stopped or not readers_closed or
+                    (session.worker and session.worker.is_alive())):
+                session.cleanup_error = "The live buffer still has an active writer or reader."
+                return
+            # Only this generation's directory is removed. The closed event
+            # means handles AND files are gone, not merely that retries ended.
+            for _ in range(10):
+                try:
+                    shutil.rmtree(session.directory)
+                    session.closed.set()
+                    return
+                except FileNotFoundError:
+                    session.closed.set()
+                    return
+                except OSError:
+                    time.sleep(0.1)
+            session.cleanup_error = "The live buffer files are still locked and could not be removed."
 
     def close(self):
         self.stop()
-        for session in list(self._closing):
-            session.closed.wait(4.5)
+        return self.wait_stopped()
 
     def wait_stopped(self, timeout=4.5):
         """Worker-only synchronization before opening a direct provider input."""

@@ -124,6 +124,7 @@ def test_stale_session_cleanup_cannot_delete_new_channel(recorder, video):
     wait_for(lambda: current.finished)
     assert old.closed.wait(2)
     assert old.process.poll() is not None
+    assert not old.directory.exists(), "a stopped writer still owns the previous channel's files"
     assert current.directory.exists()
     assert recorder.get_buffered_seconds() > 5
     assert recorder.start_prepared(first_url) is False

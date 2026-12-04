@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: tv-validation-${{ github.ref }}
+  group: tv-validation-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -49,8 +49,10 @@ jobs:
       - name: Compile every application module
         run: python -m compileall -q SmartIPTV.py smart_tv_ui.py tv_surfaces.py tv_transport.py tv_chrome.py timeshift.py timeshift_player.py
       - name: Run rendering, navigation and playback regressions
+        id: tests
         run: python -m pytest -q --junitxml=.artifacts/test-results.xml
       - name: Capture every dialog and settings section
+        if: success() || steps.tests.outcome == 'failure'
         run: python tests/capture_surfaces.py --output .artifacts/surfaces
       - name: Upload validation evidence
         if: always()

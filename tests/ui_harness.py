@@ -6,6 +6,8 @@ Only startup side effects are removed; dialog and player implementations are
 compiled unchanged from the working source.
 """
 import ast
+import atexit
+import logging
 import os
 from pathlib import Path
 import sys
@@ -17,11 +19,27 @@ if os.name == "nt" and os.environ.get("PYTHON_VLC_LIB_PATH"):
     _vlc_dll_directory = os.add_dll_directory(str(Path(os.environ["PYTHON_VLC_LIB_PATH"]).parent))
 
 
+def _cleanup_fixture(temp):
+    # Windows refuses to delete a still-open log file. Close only handlers
+    # belonging to this isolated fixture before TemporaryDirectory finalizes.
+    root = Path(temp.name).resolve()
+    loggers = [logging.getLogger(), *logging.Logger.manager.loggerDict.values()]
+    for logger in loggers:
+        if not isinstance(logger, logging.Logger):
+            continue
+        for handler in list(logger.handlers):
+            if isinstance(handler, logging.FileHandler) and Path(handler.baseFilename).resolve().is_relative_to(root):
+                logger.removeHandler(handler)
+                handler.close()
+    temp.cleanup()
+
+
 def load_application():
     previous = sys.modules.get("smartiptv_ui_fixture")
     if previous is not None:
         return previous
     temp = tempfile.TemporaryDirectory(prefix="smartiptv-ui-")
+    atexit.register(_cleanup_fixture, temp)
     os.environ["APPDATA"] = temp.name
     os.environ["LOCALAPPDATA"] = temp.name
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
