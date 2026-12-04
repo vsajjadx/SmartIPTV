@@ -813,6 +813,27 @@ def _settings_general_geometry(ns,root):
         label.setText(display);label.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
         line.addWidget(label,1);layout.insertWidget(index,row)
         row.show();symbol.show();label.show()
+    renderer=getattr(root,"_vo_combo",None)
+    for index in range(layout.count()):
+        row=layout.itemAt(index).layout()
+        if not isinstance(row,QHBoxLayout) or row.indexOf(renderer)<0:continue
+        caption=next((row.itemAt(j).widget() for j in range(row.count())
+                      if isinstance(row.itemAt(j).widget(),QLabel)),None)
+        if caption is None:break
+        # Wider Linux fallback fonts make the original caption + dropdown
+        # exceed the 800px dialog. Native form wrapping uses the current font
+        # and available width, and returns to one row when the window grows.
+        layout.takeAt(index)
+        while row.count():row.takeAt(0)
+        row.setParent(None);row.deleteLater()
+        form=QFormLayout()
+        form.setContentsMargins(0,0,0,0)
+        form.setHorizontalSpacing(13);form.setVerticalSpacing(7)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+        form.addRow(caption,renderer);layout.insertLayout(index,form)
+        break
     status=getattr(root,"_lbl_ff",None)
     if status is not None:
         status.ensurePolished()

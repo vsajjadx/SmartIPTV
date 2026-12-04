@@ -5,7 +5,7 @@ import sys
 import pytest
 from PyQt6 import sip
 from PyQt6.QtCore import QCoreApplication, QEvent, QRect, Qt
-from PyQt6.QtGui import QColor
+from PyQt6.QtGui import QColor, QFont, QFontDatabase, QFontInfo
 from PyQt6.QtWidgets import QDialog, QPushButton, QLabel, QWidget, QStyle, QStyleOptionButton
 from ui_harness import load_application, qt_application, settle
 
@@ -170,30 +170,55 @@ def test_compact_settings_warning_and_media_tools_fit_their_controls(ui):
     from ui_harness import make_player, cleanup_player
     module, app = ui
     player = make_player(module)
-    dialog = module.FullSettingsWindow(player, player)
-    dialog.show(); dialog.resize(800, 770); settle(100)
+    families = ("Google Sans", "Segoe UI", "Tahoma", "Arial", "Roboto")
+    substitutions = {name: QFont.substitutes(name) for name in families}
+    # DejaVu Sans is the Linux runner's wider fallback. Exercise it locally
+    # when available as well as the platform's normal Windows/Linux fonts.
+    variants = [False, True] if "DejaVu Sans" in QFontDatabase.families() else [False]
+    dialog = None
     try:
-        page = dialog.stack.widget(0)
-        warning = next(label for label in page.findChildren(QLabel)
-                       if "High-Performance is only safe" in label.text())
-        assert warning.isVisible() and not warning.visibleRegion().isEmpty()
-        key, text = module._tv_ui.icon_for_text(warning.text())
-        metrics = warning.fontMetrics()
-        width = warning.contentsRect().width() - (min(28, max(13, metrics.height())) + 7 if key else 0)
-        needed = metrics.boundingRect(QRect(0, 0, width, 1000), int(Qt.TextFlag.TextWordWrap), text).height()
-        assert warning.height() >= needed, "wrapped warning is vertically clipped"
-        status = dialog._lbl_ff
-        key, text = module._tv_ui.icon_for_text(status.text())
-        metrics = status.fontMetrics()
-        needed = metrics.horizontalAdvance(text) + min(28, max(13, metrics.height())) + 7
-        assert status.width() >= needed, "FFmpeg state is clipped by its vector symbol"
-        button = dialog._btn_ff
-        option = QStyleOptionButton(); button.initStyleOption(option)
-        contents = button.style().subElementRect(QStyle.SubElement.SE_PushButtonContents, option, button)
-        key, text = module._tv_ui.icon_for_text(button.text())
-        text = text.replace("&&", "&")
-        icon_width = button.iconSize().width() if key or not button.icon().isNull() else 0
-        assert contents.width() >= button.fontMetrics().horizontalAdvance(text) + icon_width + 4
-        assert page.horizontalScrollBar().maximum() == 0
+        for fallback in variants:
+            if fallback:
+                for name in families:
+                    QFont.removeSubstitutions(name)
+                    QFont.insertSubstitution(name, "DejaVu Sans")
+            dialog = module.FullSettingsWindow(player, player)
+            dialog.show(); dialog.resize(800, 770); settle(100)
+            page = dialog.stack.widget(0)
+            warning = next(label for label in page.findChildren(QLabel)
+                           if "High-Performance is only safe" in label.text())
+            assert warning.isVisible() and not warning.visibleRegion().isEmpty()
+            key, text = module._tv_ui.icon_for_text(warning.text())
+            metrics = warning.fontMetrics()
+            width = warning.contentsRect().width() - (min(28, max(13, metrics.height())) + 7 if key else 0)
+            needed = metrics.boundingRect(QRect(0, 0, width, 1000), int(Qt.TextFlag.TextWordWrap), text).height()
+            assert warning.height() >= needed, "wrapped warning is vertically clipped"
+            status = dialog._lbl_ff
+            key, text = module._tv_ui.icon_for_text(status.text())
+            metrics = status.fontMetrics()
+            needed = metrics.horizontalAdvance(text) + min(28, max(13, metrics.height())) + 7
+            assert status.width() >= needed, "FFmpeg state is clipped by its vector symbol"
+            button = dialog._btn_ff
+            option = QStyleOptionButton(); button.initStyleOption(option)
+            contents = button.style().subElementRect(QStyle.SubElement.SE_PushButtonContents, option, button)
+            key, text = module._tv_ui.icon_for_text(button.text())
+            text = text.replace("&&", "&")
+            icon_width = button.iconSize().width() if key or not button.icon().isNull() else 0
+            assert contents.width() >= button.fontMetrics().horizontalAdvance(text) + icon_width + 4
+            assert page.horizontalScrollBar().maximum() == 0
+            caption = next(label for label in page.findChildren(QLabel)
+                           if "Video Render Engine" in label.text())
+            if fallback and QFontInfo(dialog._vo_combo.font()).family() == "DejaVu Sans":
+                assert dialog._vo_combo.geometry().top() > caption.geometry().bottom()
+            # The same control returns to a horizontal row on a larger screen.
+            dialog.setMaximumWidth(1200); dialog.resize(1200, 770); settle(60)
+            assert (caption.geometry().top() < dialog._vo_combo.geometry().bottom()
+                    and caption.geometry().bottom() > dialog._vo_combo.geometry().top())
+            assert page.horizontalScrollBar().maximum() == 0
+            dialog.hide()
     finally:
-        dialog.hide(); cleanup_player(player)
+        if dialog is not None:dialog.hide()
+        for name, previous in substitutions.items():
+            QFont.removeSubstitutions(name)
+            QFont.insertSubstitutions(name, previous)
+        cleanup_player(player)
