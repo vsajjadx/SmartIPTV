@@ -290,6 +290,9 @@ def _polish_button(ns,w,compact=False):
     if not isinstance(w,(QPushButton,QToolButton)):return
     raw=w.text() if hasattr(w,"text") else ""
     tip=w.toolTip()
+    if type(w).__name__=="_VpnToggleBtn":
+        w.setAccessibleName(tip or "VPN")
+        return
     key,display=_semantic_icon(ns,raw,tip)
     # TVPushButton/TVToolButton render legacy state text in paintEvent.
     # Do not freeze their changing play/pause, volume or recording icons.
@@ -480,9 +483,14 @@ def _rehost_shell(ns,root,lay,profile):
     while lay.count():
         stretch=lay.stretch(0)
         items.append((lay.takeAt(0),stretch))
-    header=_frame("tvDialogHeader")
-    hv=QVBoxLayout(header);hv.setContentsMargins(12,9,12,10);hv.setSpacing(5)
-    _move_item(items.pop(0)[0],hv)
+    first=items.pop(0)[0]
+    first_widget=first.widget()
+    if isinstance(first_widget,QFrame) and first_widget.objectName()=="tvDialogHeader":
+        header=first_widget;hv=header.layout()
+    else:
+        header=_frame("tvDialogHeader")
+        hv=QVBoxLayout(header);hv.setContentsMargins(12,9,12,10);hv.setSpacing(5)
+        _move_item(first,hv)
     if items:
         w=items[0][0].widget()
         if isinstance(w,QLabel) and w.text() in (profile.desc,profile.fa_desc):
