@@ -6,6 +6,7 @@ presentation, keyboard focus and the lifetime of its optional tools popup only.
 from __future__ import annotations
 
 from collections import deque
+import time
 
 from tv_controls import FIELD_ART, MENU_ART
 
@@ -14,7 +15,7 @@ from PyQt6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen, Q
 from PyQt6.QtWidgets import (
     QApplication, QAbstractButton, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
     QPushButton, QScrollArea, QSizePolicy, QSlider, QTabWidget, QVBoxLayout,
-    QWidget,
+    QWidget, QToolTip,
 )
 
 
@@ -117,12 +118,27 @@ class SignalHistory(QObject):
         self.previous = None
         self.quality = None
         self.kbps = None
+        self.last_sample = None
+
+    def reset(self):
+        if self.source is None and not self.samples:
+            return
+        self.source = self.previous = self.last_sample = None
+        self.quality = self.kbps = None
+        self.samples.clear()
+        self.changed.emit()
 
     def observe(self, source, stats, now):
         if source != self.source:
             self.previous = None
             self.samples.clear()
             self.source = source
+            self.last_sample = None
+        # The full dock and mini-dock can fire at nearly the same instant.
+        # Do not consume a counter delta or replace a valid value with a gap.
+        if self.last_sample is not None and 0 <= now - self.last_sample < .75:
+            return False
+        self.last_sample = now
         self.kbps = self.quality = None
         if stats is None:
             self.previous = None
@@ -143,17 +159,90 @@ class SignalHistory(QObject):
             self.previous = (now, displayed, lost, received)
         self.samples.append(self.quality)
         self.changed.emit()
+        return True
+
+
+def sample_playback_signal(c, vlc_module, force=False):
+    """Both transport timers sample the active VLC media independently of visibility."""
+    chart = getattr(c, "_tv_signal", None)
+    if chart is None:
+        return
+    history = chart.history
+    mp = getattr(c, "_mp", None)
+    if mp is None:
+        return
+    # The window clears its active media before dispatching asynchronous stop.
+    # Never sample a stale media-player handle from an invisible legacy dock.
+    if hasattr(c._fs, "_mp") and c._fs._mp is not mp:
+        if c._fs._mp is None:
+            history.reset()
+        return
+    if vlc_module is None:
+        return
+    now = time.monotonic()
+    channel = c._ch.get("url")
+    if (not force and history.source and history.source[0] == channel and
+            history.last_sample is not None and 0 <= now-history.last_sample < .75):
+        return
+    mrl = ""
+    stats = None
+    try:
+        media = c._mp.get_media()
+        if media:
+            mrl = media.get_mrl() or ""
+            if isinstance(mrl, bytes):
+                mrl = mrl.decode("utf-8", errors="replace")
+            counters = vlc_module.MediaStats()
+            if media.get_stats(counters):
+                stats = counters
+    except (AttributeError, OSError, RuntimeError, TypeError):
+        pass
+    history.observe((channel, mrl), stats, now)
+
+
+def suppress_hover_tooltip(obj):
+    """Scope only to playback dock descendants and their popup menus."""
+    while obj is not None:
+        if isinstance(obj, QWidget):
+            if obj.property("tvNoHoverTips") or type(obj).__name__ in ("_FloatingControlBar", "_MiniControlBar", "PlaybackTools"):
+                return True
+        obj = obj.parent() if hasattr(obj, "parent") else None
+    return False
+
+
+class NoHoverTips(QObject):
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.ToolTip and suppress_hover_tooltip(obj):
+            QToolTip.hideText()
+            legacy = getattr(QApplication.instance(), "_tv_global_tip_filter", None)
+            if legacy is not None and legacy._tip is not None:
+                try:
+                    legacy._tip.hide()
+                except RuntimeError:
+                    legacy._tip = None
+            event.accept()
+            return True
+        return False
+
+
+def install_no_hover_tips(c):
+    c.setProperty("tvNoHoverTips", True)
+    app = QApplication.instance()
+    if app is not None and not getattr(app, "_tv_no_hover_tips", None):
+        app._tv_no_hover_tips = NoHoverTips(app)
+        app.installEventFilter(app._tv_no_hover_tips)
 
 
 class SignalChart(QWidget):
     def __init__(self, c):
         super().__init__(c)
         _managed(self)
+        self.dock=c
         self.history = getattr(c._fs, "_tv_signal_history", None)
         if self.history is None:
             self.history = SignalHistory(c._fs)
             c._fs._tv_signal_history = self.history
-        self.caption = _text(c, "Signal", "سیگنال")
+        self.caption = _text(c, "Quality", "کیفیت")
         self.description = _text(c, "Stream quality · video frames displayed / displayed and dropped",
                                  "کیفیت پخش · سهم فریم‌های نمایش‌داده‌شده از فریم‌های نمایش‌داده‌شده و افت‌کرده")
         self.setAccessibleName(_text(c, "Stream quality", "کیفیت سیگنال"))
@@ -161,6 +250,7 @@ class SignalChart(QWidget):
         self.refresh()
 
     def refresh(self):
+        self.caption = _text(self.dock, "Quality", "کیفیت")
         sample = self.history.quality
         self.value = "—" if sample is None else f"{sample:.0f}%"
         rate = self.history.kbps
@@ -174,48 +264,67 @@ class SignalChart(QWidget):
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        rect = QRectF(self.rect()).adjusted(.5, .5, -.5, -.5)
-        p.setBrush(QColor("#14253c"))
-        p.setPen(QColor("#344966"))
-        p.drawRoundedRect(rect, 9, 9)
-        font = self.font()
+        r = QRectF(self.rect()).adjusted(.5,.5,-.5,-.5)
+        p.setBrush(QColor("#122139"))
+        p.setPen(QColor("#415d80"))
+        p.drawRoundedRect(r,8,8)
+        # Separate the value column from the graph; no text can overlap the trace.
+        w,h=self.width(),self.height()
+        wide=w>=138 and h>=28
+        font=self.font()
         font.setPixelSize(11)
         p.setFont(font)
-        metrics = p.fontMetrics()
-        left = 8
-        align = Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
-        if self.width() >= 122:
-            title_width = metrics.horizontalAdvance(self.caption)
-            p.setPen(QColor("#a7b9d8"))
-            p.drawText(QRect(8, 0, title_width + 1, self.height()), align, self.caption)
-            left += title_width + 7
-        label_width = metrics.horizontalAdvance("100%") + 2
-        right = self.width() - label_width - 13
-        color = QColor("#83ddce" if self.history.quality is not None else "#91a3bf")
-        p.setPen(color)
-        p.drawText(QRect(right + 5, 0, label_width, self.height()),
-                   Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, self.value)
-        samples = self.history.samples
-        path = QPainterPath()
-        connected = False
-        for i, value in enumerate(samples):
+        fm=p.fontMetrics()
+        rate=self.history.kbps
+        header=(f"{rate/1000:.2f} Mb/s" if rate is not None and rate>=1000
+                else f"{rate:.0f} kb/s" if rate is not None else self.caption)
+        column=max(fm.horizontalAdvance("100%")+10, fm.horizontalAdvance(header)+10 if wide else 39)
+        plot=QRectF(8,5,max(8,w-column-15),max(6,h-10))
+        if wide:
+            p.setPen(QColor("#a1b7d4"))
+            p.drawText(QRectF(w-column,1,column-5,13),Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter,header)
+        font.setPixelSize(13 if wide else 12)
+        font.setBold(True)
+        p.setFont(font)
+        q=self.history.quality
+        color=QColor("#76dfc6" if q is None or q>=95 else "#ffd080" if q>=75 else "#ff879c")
+        p.setPen(color if q is not None else QColor("#96a9c5"))
+        text_y=13 if wide else 0
+        p.drawText(QRectF(w-column,text_y,column-5,h-text_y),
+                   Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter,self.value)
+        p.save()
+        p.setClipRect(plot.adjusted(-2,-2,2,2))
+        p.setPen(QPen(QColor("#304661"),.8,Qt.PenStyle.DotLine))
+        for fraction in (0.,.5,1.):
+            y=plot.top()+plot.height()*fraction
+            p.drawLine(QPointF(plot.left(),y),QPointF(plot.right(),y))
+        samples=self.history.samples
+        path=QPainterPath()
+        points=[]
+        last=None
+        # Stretch the real samples over the available chart during warm-up;
+        # after 24 observations this becomes a fixed rolling window.
+        step=plot.width()/max(1,len(samples)-1)
+        for i,value in enumerate(samples):
             if value is None:
-                connected = False
+                last=None
                 continue
-            x = right - (len(samples) - i - 1) * (right - left) / (samples.maxlen - 1)
-            y = 7 + (self.height() - 14) * (1 - value / 100)
-            if connected:
-                path.lineTo(x, y)
-            else:
-                path.moveTo(x, y)
-                p.drawPoint(QPointF(x, y))
-            connected = True
-        p.setPen(QPen(color, 1.7, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            x=plot.right()-(len(samples)-i-1)*step
+            y=plot.bottom()-plot.height()*max(0.,min(100.,value))/100.
+            pt=QPointF(x,y)
+            if last is None:path.moveTo(pt)
+            else:path.lineTo(pt)
+            points.append(pt)
+            last=pt
+        p.setPen(QPen(color,1.8,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap,Qt.PenJoinStyle.RoundJoin))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawPath(path)
-        if self.history.quality is None:
-            p.setPen(QPen(QColor("#657792"), 1, Qt.PenStyle.DotLine))
-            p.drawLine(QPoint(left, self.height()//2), QPoint(right, self.height()//2))
+        # Visible singleton and latest sample, even at narrow widths.
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(color)
+        for pt in points:
+            p.drawEllipse(pt,1.2,1.2)
+        p.restore()
         p.end()
 
 
@@ -699,6 +808,7 @@ def modernize_transport(c, ns):
     if getattr(c, "_tv_transport_done", False):
         return
     _managed(c)
+    install_no_hover_tips(c)
     # Detach the obsolete silhouette's layout.  Keep it alive because old
     # compatibility methods still hold its layouts and widget references.
     outer = c.layout()
@@ -773,6 +883,9 @@ def modernize_transport(c, ns):
     c._seek.setAccessibleName(_text(c, "Playback timeline", "خط زمان پخش"))
     c._seek.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
     c._tv_volume = _managed(QWidget(c))
+    c._tv_volume.setObjectName("tvVolume")
+    c._tv_volume.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+    c._tv_volume.setStyleSheet("QWidget#tvVolume{background:#151f35;border:none;border-radius:8px;}")
     c._tv_volume.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
     volume = QHBoxLayout(c._tv_volume)
     volume.setContentsMargins(0, 0, 0, 0)
@@ -845,7 +958,7 @@ def reflow_transport(c):
         c._logo.move(pad, 13)
         c._tv_recording.move(pad + 24, 10)
         cc_width = 116 if width >= 700 else 36
-        signal_width = min(180, max(86, inner // 4))
+        signal_width = min(220, max(112, inner // 3))
         cc_x = width - pad - cc_width
         c._tv_captions.setFixedSize(cc_width, 32)
         c._tv_captions.setText(c._tv_captions.accessibleName() if width >= 700 else "")
@@ -913,11 +1026,15 @@ def install_mini_dock(c, ns):
     # Keep all window actions in their original order and attach a second row
     # below them. It shares the fullscreen sampler and subtitle controller.
     _managed(c)
+    install_no_hover_tips(c)
     c.setFixedHeight(88)
     c.resize(max(420, c.width()), 88)
     bg = c._bg
     old = bg.layout()
     row = QWidget(bg)
+    row.setObjectName("tvMiniPrimary")
+    row.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+    row.setStyleSheet("QWidget#tvMiniPrimary{background:#151f35;border:none;border-radius:8px;}")
     row.setLayout(old)
     shell = QVBoxLayout(bg)
     shell.setContentsMargins(9, 3, 9, 5)
@@ -930,7 +1047,7 @@ def install_mini_dock(c, ns):
     tools.setSpacing(5)
     tools.setDirection(QHBoxLayout.Direction.LeftToRight)
     c._tv_signal = SignalChart(c)
-    c._tv_signal.setMinimumSize(86, 28)
+    c._tv_signal.setMinimumSize(112, 28)
     tools.addWidget(c._tv_signal, 1)
     hybrid = getattr(c._fs, "_hybrid_sub", None)
     button = hybrid.make_toggle_button(c) if hybrid is not None else None
@@ -965,6 +1082,7 @@ def install(namespace):
         install_mini_dock(c, namespace)
 
     namespace["style_mini_bar"] = style_mini
+    namespace["sample_playback_signal"] = sample_playback_signal
     namespace["set_subtitle_file_status"] = set_subtitle_file_status
     namespace["set_mini_channel"] = set_mini_channel
     namespace["modernize_transport"] = lambda c: modernize_transport(c, namespace)

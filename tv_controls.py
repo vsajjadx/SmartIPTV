@@ -63,6 +63,7 @@ QCheckBox::indicator:disabled, QRadioButton::indicator:disabled, QAbstractItemVi
 """
 
 MENU_ART = """
+QToolButton::menu-indicator, QPushButton::menu-indicator {image:url(tvdesign:down.svg);width:12px;height:12px;}
 QMenu::right-arrow { image:url(tvdesign:right.svg); width:14px; height:14px; }
 QMenu::left-arrow { image:url(tvdesign:left.svg); width:14px; height:14px; }
 QMenu::indicator { width:15px; height:15px; }

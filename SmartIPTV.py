@@ -6352,7 +6352,7 @@ USER_DATA_DIR = os.path.join(_APPDATA, 'SmartIPTV')
 os.makedirs(USER_DATA_DIR, exist_ok=True)
 
 # نسخه‌ی برنامه — همین‌جا برای هر ریلیز جدید به‌روزرسانی شود
-APP_VERSION    = "1.4.0"
+APP_VERSION    = "1.4.1"
 APP_BUILD_DATE = "2026-12-04"
 
 
@@ -17752,7 +17752,7 @@ class _VpnToggleBtn(QPushButton):
         # Set both icon states explicitly. A stale non-null icon previously
         # survived after the text switched, producing duplicate/wrong symbols.
         self.setText("")
-        self.setIcon(_tv_ui.icon("shield" if is_on else "web", "#9de9ba" if is_on else "#bed0ef", 48))
+        self.setIcon(_tv_ui.icon("shield" if is_on else "shield_off", "#9de9ba" if is_on else "#bed0ef", 48))
         self.setIconSize(QSize(20, 20))
         self.setProperty("vpnEnabled", bool(is_on))
         self.setAccessibleName("VPN روشن" if is_on else "VPN خاموش")
@@ -19461,6 +19461,15 @@ class _GlobalToolTipFilter(QObject):
     def eventFilter(self, obj, event):
         et = event.type()
         if et == QEvent.Type.ToolTip:
+            from tv_transport import suppress_hover_tooltip
+            if suppress_hover_tooltip(obj):
+                if self._tip is not None:
+                    try:
+                        self._tip.hide()
+                    except RuntimeError:
+                        self._tip = None
+                event.accept()
+                return True
             text = ""
             try:
                 text = obj.toolTip() if hasattr(obj, "toolTip") else ""
@@ -19649,7 +19658,10 @@ class HomeMenuWidget(QWidget):
         self._tile_btns = {}
         # ── نگهداری pixmap اصلی (بدون مقیاس) هر کاشی برای رسم مجدد با کیفیت
         #    کامل هنگام تغییر اندازه، به‌جای مقیاس‌دهی روی نسخه‌ی قبلاً کوچک‌شده
-        self._tile_pixmaps = {}
+        # Old custom-logo keys are UI chrome only; never load or delete their files.
+        ui_state = self._player.config_data.setdefault("ui_state", {})
+        ui_state.pop("tile_icons", None)
+        ui_state.pop("search_icon_path", None)
         # ── قالب استایل هر کاشی با جای‌خالی __FONTSIZE__ — تا بتوانیم
         #    هنگام resize دوباره با اندازه‌ی جدید اعمالش کنیم
         self._tile_style_tmpls = {}
@@ -19683,25 +19695,11 @@ class HomeMenuWidget(QWidget):
             btn.setStyleSheet(tile_style_tmpl.replace("__FONTSIZE__", "240"))
             btn.clicked.connect(lambda checked, m=mode: self._player._navigate_from_home(m))
 
-            # ── Right-click context menu for icon change ──────────────────────
-            btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-            btn.customContextMenuRequested.connect(
-                lambda pos, b=btn, m=mode: self._show_tile_context_menu(pos, b, m)
-            )
-
             self._tile_btns[mode] = btn
             self._tile_style_tmpls[mode] = tile_style_tmpl
-
-            # ── Load saved custom icon if exists ──────────────────────────────
-            saved_icons = self._player.config_data.get("ui_state", {}).get("tile_icons", {})
-            if mode in saved_icons and os.path.isfile(saved_icons[mode]):
-                pix = QPixmap(saved_icons[mode])
-                if not pix.isNull():
-                    self._tile_pixmaps[mode] = pix
-                    btn.setText("")
-                    btn.setIcon(QIcon(pix))
-                    btn.setIconSize(pix.scaled(360, 360, Qt.AspectRatioMode.KeepAspectRatio,
-                                               Qt.TransformationMode.SmoothTransformation).size())
+            btn.setText("")
+            btn.setIcon(_tv_ui.icon(mode))
+            btn.setIconSize(QSize(64, 64))
 
             row_lay.addWidget(btn)
 
@@ -19735,16 +19733,10 @@ class HomeMenuWidget(QWidget):
             "font-size:24px;}"
             "QPushButton:pressed{background:rgba(66,133,244,80);}")
         # بارگذاری آیکون سفارشی Save‌شده
-        _saved_si = self._player.config_data.get("ui_state", {}).get("search_icon_path", "")
-        if _saved_si and os.path.isfile(_saved_si):
-            _pix = QPixmap(_saved_si)
-            if not _pix.isNull():
-                self._search_icon_btn.setText("")
-                self._search_icon_btn.setIcon(QIcon(_pix))
-                self._search_icon_btn.setIconSize(QSize(36, 36))
+        self._search_icon_btn.setText("")
+        self._search_icon_btn.setIcon(_tv_ui.icon("search"))
+        self._search_icon_btn.setIconSize(QSize(36, 36))
         self._search_icon_btn.clicked.connect(self._open_global_search)
-        self._search_icon_btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self._search_icon_btn.customContextMenuRequested.connect(self._search_icon_ctx)
         sir_lay.addWidget(self._search_icon_btn)
         sir_lay.addStretch()
         lay.addWidget(search_icon_row)
@@ -19979,19 +19971,9 @@ class HomeMenuWidget(QWidget):
         scale = max(0.45, min(scale, 2.0))
 
         for mode, btn in tile_btns.items():
-            pix = self._tile_pixmaps.get(mode)
-            if pix is not None and not pix.isNull():
-                size = max(90, int(360 * scale))
-                btn.setIconSize(pix.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatio,
-                                            Qt.TransformationMode.SmoothTransformation).size())
-            else:
-                font_px = max(60, int(240 * scale))
-                f = btn.font()
-                f.setPixelSize(font_px)
-                btn.setFont(f)
-                tmpl = self._tile_style_tmpls.get(mode)
-                if tmpl:
-                    btn.setStyleSheet(tmpl.replace("__FONTSIZE__", str(font_px)))
+            side = max(40, min(160, int(96 * scale)))
+            btn.setIcon(_tv_ui.icon(mode, size=side * 2))
+            btn.setIconSize(QSize(side, side))
 
     def _reposition_search_results_panel(self):
         """پنل شناور نتایج جستجو را زیر نوار جستجو قرار می‌دهد.
@@ -20222,55 +20204,6 @@ class HomeMenuWidget(QWidget):
         except Exception:
             pass
 
-    def _search_icon_ctx(self, pos):
-        """Menuی راست‌کلیک آیکون جستجو — تعویض یا ریست."""
-        menu = QMenu(self)
-        menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        menu.setStyleSheet(
-            "QMenu{background:transparent;color:#202020;border:1px solid rgba(66,133,244,60);"
-            "border-radius:12px;padding:6px;font-size:14px;}"
-            "QMenu::item{padding:9px 20px;border-radius:8px;margin:2px;}"
-            "QMenu::item:selected{background:rgba(66,133,244,28);color:#fff;}"
-            "QMenu::separator{height:1px;background:rgba(255,255,255,10);margin:4px 12px;}"
-        )
-        act_change = menu.addAction("🖼  Change Search Logo")
-        act_reset  = menu.addAction("↩  Reset to Default Logo (🔍)")
-        action = menu.exec(self._search_icon_btn.mapToGlobal(pos))
-        if action == act_change:
-            self._change_search_icon()
-        elif action == act_reset:
-            self._reset_search_icon()
-
-    def _change_search_icon(self):
-        path, _ = AppFileDialog.getOpenFileName(
-            self, "Select Search Logo", str(Path.home()),
-            "Images (*.png *.jpg *.jpeg *.svg *.ico *.bmp *.webp)"
-        )
-        if not path:
-            return
-        pix = QPixmap(path)
-        if pix.isNull():
-            return
-        self._search_icon_btn.setText("")
-        self._search_icon_btn.setIcon(QIcon(pix))
-        self._search_icon_btn.setIconSize(QSize(36, 36))
-        self._player.config_data.setdefault("ui_state", {})["search_icon_path"] = path
-        try:
-            with open(CONFIG_FILE, "w", encoding="utf-8") as f:
-                json.dump(self._player.config_data, f, ensure_ascii=False, indent=2)
-        except Exception:
-            pass
-
-    def _reset_search_icon(self):
-        self._search_icon_btn.setIcon(QIcon())
-        self._search_icon_btn.setText("🔍")
-        self._player.config_data.setdefault("ui_state", {}).pop("search_icon_path", None)
-        try:
-            with open(CONFIG_FILE, "w", encoding="utf-8") as f:
-                json.dump(self._player.config_data, f, ensure_ascii=False, indent=2)
-        except Exception:
-            pass
-
     def _on_global_search(self, txt: str):
         txt = txt.strip()
         if not txt:
@@ -20375,82 +20308,6 @@ class HomeMenuWidget(QWidget):
         except Exception:
             pass
         self._close_global_search()
-
-    def _show_tile_context_menu(self, pos, btn, mode):
-        """Menuی راست‌کلیک برای هر کاشی — تغییر لوگو."""
-        menu = QMenu(self)
-        menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        menu.setStyleSheet(
-            "QMenu{background:transparent;color:#202020;border:1px solid rgba(66,133,244,60);"
-            "border-radius:12px;padding:6px;font-size:14px;}"
-            "QMenu::item{padding:9px 20px;border-radius:8px;margin:2px;}"
-            "QMenu::item:selected{background:rgba(66,133,244,28);color:#fff;}"
-            "QMenu::separator{height:1px;background:rgba(255,255,255,10);margin:4px 12px;}"
-        )
-
-        act_change = menu.addAction("🖼  Change Logo")
-        act_reset  = menu.addAction("↩  Reset to Default Logo")
-
-        action = menu.exec(btn.mapToGlobal(pos))
-
-        if action == act_change:
-            self._change_tile_icon(btn, mode)
-        elif action == act_reset:
-            self._reset_tile_icon(btn, mode)
-
-    def _change_tile_icon(self, btn, mode):
-        """باز کردن انتخاب‌گر تصویر و اعمال لوگوی جدید روی کاشی."""
-        path, _ = AppFileDialog.getOpenFileName(
-            self, "Select Logo", str(Path.home()),
-            "Images (*.png *.jpg *.jpeg *.svg *.ico *.bmp *.webp)"
-        )
-        if not path:
-            return
-
-        pix = QPixmap(path)
-        if pix.isNull():
-            return
-
-        self._tile_pixmaps[mode] = pix
-        btn.setText("")
-        btn.setIcon(QIcon(pix))
-        # اندازه‌ی متناسب با عرض فعلی کاشی، نه یک مقدار ثابت
-        self._rescale_tiles()
-
-        # Save مسیر در config
-        self._player.config_data.setdefault("ui_state", {}).setdefault("tile_icons", {})[mode] = path
-        try:
-            with open(CONFIG_FILE, "w", encoding="utf-8") as f:
-                json.dump(self._player.config_data, f, ensure_ascii=False, indent=2)
-        except Exception:
-            pass
-
-    def _reset_tile_icon(self, btn, mode):
-        """Reset tile to default emoji."""
-        default_icons = {
-            "tv":      "📺",
-            "web":     "🌐",
-            "vod":     "🎬",
-            "series":  "🎞",
-            "storage": "💾",
-        }
-        self._tile_pixmaps.pop(mode, None)
-        btn.setIcon(QIcon())
-        btn.setText(default_icons.get(mode, ""))
-        # اندازه‌ی فونت ایموجی را متناسب با عرض فعلی کاشی تنظیم کن
-        # (نه یک مقدار ثابت اشتباه مثل ۸۰ که قبلاً اینجا بود)
-        self._rescale_tiles()
-
-        # حذف از config
-        tile_icons = self._player.config_data.get("ui_state", {}).get("tile_icons", {})
-        tile_icons.pop(mode, None)
-        try:
-            with open(CONFIG_FILE, "w", encoding="utf-8") as f:
-                json.dump(self._player.config_data, f, ensure_ascii=False, indent=2)
-        except Exception:
-            pass
-
-    # ── پس‌زمینه صفحه اصلی (تصویر یا ویدیو) ───────────────────────────────────
 
     _GRADIENT_STYLE = _tv_ui.GRADIENT
 
@@ -20879,6 +20736,7 @@ class _MiniControlBar(QWidget):
     def set_player(self, mp, vlc_inst, ch: dict = None, vol: int = 100):
         self._mp = mp; self._vlc_inst = vlc_inst; self._ch = ch or {}
         _tv_ui.set_mini_channel(self)
+        _tv_ui.sample_playback_signal(self, globals().get("vlc"), force=True)
         vlc_vol = max(0, min(200, int(vol)))
         self._vol = vlc_vol
         self._vol_sl.blockSignals(True); self._vol_sl.setValue(vlc_vol); self._vol_sl.blockSignals(False)
@@ -20952,6 +20810,7 @@ class _MiniControlBar(QWidget):
         except Exception: pass
 
     def _tick(self):
+        _tv_ui.sample_playback_signal(self, globals().get("vlc"))
         if not self._mp or not self.isVisible(): return
         try:
             ref = self._ts_ref()
@@ -22966,7 +22825,8 @@ class _FloatingControlBar(QWidget):
         """بروزرسانی برچسب‌های اطلاعات سیگنال با داده‌های VLC."""
         import time as _time
         mp = self._mp
-        if not mp:
+        if not mp or (hasattr(self._fs, '_mp') and self._fs._mp is not mp):
+            self._tv_signal.history.reset()
             return
 
         # ── رزولوشن ────────────────────────────────────────────────────────────
@@ -23474,6 +23334,7 @@ class _FloatingControlBar(QWidget):
         return None
 
     def _tick(self):
+        _tv_ui.sample_playback_signal(self, globals().get("vlc"))
         # ── پخش Auto: تشخیص پایان فایل — خارج از gate نمایش ────────────
         if self._mp and self._autoplay_enabled and not self._autoplay_triggered:
             try:
@@ -32023,9 +31884,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             "widget_positions": _prev.get("widget_positions", {}),
             "widget_sizes": _prev.get("widget_sizes", {}),
             "osd_splitter_sizes": _prev.get("osd_splitter_sizes", [185, 430]),
-            "tile_icons": _prev.get("tile_icons", {}),
             # ── فیلدهایی که نباید هنگام Save ui_state پاک شوند ─────────
-            "search_icon_path": _prev.get("search_icon_path", ""),
             "search_history":   _prev.get("search_history", []),
             "search_panel_size": _prev.get("search_panel_size"),
             "autoplay":         _prev.get("autoplay", False),
@@ -36520,6 +36379,7 @@ if __name__=="__main__":
 
     # ── جایگزینی همه‌ی تولتیپ‌های بومی برنامه با نسخه‌ی گرد/شفاف سفارشی ──────
     _tooltip_filter = _GlobalToolTipFilter(app)
+    app._tv_global_tip_filter = _tooltip_filter
     app.installEventFilter(_tooltip_filter)
 
     # ── ترمیم عمومی باگ «پنجره شفاف می‌شود» ────────────────────────────────

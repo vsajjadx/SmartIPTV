@@ -301,8 +301,7 @@ def resize_home(home):
     for mode,b in getattr(home,"_tile_btns",{}).items():
         b.setMinimumHeight(round(104*scale));b.setIconSize(QSize(round(42*scale),round(42*scale)))
         b.setText(name(home._player,mode))
-        pix=getattr(home,"_tile_pixmaps",{}).get(mode)
-        b.setIcon(QIcon(pix) if pix is not None and not pix.isNull() else icon(mode,COLORS[mode][0],96))
+        b.setIcon(icon(mode,COLORS[mode][0],96))
     scroll=getattr(home,"_tv_scroll",None)
     if scroll is not None:
         card_height=max(116,round(126*scale))
@@ -331,12 +330,11 @@ def apply_home(home, history, request_image, guide, recordings):
     brand=label("SmartIPTV",27,"#eef1ff",700);brand.setAccessibleName("SmartIPTV");hl.addWidget(brand)
     hl.addStretch(1)
     home._tv_clock=label(datetime.now().strftime("%H:%M"),23,"#e5eaff",600);hl.addWidget(home._tv_clock)
-    for btn,txt,key in ((home._search_icon_btn,"","search"),(home._btn_hamburger,"⋯",None),
-                       (home._btn_home_min,"−",None),(home._btn_home_max,"□",None),(home._btn_home_close,"×",None)):
+    for btn,txt,key in ((home._search_icon_btn,"","search"),(home._btn_hamburger,"","more"),
+                       (home._btn_home_min,"","minimize"),(home._btn_home_max,"□",None),(home._btn_home_close,"","close")):
         btn.setParent(header);btn.setText(txt);btn.setFixedSize(38,36);btn.setStyleSheet(BTN)
         if key:
-            saved=home._player.config_data.get("ui_state",{}).get("search_icon_path","")
-            if not saved or not os.path.isfile(saved):btn.setIcon(icon(key));btn.setIconSize(QSize(22,22))
+            btn.setIcon(icon(key));btn.setIconSize(QSize(22,22))
         home._tv_keys.watch(btn);hl.addWidget(btn);btn.show()
     home._btn_home_vpn.setParent(header);hl.insertWidget(hl.count()-3,home._btn_home_vpn);home._btn_home_vpn.show()
     old_layout.addWidget(header)
@@ -374,14 +372,12 @@ def apply_home(home, history, request_image, guide, recordings):
     home._tv_hero = HomeFeature(home, request_image)
     content.addWidget(home._tv_hero)
     grid=QGridLayout();grid.setContentsMargins(0,0,0,0);grid.setSpacing(11);home._tv_tile_grid=grid
-    saved_pix=dict(home._tile_pixmaps);home._tile_btns={};home._tile_pixmaps=saved_pix
+    home._tile_btns={}
     for i,mode in enumerate(("tv","vod","series","storage","web")):
         b=QToolButton();b.setText(name(p,mode));b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         b.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Fixed);b.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         b.setCursor(Qt.CursorShape.PointingHandCursor);b.setAccessibleName(name(p,mode))
         b.setStyleSheet(tile_style(*COLORS[mode]));b.clicked.connect(lambda checked=False,m=mode:p._navigate_from_home(m))
-        b.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        b.customContextMenuRequested.connect(lambda pos,m=mode,w=b:home._show_tile_context_menu(pos,w,m))
         home._tv_keys.watch(b);home._tile_btns[mode]=b;grid.addWidget(b,0,i)
     content.addLayout(grid)
     def section(key,action):
@@ -572,17 +568,22 @@ def svg_pixmap(svg,size):
     p=QPainter(px);p.setRenderHint(QPainter.RenderHint.Antialiasing);renderer.render(p);p.end()
     return px
 
-@lru_cache(maxsize=384)
+import tv_iconography as _iconography
+_THEME_ICON_KEYS=set()
+def is_theme_icon(value):
+    return not value.isNull() and value.cacheKey() in _THEME_ICON_KEYS
+
+@lru_cache(maxsize=768)
 def icon(key,color="#dfe7ff",size=48):
-    if key=="brand":return QIcon(svg_pixmap(BRAND_SVG,size))
-    body=ICONS.get(key,ICONS["play"]).replace("currentColor",color)
-    svg=('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">'
-         '<g fill="none" stroke="'+color+'" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+body+'</g></svg>')
-    return QIcon(svg_pixmap(svg,size))
+    source=BRAND_SVG if key=="brand" else _iconography.svg(key,color)
+    result=QIcon(svg_pixmap(source,max(16,int(size))))
+    _THEME_ICON_KEYS.add(result.cacheKey())
+    return result
 
 def brand_icon():
     result=QIcon()
     for size in (16,20,24,32,48,64,128,256):result.addPixmap(svg_pixmap(BRAND_SVG,size))
+    _THEME_ICON_KEYS.add(result.cacheKey())
     return result
 
 def write_brand_ico(path):
@@ -1842,3 +1843,13 @@ _install_tv_surfaces(globals())
 from tv_transport import install as _install_tv_transport
 _install_tv_transport(globals())
 del _install_tv_transport
+
+# One icon system for every registered command, including proxy-style artwork.
+_missing = set(ICONS) - set(_iconography.GLYPHS)
+if _missing:
+    raise RuntimeError("Missing redesigned TV icons: "+", ".join(sorted(_missing)))
+ICONS.clear()
+ICONS.update(_iconography.GLYPHS)
+BRAND_SVG = _iconography.BRAND
+icon.cache_clear()
+GLYPHS.update({"\U0001f6ab":"hide", "\U0001f6d1":"stop", "\u23fb":"power", "\U0001f4f4":"mute"})

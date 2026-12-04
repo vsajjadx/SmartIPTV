@@ -339,8 +339,19 @@ def _trim_chrome(ns,text):
 def _semantic_icon(ns,text,tip=""):
     # Exact leading glyphs and explicit button tooltips take precedence.
     key,display=ns["icon_for_text"](text,tip)
-    if key:return key,display
     s=(str(text)+" "+str(tip)).casefold()
+    # Specific intent has priority over generic leading pictograms.
+    precise=(("multi-view","multiview"),("multiview","multiview"),
+             ("remove from favorites","fav"),("add to favorites","fav"),
+             ("subtitle file","subtitles"),("live subtitles","cc"),
+             ("quit","power"),("exit","power"),("timeshift","history"),
+             ("hide channel","hide"),("show channel","eye"),
+             ("\u0686\u0646\u062f\u0646\u0645\u0627\u06cc\u06cc","multiview"),
+             ("\u067e\u0646\u0647\u0627\u0646 \u06a9\u0631\u062f\u0646 \u06a9\u0627\u0646\u0627\u0644","hide"),
+             ("\u062e\u0631\u0648\u062c","power"))
+    for word,k in precise:
+        if word in s:return k,display if key else str(text or "")
+    if key:return key,display
     exact=(("copy","copy"),("paste","clipboard"),("sort","sort"),("filter","filter"),
            ("scan","scan"),("disconnect","disconnect"),("connect","connect"),
            ("select folder","folder_open"),("new folder","folder_add"),("open file","file"),
@@ -372,9 +383,12 @@ def _polish_button(ns,w,compact=False):
     # Do not freeze their changing play/pause, volume or recording icons.
     dynamic=isinstance(w,(ns["TVPushButton"],ns["TVToolButton"]))
     if dynamic:w.setProperty("tvUseSemanticIcon",True)
-    if w.icon().isNull() and key and not dynamic:
-        w.setIcon(ns["icon"](key));w.setIconSize(QSize(20,20))
-        if display!=raw:w.setText(display)
+    existing=w.icon()
+    foreign=not existing.isNull() and not ns["is_theme_icon"](existing)
+    if foreign or (existing.isNull() and key and not dynamic):
+        # Re-evaluate the command, not the artwork of a legacy or platform icon.
+        w.setIcon(ns["icon"](key or "action"));w.setIconSize(QSize(20,20))
+        if key and display!=raw and not dynamic:w.setText(display)
     if not w.accessibleName():
         w.setAccessibleName(display or tip or (key.replace("_"," ").title() if key else raw))
     intent=_button_intent(display or raw or tip)
@@ -1111,6 +1125,11 @@ def install(ns):
         def eventFilter(self,obj,event):
             if event.type()!=QEvent.Type.Show or not isinstance(obj,QWidget):
                 return False
+            if isinstance(obj,(QPushButton,QToolButton)):
+                current=obj.icon()
+                if not current.isNull() and not ns["is_theme_icon"](current):
+                    k,display=_semantic_icon(ns,obj.text(),obj.toolTip() or obj.accessibleName())
+                    obj.setIcon(ns["icon"](k or "action"))
             if obj.property("tvSurfaceManaged"):
                 return False
             result=super().eventFilter(obj,event)
@@ -1126,9 +1145,13 @@ def install(ns):
                 if obj.styleSheet()!=MENU_QSS:
                     obj.setStyleSheet(MENU_QSS)
                 for a in obj.actions():
-                    if not a.isSeparator() and a.icon().isNull():
-                        k,_=_semantic_icon(ns,a.text(),a.toolTip())
-                        if k:a.setIcon(ns["icon"](k))
+                    if a.isSeparator():continue
+                    k,display=_semantic_icon(ns,a.text(),a.toolTip())
+                    if k:
+                        a.setIcon(ns["icon"](k))
+                        if display and display!=a.text():a.setText(display)
+                    elif not a.icon().isNull() and not ns["is_theme_icon"](a.icon()):
+                        a.setIcon(ns["icon"]("action"))
             return result
     def setup_application(app):
         if not getattr(app,"_tv_style_v3",None):
