@@ -153,8 +153,14 @@ class NavKeys(QObject):
         if options:
             best=min(options,key=lambda x:x[0])[1]
             best.setFocus(Qt.FocusReason.TabFocusReason)
-            scroll=getattr(self.home,"_tv_scroll",None)
-            if scroll and scroll.isAncestorOf(best):scroll.ensureWidgetVisible(best,20,20)
+            # The navigation root can be the foreground shell, a dialog, or a
+            # rail. Discover the actual scroll area instead of assuming it is
+            # stored on that root (the home foreground never had _tv_scroll).
+            ancestor=best.parentWidget()
+            while ancestor is not None:
+                if isinstance(ancestor,QScrollArea):
+                    ancestor.ensureWidgetVisible(best,20,20)
+                ancestor=ancestor.parentWidget()
         return True
 
 class GridKeys(QObject):
@@ -162,6 +168,65 @@ class GridKeys(QObject):
         if e.type()==QEvent.Type.KeyPress and e.key() in (Qt.Key.Key_Return,Qt.Key.Key_Enter,Qt.Key.Key_Select):
             if isinstance(obj,QListWidget) and obj.currentItem():
                 obj.itemClicked.emit(obj.currentItem());return True
+        return False
+
+class LibraryKeys(QObject):
+    """Directional focus transitions between TV rails, search and item grids."""
+    def __init__(self,player):
+        super().__init__(player);self.player=player
+    def _active_nav(self):
+        buttons=getattr(self.player,"_tv_library_nav",{})
+        return next((b for b in buttons.values() if b.isChecked()),buttons.get("tv"))
+    def _content(self):
+        p=self.player;stack=getattr(p,"left_stack",None)
+        if stack is not None and stack.currentIndex()==2:return getattr(p,"_folder_list_movie",None)
+        return p.lists.get(p.get_current_tid())
+    @staticmethod
+    def _focus(view):
+        if view is None or not view.isVisible() or not view.isEnabled():return False
+        view.setFocus(Qt.FocusReason.TabFocusReason)
+        if isinstance(view,QListWidget):
+            item=view.currentItem()
+            if item is None or item.isHidden():
+                for row in range(view.count()):
+                    if not view.item(row).isHidden():view.setCurrentRow(row);break
+            if view.currentItem() is not None:view.scrollToItem(view.currentItem())
+        return True
+    def eventFilter(self,obj,event):
+        if event.type()!=QEvent.Type.KeyPress:return False
+        key=event.key();p=self.player;cats=getattr(p,"_tv_cat_list",None)
+        nav=getattr(p,"_tv_library_nav",{})
+        if obj in nav.values() and key==Qt.Key.Key_Right:
+            if cats is not None and cats.isVisible() and cats.count():return self._focus(cats)
+            return self._focus(self._content())
+        if obj is cats:
+            if key==Qt.Key.Key_Right:return self._focus(self._content())
+            if key==Qt.Key.Key_Left:return self._focus(self._active_nav())
+        if isinstance(obj,QLineEdit) and key==Qt.Key.Key_Down:
+            for tid,search in p.searches.items():
+                if obj is search:return self._focus(p.lists.get(tid))
+        if isinstance(obj,QListWidget) and obj is not cats:
+            item=obj.currentItem()
+            if item is None:
+                if key==Qt.Key.Key_Left:
+                    return self._focus(cats if cats is not None and cats.isVisible() else self._active_nav())
+                if key==Qt.Key.Key_Up:
+                    for tid,view in p.lists.items():
+                        if obj is view:return self._focus(p.searches.get(tid))
+                return False
+            rect=obj.visualItemRect(item);grid=max(1,obj.gridSize().width())
+            first_column=rect.left()<=obj.spacing()+4
+            next_item=obj.item(obj.row(item)+1)
+            last_column=next_item is None or obj.visualItemRect(next_item).top()!=rect.top()
+            movie=getattr(p,"_folder_list_movie",None);series=getattr(p,"_folder_list_series",None)
+            if obj is movie and key==Qt.Key.Key_Right and last_column:return self._focus(series)
+            if obj is series and key==Qt.Key.Key_Left and first_column:return self._focus(movie)
+            if key==Qt.Key.Key_Left and first_column:
+                if obj in p.lists.values() and cats is not None and cats.isVisible():return self._focus(cats)
+                return self._focus(self._active_nav())
+            if key==Qt.Key.Key_Up and obj.row(item)<max(1,obj.viewport().width()//grid):
+                for tid,view in p.lists.items():
+                    if obj is view:return self._focus(p.searches.get(tid))
         return False
 
 def guarded_play(home,ch):
@@ -254,6 +319,11 @@ def resize_home(home):
         b.setText(name(home._player,mode))
         pix=getattr(home,"_tile_pixmaps",{}).get(mode)
         b.setIcon(QIcon(pix) if pix is not None and not pix.isNull() else icon(mode,COLORS[mode][0],96))
+    scroll=getattr(home,"_tv_scroll",None)
+    if scroll is not None:
+        card_height=max(116,round(126*scale))
+        for card in scroll.findChildren(PosterCard):
+            if card.height()!=card_height:card.setFixedHeight(card_height)
     if hasattr(home,"_tv_tile_grid"):
         columns=3 if home.width()<980 else 5
         if getattr(home,"_tv_columns",None)!=columns:
@@ -715,6 +785,23 @@ def _paint_panel(p,r,top="#293963",bottom="#182441",border="#506b9c",radius=14):
     g=QLinearGradient(r.topLeft(),r.bottomRight());g.setColorAt(0,QColor(top));g.setColorAt(1,QColor(bottom))
     p.setBrush(g);p.setPen(QPen(QColor(border),1.0));p.drawRoundedRect(r,radius,radius)
 
+def paint_tv_backdrop(painter,rect):
+    """An opaque base for Qt's translucent top-level TV shell.
+
+    A QWidget subclass's base paintEvent does not draw its style-sheet
+    background. Explicit painting also gives text a stable antialiased surface.
+    Native wallpaper windows deliberately bypass this function in the caller.
+    """
+    rect=QRectF(rect)
+    gradient=QLinearGradient(rect.topLeft(),rect.bottomRight())
+    gradient.setColorAt(0,QColor("#0e1931"))
+    gradient.setColorAt(.55,QColor("#171d3d"))
+    gradient.setColorAt(1,QColor("#231936"))
+    painter.fillRect(rect,gradient)
+    glow=QRadialGradient(QPointF(rect.left()+rect.width()*.72,rect.top()+rect.height()*.18),max(1.,rect.width()*.65))
+    glow.setColorAt(0,QColor(103,71,174,35));glow.setColorAt(1,QColor(41,32,79,0))
+    painter.fillRect(rect,glow)
+
 class PosterCard(QAbstractButton):
     def __init__(self,home,ch,request_image):
         super().__init__(home._tv_scroll.widget() if hasattr(home,"_tv_scroll") and home._tv_scroll.widget() else home)
@@ -724,6 +811,7 @@ class PosterCard(QAbstractButton):
         self.setToolTip(self.title);self.setAccessibleName(self.title)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus);self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Fixed);self.setMinimumSize(94,116)
+        self.setFixedHeight(max(116,round(126*max(.72,min(1.35,home.width()/1300)))))
         self.clicked.connect(lambda:guarded_play(home,ch))
         home._tv_keys.watch(self)
         url=ch.get("logo","")
@@ -751,7 +839,7 @@ class PosterCard(QAbstractButton):
             ic=icon(catalog_key(self.kind,self.ch),accent,96);sz=int(min(art_r.height()*.64,art_r.width()*.5))
             ic.paint(p,QRect(int(art_r.center().x()-sz/2),int(art_r.center().y()-sz/2),sz,sz))
         shade=QLinearGradient(0,r.bottom()-43,0,r.bottom());shade.setColorAt(0,QColor(11,17,34,40));shade.setColorAt(1,QColor(11,17,34,245));p.fillRect(QRectF(r.left(),r.bottom()-43,r.width(),43),shade)
-        font=QFont(self.font());font.setPixelSize(13);font.setWeight(QFont.Weight.DemiBold);p.setFont(font);p.setPen(QColor("#f3f6ff"))
+        font=QFont(self.font());font.setPixelSize(16 if self.height()>=150 else 13);font.setWeight(QFont.Weight.DemiBold);p.setFont(font);p.setPen(QColor("#f3f6ff"))
         fm=QFontMetrics(font);p.drawText(QRectF(r.left()+9,r.bottom()-32,r.width()-18,20),int(Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft),fm.elidedText(self.title,Qt.TextElideMode.ElideRight,int(r.width()-18)))
         pos=self.home._player.config_data.get("resume_data",{}).get(self.ch.get("url",""),0)
         if isinstance(pos,(int,float)) and pos>0 and self.kind!="tv":
@@ -764,6 +852,11 @@ RecentCard=PosterCard
 class CatalogDelegate(QStyledItemDelegate):
     def __init__(self,player,tid,view):
         super().__init__(view);self.player=player;self.tid=tid
+    def sizeHint(self,option,index):
+        # All tiles in a catalog have one size. Keeping it on the view avoids
+        # thousands of SizeHintRole/model-change notifications on each resize.
+        size=getattr(self.parent(),"_tv_catalog_item_size",None)
+        return QSize(size) if size is not None else super().sizeHint(option,index)
     def paint(self,p,option,index):
         data=index.data(Qt.ItemDataRole.UserRole)
         if not isinstance(data,dict):return super().paint(p,option,index)
@@ -796,10 +889,92 @@ class CatalogDelegate(QStyledItemDelegate):
             p.drawText(text_r,int(Qt.AlignmentFlag.AlignHCenter|Qt.AlignmentFlag.AlignVCenter),fm.elidedText(title,Qt.TextElideMode.ElideRight,max(1,int(text_r.width()))))
         p.restore()
 
+class LocalCatalogDelegate(QStyledItemDelegate):
+    """TV cards over the existing local-file model and thumbnail roles."""
+    def __init__(self,player,view,kind):
+        super().__init__(view);self.player=player;self.kind=kind;self._thumbs={}
+    def sizeHint(self,option,index):
+        return QSize(getattr(self.parent(),"_tv_local_item_size",QSize(190,166)))
+    def _thumbnail(self,path):
+        if not path:return None
+        px=self._thumbs.get(path)
+        if px is None:
+            px=QPixmap(path)
+            if px.isNull():return None
+            if len(self._thumbs)>=64:self._thumbs.pop(next(iter(self._thumbs)))
+            self._thumbs[path]=px
+        return px
+    def paint(self,p,option,index):
+        data=index.data(Qt.ItemDataRole.UserRole)
+        if not isinstance(data,dict):
+            # The original model also uses a text-only empty-folder row.
+            p.save();p.setPen(QColor("#b9c9e8"));font=QFont(option.font);font.setPixelSize(14);p.setFont(font)
+            p.drawText(option.rect.adjusted(10,8,-10,-8),int(Qt.AlignmentFlag.AlignCenter|Qt.TextFlag.TextWordWrap),clean_chrome_text(str(index.data() or "")))
+            p.restore();return
+        folder=bool(data.get("is_folder"));selected=bool(option.state & QStyle.StateFlag.State_Selected)
+        hover=bool(option.state & QStyle.StateFlag.State_MouseOver)
+        p.save();p.setRenderHint(QPainter.RenderHint.Antialiasing);p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        r=QRectF(option.rect).adjusted(4,4,-4,-4)
+        _paint_panel(p,r,"#263956" if self.kind=="movie" else "#342d55","#18243f","#c1d3ff" if selected else "#90b8eb" if hover else "#445b80",13)
+        art=QRectF(r.left()+6,r.top()+6,r.width()-12,max(24,r.height()-55))
+        path=QPainterPath();path.addRoundedRect(art,9,9);p.save();p.setClipPath(path)
+        px=self._thumbnail(index.data(int(Qt.ItemDataRole.UserRole)+10) or "") if folder else None
+        qicon=index.data(Qt.ItemDataRole.DecorationRole)
+        if px is None and not folder and isinstance(qicon,QIcon) and not qicon.isNull():
+            px=qicon.pixmap(max(1,int(art.width()*2)),max(1,int(art.height()*2)))
+        if px is not None:
+            scaled=px.scaled(max(1,int(art.width())),max(1,int(art.height())),Qt.AspectRatioMode.KeepAspectRatioByExpanding,Qt.TransformationMode.SmoothTransformation)
+            p.drawPixmap(int(art.center().x()-scaled.width()/2),int(art.center().y()-scaled.height()/2),scaled)
+        else:
+            g=QLinearGradient(art.topLeft(),art.bottomRight());g.setColorAt(0,QColor("#30496c" if self.kind=="movie" else "#49406f"));g.setColorAt(1,QColor("#1b2944"));p.fillRect(art,g)
+            sz=int(min(art.width(),art.height())*.58)
+            icon("folder" if folder else self.kind,"#a5ccf7" if self.kind=="movie" else "#c2b9f4",96).paint(p,QRect(int(art.center().x()-sz/2),int(art.center().y()-sz/2),sz,sz))
+        p.restore()
+        font=QFont(option.font);font.setPixelSize(14);font.setWeight(QFont.Weight.DemiBold);p.setFont(font);p.setPen(QColor("#eef3ff"))
+        title=str(index.data(Qt.ItemDataRole.DisplayRole) or "")
+        p.drawText(QRectF(r.left()+10,r.bottom()-42,r.width()-20,23),int(Qt.AlignmentFlag.AlignCenter),QFontMetrics(font).elidedText(title,Qt.TextElideMode.ElideMiddle,max(1,int(r.width()-20))))
+        font.setPixelSize(11);font.setWeight(QFont.Weight.Normal);p.setFont(font);p.setPen(QColor("#9eb4d9"))
+        detail=lang_text(self.player,"Folder","پوشه") if folder else lang_text(self.player,"Local video","ویدیوی محلی")
+        p.drawText(QRectF(r.left()+10,r.bottom()-21,r.width()-20,15),int(Qt.AlignmentFlag.AlignCenter),detail)
+        p.restore()
+
+def _catalog_layout_width(view):
+    # QListView reserves the *style's* scrollbar extent during icon layout even
+    # when an AsNeeded scrollbar is currently hidden (prepareItemsLayout in Qt).
+    # Its layout bounds can therefore be narrower than viewport().width().
+    # Matching those bounds prevents an unexpected extra row/empty last column.
+    width=view.maximumViewportSize().width()
+    if view.verticalScrollBarPolicy()==Qt.ScrollBarPolicy.ScrollBarAsNeeded:
+        style=view.style();bar=view.verticalScrollBar()
+        if not style.pixelMetric(QStyle.PixelMetric.PM_ScrollView_ScrollBarOverlap,None,bar):
+            width-=style.pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent,None,bar)
+            if style.styleHint(QStyle.StyleHint.SH_ScrollView_FrameOnlyAroundContents,None,view):
+                width-=2*style.pixelMetric(QStyle.PixelMetric.PM_DefaultFrameWidth,None,view)
+    return min(view.viewport().width(),width)
+
+def size_local_catalog(view):
+    width=_catalog_layout_width(view)
+    if width<40:return
+    columns=max(1,min(4,width//195));gap=8
+    item=QSize(max(80,(width-gap*(columns+1))//columns),166)
+    grid=QSize(item.width()+gap,item.height()+gap)
+    view._tv_local_item_size=item
+    if view.spacing()!=gap:view.setSpacing(gap)
+    if view.gridSize()!=grid:view.setGridSize(grid)
+
+class LocalCatalogSizing(QObject):
+    def __init__(self,view):
+        super().__init__(view);self.view=view;self.timer=QTimer(self)
+        self.timer.setSingleShot(True);self.timer.timeout.connect(lambda:size_local_catalog(view))
+        view.viewport().installEventFilter(self);self.timer.start(0)
+    def eventFilter(self,obj,event):
+        if event.type() in (QEvent.Type.Resize,QEvent.Type.Show):self.timer.start(0)
+        return False
+
 def size_catalog(player,tid):
     lw=player.lists.get(tid)
     if lw is None:return
-    vw=lw.viewport().width();state=player.nav_state.get(tid,{})
+    vw=_catalog_layout_width(lw);state=player.nav_state.get(tid,{})
     if vw<60:return
     level=state.get("level","cats");sp=8
     if level=="cats":
@@ -811,12 +986,23 @@ def size_catalog(player,tid):
     else:
         cols=max(2,min(5,vw//174));height=104
     iw=max(74,(vw-sp*(cols+1))//cols)
-    lw.setSpacing(sp);lw.setGridSize(QSize(iw+sp,height+sp))
-    lw.setIconSize(QSize(110,145) if tid!="live" and level=="items" else QSize(76,76))
-    for i in range(lw.count()):
-        it=lw.item(i)
-        if it:it.setSizeHint(QSize(iw,height))
-    lw.scheduleDelayedItemsLayout()
+    item_size=QSize(iw,height);grid_size=QSize(iw+sp,height+sp)
+    icon_size=QSize(110,145) if tid!="live" and level=="items" else QSize(76,76)
+    size_changed=getattr(lw,"_tv_catalog_item_size",None)!=item_size
+    lw._tv_catalog_item_size=item_size
+    grid_changed=lw.gridSize()!=grid_size
+    # setGridSize and explicit scheduleDelayedItemsLayout both schedule a full
+    # repaint, even when called with unchanged dimensions. Resize callbacks can
+    # be queued in bursts while Qt settles scrollbars; make those calls no-ops.
+    if lw.spacing()!=sp:lw.setSpacing(sp)
+    if lw.iconSize()!=icon_size:lw.setIconSize(icon_size)
+    if grid_changed:lw.setGridSize(grid_size)
+    if not isinstance(lw.itemDelegate(),CatalogDelegate):
+        # Compatibility for callers using a custom delegate with per-row hints.
+        for i in range(lw.count()):
+            it=lw.item(i)
+            if it is not None and it.sizeHint()!=item_size:it.setSizeHint(item_size)
+    if size_changed and not grid_changed:lw.scheduleDelayedItemsLayout()
     refresh_library(player)
 
 def _library_mode(p):
@@ -835,7 +1021,7 @@ def refresh_library(p,force=False):
     data=p.all_data.get(tid,[]) if tid else []
     crumb=str(state.get("cat") or "")
     counts=lang_text(p,f"{len(data):,} items","{:,.0f} مورد".format(len(data))) if tid else ""
-    if state.get("level","cats")!="cats" and crumb:counts+="  /  "+crumb
+    if state.get("level","cats")!="cats" and crumb:counts+="  /  "+clean_chrome_text(crumb)
     p._tv_library_meta.setText(counts)
     cat_panel=p._tv_cat_panel;cat_panel.setVisible(bool(tid) and p.width()>=1050)
     if not tid:return
@@ -931,11 +1117,36 @@ def apply_library(player,central,guide,all_category="ALL",favorite_category="Fav
         lw.setMouseTracking(True);lw.setItemDelegate(CatalogDelegate(p,tid,lw));lw.installEventFilter(p._tv_grid_keys)
         srch=p.searches[tid];srch.setStyleSheet(SEARCH);srch.setMinimumHeight(40)
         srch.setAccessibleName(lang_text(p,"Search content","جستجوی محتوا"))
+        srch.setPlaceholderText(lang_text(p,"Search channels, movies or series…","جستجوی شبکه، فیلم یا سریال…"))
+        srch.addAction(icon("search","#a9c1eb",32),QLineEdit.ActionPosition.LeadingPosition)
     for attr in ("_folder_list_movie","_folder_list_series"):
         w=getattr(p,attr,None)
-        if w is not None:w.setStyleSheet(GRID);w.installEventFilter(p._tv_grid_keys)
+        if w is not None:
+            kind="movie" if attr.endswith("movie") else "series"
+            w.setStyleSheet("QListWidget{background:transparent;color:#edf3ff;border:none;outline:none;}")
+            w.setUniformItemSizes(True);w.setMouseTracking(True)
+            w.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            w.setItemDelegate(LocalCatalogDelegate(p,w,kind));w.installEventFilter(p._tv_grid_keys)
+            w._tv_local_sizer=LocalCatalogSizing(w)
+            panel=w.parentWidget()
+            if panel is not None and panel.layout() is not None:
+                header=panel.layout().itemAt(0).widget()
+                if header is not None and header.layout() is not None:
+                    for title in header.findChildren(QLabel):
+                        title.setText(lang_text(p,"Movies","فیلم‌ها") if kind=="movie" else name(p,"series"))
+                        title.setStyleSheet("QLabel{font-size:16px;font-weight:600;color:#e7efff;background:transparent;border:none;}")
+                    mark=QLabel();mark.setPixmap(icon(kind,"#bad2fb",36).pixmap(22,22));mark.setFixedSize(24,24)
+                    mark.setStyleSheet("background:transparent;border:none;");header.layout().addWidget(mark)
+            back=getattr(p,"_folder_back_"+kind,None)
+            if back is not None:
+                back.setText(name(p,"back"));back.setIcon(icon("back"));back.setIconSize(QSize(18,18))
+                back.setFixedHeight(34);back.setStyleSheet(BTN+"QPushButton{padding:4px 7px;font-size:13px;}")
     for cb in p._country_filters.values():
         cb.setStyleSheet("QComboBox{background:#243657;color:#edf2ff;border:1px solid #5d74a4;border-radius:9px;padding:5px 9px;}QComboBox QAbstractItemView{background:#eef1fa;color:#14213a;}")
+    p._tv_library_focus=LibraryKeys(p)
+    for control in (*p._tv_library_nav.values(),cats,*p.lists.values(),*p.searches.values(),
+                    getattr(p,"_folder_list_movie",None),getattr(p,"_folder_list_series",None)):
+        if control is not None:control.installEventFilter(p._tv_library_focus)
     p._tv_skin=LegacySkin(p);QApplication.instance().installEventFilter(p._tv_skin)
     p.tabs.currentChanged.connect(lambda _:QTimer.singleShot(0,lambda:refresh_library(p)))
     p.left_stack.currentChanged.connect(lambda _:QTimer.singleShot(0,lambda:refresh_library(p)))
@@ -1076,6 +1287,7 @@ class GuideDialog(QDialog):
     ROW_H=56;HOUR_W=168;PAGE=35
     def __init__(self,p,channels,play):
         super().__init__(p);self.p=p;self.channels=list(channels);self.play=play;self.day=0;self.page=0;self.selected=None
+        self._tv_guide_keys=NavKeys(self)
         self.setWindowTitle(lang_text(p,"SmartIPTV · TV Guide","SmartIPTV · راهنمای برنامه‌ها"))
         self.setWindowIcon(brand_icon());self.setStyleSheet(SURFACE+BTN+MENU_STYLE)
         scr=p.screen() or QApplication.primaryScreen();a=scr.availableGeometry() if scr else QRect(0,0,1280,720)
@@ -1101,6 +1313,7 @@ class GuideDialog(QDialog):
         grid.setColumnStretch(1,1);grid.setRowStretch(1,1);root.addLayout(grid,1)
         self.timeline.horizontalScrollBar().valueChanged.connect(self.head.horizontalScrollBar().setValue)
         self.timeline.verticalScrollBar().valueChanged.connect(self.ch_scroll.verticalScrollBar().setValue)
+        self.ch_scroll.verticalScrollBar().valueChanged.connect(self.timeline.verticalScrollBar().setValue)
         panel=QFrame();panel.setObjectName("tvRail");panel.setStyleSheet(GLASS_RAIL);pl=QVBoxLayout(panel);pl.setContentsMargins(15,11,15,11);pl.setSpacing(5)
         self.detail_title=label(lang_text(p,"Select a programme","یک برنامه انتخاب کنید"),19,"#f0f3ff",650);self.detail_title.setWordWrap(True);pl.addWidget(self.detail_title)
         self.detail=label("",13,"#c1d0ed");self.detail.setWordWrap(True);pl.addWidget(self.detail)
@@ -1108,7 +1321,9 @@ class GuideDialog(QDialog):
         self.record=button(lang_text(p,"Schedule recording","زمان‌بندی ضبط"),self.schedule_selected,"record");self.record.setEnabled(False);actions.addWidget(self.record)
         actions.addStretch(1);pl.addLayout(actions);root.addWidget(panel)
         self.search.textChanged.connect(lambda _:self.reset_search())
-        self.draw();QTimer.singleShot(50,self.scroll_now)
+        self.draw()
+        for control in self.findChildren(QAbstractButton):self._tv_guide_keys.watch(control)
+        QTimer.singleShot(50,self.scroll_now)
     def set_day(self,n):self.day=max(-7,min(7,n));self.draw()
     def change_day(self,delta):self.set_day(self.day+delta)
     def change_page(self,delta):self.page=max(0,self.page+delta);self.draw()
@@ -1146,7 +1361,7 @@ class GuideDialog(QDialog):
         now=datetime.now()
         for i,ch in enumerate(rows):
             y=i*self.ROW_H;title=str(ch.get("name",""))
-            b=button(title[:30],lambda c=ch:self.select(c),"tv",self.ROW_H-3);b.setParent(self.ch_content);b.setGeometry(1,y+1,185,self.ROW_H-3);b.setToolTip(title);b.show()
+            b=button(title[:30],lambda c=ch:self.select(c),"tv",self.ROW_H-3);b.setParent(self.ch_content);b.setGeometry(1,y+1,185,self.ROW_H-3);b.setToolTip(title);self._tv_guide_keys.watch(b);b.show()
             base=QFrame(self.canvas);base.setGeometry(0,y,width,self.ROW_H-1);base.setStyleSheet("background:#1b2944;border-radius:5px;");base.show()
             for prog in self.p.epg_manager.get_programs(title):
                 s=xmltv_time(prog.get("start"));e=xmltv_time(prog.get("stop"))
@@ -1157,9 +1372,10 @@ class GuideDialog(QDialog):
                 current=s<=now<e
                 txt=str(prog.get("title",""))
                 b=button(txt,lambda c=ch,pr=prog:self.select(c,pr),None,self.ROW_H-5);b.setParent(self.canvas)
+                b.setProperty("tvSurfaceManaged",True)
                 b.setMinimumWidth(0);b.setGeometry(x+1,y+2,ww,self.ROW_H-5)
                 b.setStyleSheet("QPushButton{background:"+("#405d9b" if current else "#283b60")+";color:#f1f4ff;border:1px solid "+("#9abaff" if current else "#40557f")+";border-radius:8px;padding:4px;text-align:left;font-size:13px;}QPushButton:hover,QPushButton:focus{background:#4d659b;border:2px solid #bacdff;}")
-                b.setText(QFontMetrics(b.font()).elidedText(txt,Qt.TextElideMode.ElideRight,max(0,ww-12)));b.setToolTip(txt+f"\n{s:%H:%M} – {e:%H:%M}");b.show()
+                b.setText(QFontMetrics(b.font()).elidedText(txt,Qt.TextElideMode.ElideRight,max(0,ww-12)));b.setToolTip(txt+f"\n{s:%H:%M} – {e:%H:%M}");self._tv_guide_keys.watch(b);b.show()
         if self.day==0:
             x=int((now.hour+now.minute/60)*self.HOUR_W);line=QFrame(self.canvas);line.setGeometry(x,0,2,height);line.setStyleSheet("background:#82d8ff;border:none;");line.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents);line.show();line.raise_()
         self.timeline.verticalScrollBar().setValue(0)
@@ -1205,6 +1421,7 @@ def _theme_color_values(style):
             value=re.sub(r"rgba\(\s*255\s*,\s*255\s*,\s*255\s*,\s*(1[4-9]\d|2\d\d)\s*\)",lambda m:"rgba(31,44,74,"+m.group(1)+")",value)
         elif kind in ("color","selection-color"):
             for src,dst in dark_fg.items():value=re.sub(re.escape(src)+r"\b",dst,value,flags=re.I)
+            value=re.sub(r"rgba\(\s*(?:80\s*,\s*90\s*,\s*120|40\s*,\s*50\s*,\s*80)\s*,\s*\d+\s*\)","#bbc9e7",value)
             value=re.sub(r"rgba\(\s*20\s*,\s*60\s*,\s*150\s*,\s*(\d+)\s*\)",lambda m:"rgba(181,205,255,"+m.group(1)+")",value)
             value=re.sub(r"rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*(1[2-9]\d|2\d\d)\s*\)",lambda m:"rgba(214,224,247,"+m.group(1)+")",value)
         elif "font" in kind:
@@ -1225,6 +1442,10 @@ class LegacySkin(QObject):
     def eventFilter(self,obj,event):
         if self._busy:return False
         if not isinstance(obj,QWidget):return False
+        parent=obj
+        while parent is not None:
+            if parent.property("tvTransportManaged") or parent.property("tvSurfaceManaged"):return False
+            parent=parent.parentWidget()
         et=event.type()
         if et==QEvent.Type.Show and (isinstance(obj,(QDialog,QMenu)) or type(obj).__name__ in self._names):
             self._busy=True
@@ -1244,6 +1465,10 @@ class LegacySkin(QObject):
         return False
     def style_widget(self,w):
         if type(w).__name__ in self._exclude:return
+        parent=w
+        while parent is not None:
+            if parent.property("tvTransportManaged") or parent.property("tvSurfaceManaged"):return
+            parent=parent.parentWidget()
         if w.objectName() in ("tvShell","tvRail"):return
         old=w.styleSheet();new=_theme_color_values(old)
         if old!=new:w.setStyleSheet(new)
@@ -1613,3 +1838,10 @@ def _polished_style_widget(self,w):
             if k and display:
                 act.setIcon(icon(k));act.setText(display)
 LegacySkin.style_widget=_polished_style_widget
+
+# TV Glass 3: adaptive auxiliary surfaces and native vector chrome.
+from tv_surfaces import install as _install_tv_surfaces
+_install_tv_surfaces(globals())
+from tv_transport import install as _install_tv_transport
+_install_tv_transport(globals())
+del _install_tv_transport

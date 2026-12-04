@@ -36,3 +36,4 @@ schedule.json
 stats.json
 *.zip
 SmartIPTV_startup_debug.txt
+.artifacts/
