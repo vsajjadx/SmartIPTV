@@ -1,0 +1,26 @@
+name: TV Glass UI checks
+on:
+  push:
+    branches:
+      - redesign/tv-glass-complete
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qt-ui:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      QT_QPA_PLATFORM: offscreen
+      SMARTIPTV_REQUIRE_QT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Qt for isolated UI tests
+        run: python -m pip install PyQt6
+      - name: Compile source
+        run: python -m py_compile SmartIPTV.py smart_tv_ui.py tv_surfaces.py
+      - name: Run source and Qt regression tests
+        run: python -m unittest discover -s tests -v
