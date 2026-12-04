@@ -1803,21 +1803,14 @@ _SUB_TRANS_TIMEOUT    = 8.0
 # only ever appear AFTER that (VAD + Whisper + translation latency).
 #
 # When enabled, the visible playback is shown a few seconds behind real-time
-# (reusing TimeShiftRecorder's existing buffer/seek machinery — see
-# _ts_open_buffer), while a SECOND, independent connection (RawAudioCaptureThread,
-# via ffmpeg) pulls raw audio straight from the live URL with zero delay.
+# (reusing TimeShiftRecorder's buffer/seek machinery), while
+# RawAudioCaptureThread reads a separate cursor at the local buffer's live edge.
 # That gives the STT/translation pipeline the whole delay window to work in,
 # so the subtitle can be scheduled to appear right as the matching speech
 # reaches the (delayed) screen, instead of always trailing it.
 #
-# NOTE: opt-in only — like settings["ts_auto_record"] above, this opens a
-# SECOND simultaneous connection to the live stream (on top of the delayed
-# buffer's own recording connection = effectively 2 connections total,
-# instead of the normal 1). Some shared/reseller IPTV panels only allow a
-# single simultaneous connection per line and will drop one of them,
-# causing freezes — see the long comment in _start_ts_if_live() for the
-# exact failure mode this caused before. Keep this off unless you know your
-# account supports multiple concurrent connections.
+# Raw audio now reads a separate cursor in the SAME local live buffer.
+# Subtitle synchronization therefore does not open a second provider session.
 _SUB_LIVE_SYNC_DELAY_SEC   = 6.0     # seconds the visible playback trails live by (freeze/buffer window)
 # NOTE: this must comfortably exceed your ACTUAL end-to-end pipeline latency
 # (VAD accumulation up to _SUB_VAD_MAX_SEC + Whisper transcribe time +
@@ -1826,14 +1819,9 @@ _SUB_LIVE_SYNC_DELAY_SEC   = 6.0     # seconds the visible playback trails live 
 # mode), it just won't be in sync. Adjustable per-user from Subtitle
 # Settings (slower GPU/CPU → raise it; fast GPU → can lower it).
 _SUB_LIVE_SYNC_MIN_BUFFER  = 8.0     # need at least this much buffer before switching over
-# NOTE: the main player has its own edge-monitor (_ts_check_edge, ticks every
-# 1s) that auto-snaps BACK TO LIVE the moment the delayed playback gets
-# within _TS_SAFE_MARGIN (3s) of the live edge — that's normal/correct
-# behaviour for manual rewind, but it means our OWN drift check has to run
-# often enough to correct any dip in the gap well before it reaches that 3s
-# margin, or the player will silently jump back to live out from under us.
-# With a 6s target delay, checking every 6s (vs. the old 25s) leaves it far
-# less time to drift down to the 3s danger zone in between checks.
+# The playback edge monitor runs every 250ms and marks playback live when it
+# catches the completed buffer edge. Subtitle drift correction keeps its
+# requested delay using the same media-time coordinate system as the player.
 _SUB_LIVE_SYNC_DRIFT_CHECK = 6.0     # seconds between drift checks
 _SUB_LIVE_SYNC_DRIFT_TOL   = 1.0     # re-seek if actual delay drifts more than this (seconds)
 _SUB_LIVE_SYNC_MAX_STEP    = 1.5     # max seconds sync_delay may move in a single auto-adjust
@@ -2812,10 +2800,10 @@ class RawAudioCaptureThread(QThread):
     AudioCaptureThread (above) reads from WASAPI loopback, i.e. from the
     speaker — the same moment the user hears it — so subtitles can only ever
     appear AFTER that moment (VAD + Whisper + translation delay stacked on
-    top). This thread instead opens a SECOND, independent connection
-    straight to the live stream URL (decoded to raw PCM via ffmpeg) and
-    reads audio the moment the server sends it — i.e. at true live, with
-    none of the playback delay.
+    top). This thread decodes a separate cursor at the local buffer's live
+    edge to raw PCM via FFmpeg. It shares the main provider input and stays
+    ahead of the deliberately delayed playback without another subscription
+    connection.
 
     Combined with delaying the on-screen video/audio a few seconds (see
     HybridSubtitleSystem._live_sync_switch_player, which reuses the
@@ -2871,7 +2859,7 @@ class RawAudioCaptureThread(QThread):
             _px = get_active_proxy_url()
         except Exception:
             _px = None
-        if _px:
+        if _px and self._url.lower().startswith(("http://", "https://")):
             args += ["-http_proxy", _px]
         args += [
             "-i", self._url,
@@ -4515,12 +4503,10 @@ class HybridSubtitleSystem(QObject):
 
             rec = ref.ts_recorder
             if not getattr(rec, "is_active", False):
-                cache = 5000
-                try:
-                    cache = ref.config_data["settings"].get("cache", 5000)
-                except Exception:
-                    pass
-                rec.start(self._live_url, cache_ms=cache)
+                ref._ts_ensure_recording()
+                if not ref._ts_playback_url:
+                    raise RuntimeError("Live buffer is unavailable")
+            ref.is_timeshifting = True
 
             # صدای خام رو دقیقاً همزمان با شروع فریز/بافر شروع کن — نه بعد
             # از سوییچ. اینطوری در تمام مدتی که صفحه فریزه، Whisper + ترجمه
@@ -4528,7 +4514,8 @@ class HybridSubtitleSystem(QObject):
             # اول از قبل آماده‌ست.
             self._latency_samples.clear()
             self._raw_epoch   = time.monotonic()
-            self._raw_capture = RawAudioCaptureThread(self._live_url, self._audio_q)
+            self._raw_buffer_request = rec.playback_request(None)
+            self._raw_capture = RawAudioCaptureThread(self._raw_buffer_request.url, self._audio_q)
             self._raw_capture.error_occurred.connect(self._on_error)
             self._raw_capture.status_changed.connect(self.overlay.show_text)
             self._raw_capture.start()
@@ -4731,10 +4718,7 @@ class HybridSubtitleSystem(QObject):
             return False
         try:
             buf    = ref.ts_recorder.get_buffered_seconds()
-            cur_ms = self._mp.get_time()
-            if cur_ms is None or cur_ms < 0:
-                return False
-            cur_sec       = cur_ms / 1000.0
+            cur_sec       = ref.timeshift_position_seconds()
             actual_delay  = buf - cur_sec
             drift         = actual_delay - self._sync_delay
             if buf < self._sync_delay:
@@ -4760,7 +4744,7 @@ class HybridSubtitleSystem(QObject):
                     f"(actual_delay={actual_delay:.2f}s) — re-seeking to {target_ms}ms "
                     f"(lightweight, no pipeline restart)"
                 )
-                self._mp.set_time(target_ms)
+                ref.timeshift_seek_to(target_ms / 1000.0)
                 return True
         except Exception as exc:
             _sub_log.debug(f"_reseek_to_target_delay[{source}]: {exc}")
@@ -4866,9 +4850,9 @@ class HybridSubtitleSystem(QObject):
         ref = self._player_ref
         try:
             if ref is not None and self._mp is not None:
-                cur_ms = self._mp.get_time()
-                if cur_ms is not None and cur_ms >= 0:
-                    delay_s = offset_sec - (cur_ms / 1000.0)
+                raw_request = getattr(self, "_raw_buffer_request", None)
+                if raw_request is not None and raw_request.start is not None:
+                    delay_s = raw_request.start + offset_sec - ref._ts_playback_absolute()
         except Exception as exc:
             _sub_log.debug(f"_on_subtitle_ready: live-position read failed ({exc})")
         if delay_s is None:
@@ -6365,7 +6349,7 @@ USER_DATA_DIR = os.path.join(_APPDATA, 'SmartIPTV')
 os.makedirs(USER_DATA_DIR, exist_ok=True)
 
 # نسخه‌ی برنامه — همین‌جا برای هر ریلیز جدید به‌روزرسانی شود
-APP_VERSION    = "1.2.0"
+APP_VERSION    = "1.3.0"
 APP_BUILD_DATE = "2026-12-04"
 
 
@@ -8234,9 +8218,13 @@ def _fuzzy_match(query: str, text: str) -> bool:
 
 def _draw_emoji_centered(painter, rect, emoji: str, pixel_size: int,
                          color=None) -> None:
-    """Render a complete emoji/symbol glyph centered inside a safe inset."""
+    """Use TV vectors for app symbols; preserve arbitrary content glyphs."""
     from PyQt6.QtCore import QPointF, QRectF, Qt
     from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QPainter
+    from tv_chrome import draw_symbol
+
+    if draw_symbol(painter, rect, emoji, pixel_size, color, globals().get("_tv_ui")):
+        return
 
     target = QRectF(rect)
     font = QFont("Segoe UI Emoji")
@@ -8351,7 +8339,7 @@ class _SpeedGraphWidget(QWidget):
         p.setPen(QPen(QColor(255, 255, 255, 28), 1))
         p.drawPath(bg)
 
-        pad_l, pad_r, pad_t, pad_b = 6, 34, 6, 6
+        pad_l, pad_r, pad_t, pad_b = 6, 62, 6, 6
         gw = max(1, W - pad_l - pad_r)
         gh = max(1, H - pad_t - pad_b)
 
@@ -8376,19 +8364,19 @@ class _SpeedGraphWidget(QWidget):
             area.lineTo(pts[0][0], pad_t + gh)
             area.closeSubpath()
             grad = QLinearGradient(0, pad_t, 0, pad_t + gh)
-            grad.setColorAt(0.0, QColor(70, 220, 150, 140))
-            grad.setColorAt(1.0, QColor(70, 220, 150, 0))
+            grad.setColorAt(0.0, QColor(126, 171, 255, 115))
+            grad.setColorAt(1.0, QColor(126, 171, 255, 0))
             p.fillPath(area, QBrush(grad))
 
             # درخشش پشت خط
-            glow = QPen(QColor(70, 220, 150, 90), 4)
+            glow = QPen(QColor(121, 164, 255, 65), 4)
             glow.setCapStyle(Qt.PenCapStyle.RoundCap)
             glow.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
             p.setPen(glow)
             p.drawPath(line_path)
 
             # خط اصلی نمودار
-            line_pen = QPen(QColor(140, 255, 205, 240), 1.6)
+            line_pen = QPen(QColor(171, 199, 255, 245), 1.6)
             line_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
             line_pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
             p.setPen(line_pen)
@@ -8396,9 +8384,9 @@ class _SpeedGraphWidget(QWidget):
 
             # نقطه‌ی درخشان انتهای نمودار (آخرین مقدار زنده)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(70, 220, 150, 70))
+            p.setBrush(QColor(133, 171, 255, 70))
             p.drawEllipse(QPointF(*pts[-1]), 4.5, 4.5)
-            p.setBrush(QColor(190, 255, 225, 255))
+            p.setBrush(QColor(215, 229, 255, 255))
             p.drawEllipse(QPointF(*pts[-1]), 2.0, 2.0)
         else:
             # حالت بدون داده — خط نقطه‌چین صاف در وسط
@@ -8408,15 +8396,16 @@ class _SpeedGraphWidget(QWidget):
             p.drawLine(QPointF(pad_l, mid_y), QPointF(pad_l + gw, mid_y))
 
         # ── مقدار عددی لحظه‌ای ────────────────────────────────────────────
-        p.setPen(QColor(210, 255, 230, 245))
+        p.setPen(QColor(217, 229, 255, 245))
         f = QFont()
         f.setPixelSize(10)
         f.setBold(True)
         p.setFont(f)
+        _tv_ui.icon("signal", "#b3caff", 32).paint(p, QRect(W - pad_r + 4, (H - 12) // 2, 12, 12))
         p.drawText(
-            QRectF(W - pad_r + 2, 0, pad_r - 5, H),
+            QRectF(W - pad_r + 21, 0, pad_r - 25, H),
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
-            f"⚡{self._label}")
+            self._label)
         p.end()
 
 
@@ -8975,32 +8964,35 @@ class HUDOverlay(QWidget):
         self.hide()
 
     def show_volume(self, vol):
-        self._mode = 'volume'; self._vol = vol
-        icon = "🔇" if vol == 0 else ("🔉" if vol < 100 else "🔊")
-        self._text = f"{icon}  {vol}%"
-        self.setFixedSize(210, 60)
+        self._mode = 'volume'; self._vol = max(0, min(200, int(vol)))
+        self._icon_key = "mute" if self._vol == 0 else "volume"
+        self._text = f"{self._vol}%"
+        self.setFixedSize(232, 72)
         self._do_show(1800)
 
     def show_seek(self, ms, pos_ms):
         self._mode = 'seek'
         sec = abs(ms) // 1000
-        cm, cs = divmod(pos_ms // 1000, 60)
-        arrow = "⏩" if ms > 0 else "⏪"
-        self._text = f"{arrow}  {sec}s  ·  {cm:02}:{cs:02}"
-        self.setFixedSize(240, 46)
+        hours, remainder = divmod(max(0, pos_ms) // 1000, 3600)
+        cm, cs = divmod(remainder, 60)
+        position = f"{hours:02}:{cm:02}:{cs:02}" if hours else f"{cm:02}:{cs:02}"
+        self._icon_key = "forward" if ms > 0 else "rewind"
+        self._text = f"{'+' if ms > 0 else '−'}{sec}s  ·  {position}"
+        self.setFixedSize(260, 64)
         self._do_show(1500)
 
     def show_aspect(self, label: str):
-        self._mode = 'text'
-        self._text = f"📐  {label}"
-        self.setFixedSize(200, 50)
+        self._mode = 'aspect'; self._icon_key = 'aspect'
+        self._text = str(label)
+        self.setFixedSize(220, 64)
         self._do_show(2000)
 
     def show_playpause(self, was_playing: bool):
         """نمایش آیکون ⏸/▶ وسط صفحه هنگام تغییر وضعیت پخش."""
         self._mode = 'playpause'
-        self._text = "⏸" if was_playing else "▶"
-        self.setFixedSize(110, 110)
+        self._icon_key = "pause" if was_playing else "play"
+        self._text = ""
+        self.setFixedSize(88, 88)
         self._do_show_center(700)
 
     def _do_show_center(self, duration):
@@ -9034,55 +9026,14 @@ class HUDOverlay(QWidget):
         """Call from resizeEvent when the parent widget resizes."""
         if not self.isHidden() and self.parent():
             par = self.parent()
-            global_pt = par.mapToGlobal(QPoint(par.width() - self.width() - 20, 20))
+            local = (QPoint((par.width() - self.width()) // 2, (par.height() - self.height()) // 2)
+                     if self._mode == 'playpause' else QPoint(par.width() - self.width() - 20, 20))
+            global_pt = par.mapToGlobal(local)
             self.move(global_pt)
 
     def paintEvent(self, event):
-        painter = QPainter(self)
-        try:
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
-            g = QLinearGradient(r.topLeft(), r.bottomRight())
-            g.setColorAt(0, QColor(22, 38, 67, 236))
-            g.setColorAt(1, QColor(43, 29, 73, 236))
-            painter.setBrush(QBrush(g))
-            painter.setPen(QPen(QColor(132, 160, 221, 175), 1.0))
-            painter.drawRoundedRect(r, 16, 16)
-            if self._mode == "playpause":
-                key = "pause" if "⏸" in self._text else "play"
-                size = min(self.width(), self.height()) // 2
-                rect = QRect((self.width()-size)//2, (self.height()-size)//2, size, size)
-                _tv_ui.icon(key, "#edf3ff", 128).paint(painter, rect)
-                return
-            if self._mode == "volume":
-                key = "mute" if self._vol == 0 else "volume"
-                display = f"{self._vol}%"
-            elif self._mode == "seek":
-                key = "forward" if "⏩" in self._text else "rewind"
-                display = self._text.split("  ", 1)[-1]
-            else:
-                key = "aspect"
-                display = self._text.split("  ", 1)[-1]
-            painter.setFont(QFont("Segoe UI", 12, QFont.Weight.DemiBold))
-            painter.setPen(QColor("#eef3ff"))
-            y = 8 if self._mode == "volume" else (self.height()-24)//2
-            _tv_ui.icon(key, "#c8dcff", 64).paint(painter, QRect(12, y, 24, 24))
-            painter.drawText(QRect(44, y, self.width()-56, 24),
-                             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, display)
-            if self._mode == "volume":
-                track = QRectF(13, self.height()-19, self.width()-26, 7)
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor("#3b4e76"))
-                painter.drawRoundedRect(track, 3.5, 3.5)
-                fraction = max(0.0, min(1.0, self._vol / 200.0))
-                if fraction > 0:
-                    fill = QLinearGradient(track.topLeft(), track.topRight())
-                    fill.setColorAt(0, QColor("#5dc8ff"))
-                    fill.setColorAt(1, QColor("#bd8bff"))
-                    painter.setBrush(QBrush(fill))
-                    painter.drawRoundedRect(QRectF(track.x(), track.y(), track.width()*fraction, track.height()), 3.5, 3.5)
-        finally:
-            painter.end()
+        from tv_chrome import paint_hud
+        paint_hud(self, _tv_ui)
 
 global_image_cache = None
 
@@ -13650,15 +13601,12 @@ class FullSettingsWindow(QDialog):
 
         # Timeshift / Rewind live (background buffer recording)
         self._chk_ts_auto = QCheckBox("⏪ Enable Live Rewind / Timeshift (background buffering)")
-        self._chk_ts_auto.setChecked(settings.get("ts_auto_record", False))
+        self._chk_ts_auto.setChecked(settings.get("ts_auto_record", True))
         lay.addWidget(self._chk_ts_auto)
         lay.addWidget(self._desc(
-            "⚠ Off by default. Enabling this opens a SECOND, separate connection to "
-            "each live channel (to record a background buffer for rewind), in addition "
-            "to the normal playback connection. Some shared/reseller IPTV panels only "
-            "allow ONE simultaneous connection per line — on those, this will cause "
-            "the stream to freeze and keep reconnecting. Only enable this if your "
-            "account/panel supports multiple simultaneous connections."
+            "Pause and rewind live TV from the moment you open a channel. "
+            "Keeps up to 30 minutes of recent programming and uses up to 2 GB of disk space. "
+            "FFmpeg is required. When disabled, the buffer starts only when you press Pause or Rewind."
         ))
 
         lay.addWidget(self._sep())
@@ -17177,310 +17125,23 @@ class EpisodeFetcher(QObject):
             self.finished.emit(seasons,self.sname)
         except Exception as e: self.error.emit(str(e))
 
-# ══════════════════════════════════════════════════════════════════════════════
-#  TimeShift  —  VLC sout → فایل دیسک  +  HTTP server با Range request
-#  رویکرد:
-#    ۱) یک نمونه VLC مخفی جریان را ضبط و روی دیسک Save می‌کند (sout).
-#    ۲) یک HTTP server محلی همان فایل را با Range request به VLC player می‌دهد.
-#    ۳) برای seek: byte offset محاسبه → URL جدید با ?from=N → VLC از همانجا شروع.
-#  هیچ وابستگی خارجی (ffmpeg و ...) نیاز نیست.
-# ══════════════════════════════════════════════════════════════════════════════
-import threading as _threading
-import socket   as _socket
-from http.server import HTTPServer as _HTTPServer, BaseHTTPRequestHandler as _BaseHTTPHandler
-from socketserver import ThreadingMixIn as _ThreadingMixIn
-from urllib.parse import urlparse as _urlparse, parse_qs as _parse_qs
-
-_TS_PKT          = 188           # اندازه پکت MPEG-TS — همه offset ها باید مضرب این باشند
-_TS_VIRTUAL_SIZE = 10 << 30     # ۱۰ گیگابایت فرضی → VLC stream را بی‌نهایت می‌خواند
-_TS_STALL_SEC    = 90.0         # اگر ۹۰ ثانیه داده جدید نرسید، connection بسته شود
+# Timestamp-indexed single-input live buffer. Core is independent of Qt/VLC.
+from timeshift import SegmentedTimeShiftRecorder
+from timeshift_player import TimeShiftPlaybackMixin
 
 
-class _TsFileHandler(_BaseHTTPHandler):
-    """
-    HTTP handler که یک فایل .ts در حال رشد را با Range request سرو می‌کند.
-
-    URL: /stream?from=BYTES
-      - from=N : VLC را از byte N شروع می‌کند (محاسبه شده از bitrate).
-      - Range header های بعدی VLC نسبت به همان N هستند.
-    """
-    def log_message(self, *_): pass    # لاگ HTTP را خاموش کن
-
-    def _base(self) -> int:
-        """byte offset شروع از query string — align شده به پکت TS."""
-        try:
-            raw = int(_parse_qs(_urlparse(self.path).query).get("from", ["0"])[0])
-        except Exception:
-            raw = 0
-        sz  = self.server.ts_recorder.file_size()
-        raw = (raw // _TS_PKT) * _TS_PKT
-        return max(0, min(raw, max(0, sz - _TS_PKT)))
-
-    def _file_slice(self, offset: int, length: int) -> bytes:
-        """تکه‌ای از فایل دیسک را می‌خواند."""
-        fp = self.server.ts_recorder.buffer_file
-        try:
-            with open(fp, "rb") as f:
-                f.seek(offset)
-                return f.read(length)
-        except Exception:
-            return b""
-
-    def _stream(self, offset: int, length: int):
-        """
-        داده را به wfile می‌نویسد — در chunk های ۶۴ KiB.
-        وقتی فایل هنوز در حال رشد است و داده جدیدی نیست، صبر می‌کند.
-        این باعث می‌شود VLC stream را زنده ببیند و EOF نگیرد.
-        """
-        import time as _t
-        sent = 0
-        stall_start = None
-        while sent < length:
-            chunk = self._file_slice(offset + sent, min(65536, length - sent))
-            if not chunk:
-                # داده در دسترس نیست — اگر recorder هنوز فعال است صبر می‌کنیم
-                if not self.server.ts_recorder.is_active:
-                    break  # ضبط تمام شده → connection را ببند
-                if stall_start is None:
-                    stall_start = _t.monotonic()
-                elif _t.monotonic() - stall_start > _TS_STALL_SEC:
-                    break  # تایم‌اوت ۹۰ ثانیه
-                _t.sleep(0.05)
-                continue
-            stall_start = None  # داده رسید — timer را ریست کن
-            try:
-                self.wfile.write(chunk)
-                self.wfile.flush()
-            except Exception:
-                break
-            sent += len(chunk)
-
-    def do_HEAD(self):
-        rec  = self.server.ts_recorder
-        base = self._base()
-        avail = max(0, rec.file_size() - base)
-        self.send_response(200 if avail else 204)
-        self.send_header("Content-Type",   "video/mp2t")
-        # اندازه مجازی → VLC stream را بی‌نهایت می‌بیند و EOF نمی‌گیرد
-        self.send_header("Content-Length", str(_TS_VIRTUAL_SIZE - base))
-        self.send_header("Accept-Ranges",  "bytes")
-        self.end_headers()
-
-    def do_GET(self):
-        rec   = self.server.ts_recorder
-        total = rec.file_size()
-        base  = self._base()
-
-        if total <= base and not rec.is_active:
-            # فایل وجود ندارد و ضبط هم متوقف شده
-            self.send_response(204); self.end_headers(); return
-
-        # اندازه مجازی: به VLC می‌گوییم فایل خیلی بزرگ است تا EOF نگیرد
-        virtual_total = _TS_VIRTUAL_SIZE
-        virtual_avail = virtual_total - base
-
-        rng = self.headers.get("Range", "")
-        if rng.startswith("bytes="):
-            try:
-                parts = rng[6:].split("-")
-                rel_s = int(parts[0]) if parts[0] else 0
-                # اگر VLC محدوده باز ارسال کرد (bytes=0-) آخرِ مجازی را بده
-                rel_e = int(parts[1]) if (len(parts) > 1 and parts[1]) else virtual_avail - 1
-            except Exception:
-                rel_s, rel_e = 0, virtual_avail - 1
-
-            abs_s = base + (rel_s // _TS_PKT) * _TS_PKT
-
-            # اگر start درخواستی از اندازه مجازی هم بیشتر باشد → 416
-            if abs_s >= base + virtual_avail:
-                self.send_response(416)
-                self.send_header("Content-Range", f"bytes */{virtual_total}")
-                self.end_headers(); return
-
-            length = rel_e - rel_s + 1
-            self.send_response(206)
-            self.send_header("Content-Type",   "video/mp2t")
-            self.send_header("Content-Length", str(length))
-            self.send_header("Content-Range",
-                             f"bytes {rel_s}-{rel_e}/{virtual_avail}")
-            self.send_header("Accept-Ranges",  "bytes")
-            self.end_headers()
-            self._stream(abs_s, length)
-        else:
-            # بدون Range — از base تا انتهای مجازی
-            length = virtual_avail
-            self.send_response(200)
-            self.send_header("Content-Type",   "video/mp2t")
-            self.send_header("Content-Length", str(length))
-            self.send_header("Accept-Ranges",  "bytes")
-            self.end_headers()
-            self._stream(base, length)
-
-
-class TimeShiftRecorder(QObject):
-    """
-    ضبط جریان IPTV با VLC sout (بدون ffmpeg).
-    - فایل buffer: TS_DIR/ts_buf.ts  (فایل .ts در حال رشد)
-    - HTTP server محلی این فایل را با Range request به VLC player می‌دهد.
-    - buffer_path = آدرس HTTP  (سازگار با کد قبلی که buffer_path می‌خواند).
-    """
-
+class TimeShiftRecorder(SegmentedTimeShiftRecorder):
     def __init__(self):
-        super().__init__()
-        self._rec_player  = None
-        self._rec_inst    = None
-        self.buffer_file  = ""          # مسیر فایل .ts روی دیسک
-        self.buffer_path  = ""          # آدرس HTTP  (=http_url وقتی فعال است)
-        self.start_time   = None
-        self.is_active    = False
-        # HTTP
-        self._http_srv    = None
-        self._http_th     = None
-        self._http_port   = 0
+        super().__init__(TS_DIR, _find_ffmpeg, get_active_proxy_url,
+                         max_seconds=MAX_TS_SEC, max_bytes=2 * 1024 ** 3)
 
-    # ── اطلاعات ───────────────────────────────────────────────────────────────
-    def file_size(self) -> int:
-        """اندازه فعلی فایل buffer روی دیسک."""
-        try:
-            return os.path.getsize(self.buffer_file) if self.buffer_file else 0
-        except Exception:
-            return 0
-
-    @property
-    def http_url(self) -> str:
-        return f"http://127.0.0.1:{self._http_port}/stream" if self._http_port else ""
-
-    @property
-    def using_http(self) -> bool:
-        return bool(self._http_port)
-
-    def get_buffered_seconds(self) -> float:
-        if not self.is_active or not self.start_time:
-            return 0.0
-        return min((datetime.datetime.now() - self.start_time).total_seconds(),
-                   MAX_TS_SEC)
-
-    def seconds_to_bytes(self, sec: float) -> int:
-        """تبدیل ثانیه (از ابتدای buffer) به byte offset، align شده به پکت TS."""
-        total   = self.file_size()
-        elapsed = self.get_buffered_seconds()
-        if elapsed <= 0 or total == 0:
-            return 0
-        raw = int(sec * (total / elapsed))
-        raw = (raw // _TS_PKT) * _TS_PKT
-        return max(0, min(raw, total - _TS_PKT))
-
-    # ── شروع ضبط ──────────────────────────────────────────────────────────────
-    def start(self, url: str, cache_ms: int = 5000):
-        self.stop()
-        # بی‌اثر کردن cleanup قبلی — جلوگیری از race condition
-        self._ts_cleanup_gen = getattr(self, "_ts_cleanup_gen", 0) + 1
-
-        os.makedirs(TS_DIR, exist_ok=True)
-        bf = os.path.join(TS_DIR, "ts_buf.ts")
-        # پاکسازی فایل قبلی
-        try:
-            if os.path.exists(bf):
-                os.remove(bf)
-        except Exception:
-            pass
-        self.buffer_file = bf
-
-        try:
-            _rec_args = ["--vout=dummy", "--aout=dummy", "--quiet",
-                         f"--network-caching={cache_ms}"]
-            try:
-                _px_url = get_active_proxy_url()
-                if _px_url: _rec_args.append(f"--http-proxy={_px_url}")
-            except Exception: pass
-            self._rec_inst = vlc.Instance(_rec_args)
-            rm = self._rec_inst.media_new(url)
-            dst = bf.replace("\\", "/")
-            rm.add_option(f":sout=#standard{{access=file,mux=ts,dst={dst}}}")
-            rm.add_option(":sout-all")
-            rm.add_option(":sout-keep")
-            self._rec_player = self._rec_inst.media_player_new()
-            self._rec_player.set_media(rm)
-            self._rec_player.play()
-            self.start_time = datetime.datetime.now()
-            self.is_active  = True
-        except Exception as e:
-            print(f"[TimeShift] ضبط شروع نشد: {e}")
-            return
-
-        self._start_http()
-        self.buffer_path = self.http_url
-        print(f"[TimeShift] شروع ضبط → {bf}  HTTP={self.http_url}")
-
-    # ── HTTP server ────────────────────────────────────────────────────────────
-    def _start_http(self):
-        s = _socket.socket()
-        s.bind(("127.0.0.1", 0))
-        self._http_port = s.getsockname()[1]
-        s.close()
-        class _TsHTTPServer(_ThreadingMixIn, _HTTPServer):
-            daemon_threads = True  # ترد‌های سرور با بسته شدن برنامه Auto پایان می‌یابند
-        srv = _TsHTTPServer(("127.0.0.1", self._http_port), _TsFileHandler)
-        srv.ts_recorder = self
-        srv.timeout     = 0.5
-        self._http_srv  = srv
-        self._http_th   = _threading.Thread(
-            target=self._http_loop, daemon=True, name="ts-http")
-        self._http_th.start()
-
-    def _http_loop(self):
-        srv = self._http_srv
-        while srv and self.is_active:
-            try:
-                srv.handle_request()
-            except Exception:
-                pass
-
-    # ── توقف ──────────────────────────────────────────────────────────────────
-    def stop(self):
-        self.is_active = False
-        if self._rec_player:
-            try:
-                self._rec_player.stop()
-            except Exception:
-                pass
-            self._rec_player = None
-        self._rec_inst = None
-        if self._http_srv:
-            try:
-                self._http_srv.server_close()
-            except Exception:
-                pass
-            self._http_srv = None
-        self._http_port  = 0
-        self.start_time  = None
-        self.buffer_path = ""
-        # پاکسازی با تأخیر (بعد از اینکه VLC فایل را رها کرد)
-        self._ts_cleanup_gen = getattr(self, "_ts_cleanup_gen", 0) + 1
-        gen = self._ts_cleanup_gen
-        QTimer.singleShot(1000, lambda: self._cleanup(gen))
-
-    def _cleanup(self, expected_gen: int):
-        if getattr(self, "_ts_cleanup_gen", 0) != expected_gen:
-            return
-        try:
-            for fn in os.listdir(TS_DIR):
-                try:
-                    os.remove(os.path.join(TS_DIR, fn))
-                except Exception:
-                    pass
-        except Exception:
-            pass
-
-    # سازگاری backward
-    def _cleanup_ts_files(self, expected_gen: int):
-        self._cleanup(expected_gen)
 
 class _ResizeGrip(QLabel):
     def __init__(self, panel):
-        super().__init__("◢", panel); self._panel = panel; self._dragging = False; self._start_g = QPoint(); self._orig_sz = QSize()
+        super().__init__(panel); self._panel = panel; self._dragging = False; self._start_g = QPoint(); self._orig_sz = QSize()
         self.setFixedSize(18, 18); self.setCursor(Qt.CursorShape.SizeFDiagCursor)
-        self.setPixmap(_tv_ui.icon("resize", "#a9c5ff", 36).pixmap(16, 16))
+        self.setPixmap(_tv_ui.icon("resize", "#a9c5ff", 36).pixmap(15, 15))
+        self.setAccessibleName("Resize panel")
         self.setStyleSheet("QLabel{color:rgba(66,133,244,160);background:transparent;font-size:13px;border:none;}"); self.setAlignment(Qt.AlignmentFlag.AlignCenter)
     def mousePressEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton: self._dragging = True; self._start_g = e.globalPosition().toPoint(); self._orig_sz = self._panel.size(); e.accept()
@@ -18086,28 +17747,22 @@ class _VpnToggleBtn(QPushButton):
             is_on = load_proxy_settings().get("enabled", False)
         except Exception:
             is_on = False
+        # Set both icon states explicitly. A stale non-null icon previously
+        # survived after the text switched, producing duplicate/wrong symbols.
+        self.setText("")
+        self.setIcon(_tv_ui.icon("shield" if is_on else "web", "#9de9ba" if is_on else "#bed0ef", 48))
+        self.setIconSize(QSize(20, 20))
+        self.setProperty("vpnEnabled", bool(is_on))
+        self.setAccessibleName("VPN روشن" if is_on else "VPN خاموش")
+        self.setAccessibleDescription("تغییر وضعیت اتصال VPN")
         if is_on:
-            self.setText("🔒")
-            self.setStyleSheet("QPushButton{background:#193c3b;border:1px solid #65bf9d;border-radius:10px;padding:2px;}QPushButton:hover{background:#285b4f;}")
+            self.setStyleSheet("QPushButton{background:#1b3c37;border:1px solid #477f6b;border-radius:9px;padding:2px;color:#b5f4ce;}"
+                "QPushButton:hover{background:#285548;border-color:#94d9b4;}QPushButton:focus{border:2px solid #b6d6ff;}")
             self.setToolTip("VPN روشن است — کلیک برای خاموش کردن")
         else:
-            self.setText("🌐")
-            self.setStyleSheet("QPushButton{background:#233451;border:1px solid #4d6289;border-radius:10px;padding:2px;}QPushButton:hover{background:#354a79;}")
+            self.setStyleSheet("QPushButton{background:#20304c;border:1px solid #425a82;border-radius:9px;padding:2px;color:#d0def5;}"
+                "QPushButton:hover{background:#344a6d;border-color:#819cc5;}QPushButton:focus{border:2px solid #b6d6ff;}")
             self.setToolTip("VPN خاموش است — کلیک برای روشن کردن")
-
-    def paintEvent(self, event):
-        # Keep the original text as the state marker; paint the matching vector.
-        from PyQt6.QtWidgets import QStyleOptionButton, QStylePainter, QStyle
-        opt = QStyleOptionButton(); self.initStyleOption(opt)
-        active = self.text() == "🔒"
-        opt.text = ""
-        size = max(10, min(22, self.width()-6, self.height()-6))
-        opt.icon = _tv_ui.icon("secure" if active else "network",
-                               "#a2edc9" if active else "#c4d6ff", 48)
-        opt.iconSize = QSize(size, size)
-        painter = QStylePainter(self)
-        painter.drawControl(QStyle.ControlElement.CE_PushButton, opt)
-        painter.end()
 
     def _toggle(self):
         try:
@@ -20823,17 +20478,20 @@ class HomeMenuWidget(QWidget):
 
     def paintEvent(self, event):
         super().paintEvent(event)
-        # ویجت ویدیو اکنون child داخلی است — paintEvent فقط برای
-        # حالت قدیمی (ویدیو فریم / تصویر ثابت) کار می‌کند.
-        if getattr(self, '_video_bg_window', None):
-            return   # ویدیو توسط ویجت فرزند رندر می‌شود
-        # حالت قدیمی: ویدیو فریم یا تصویر ثابت
+        # A visible native wallpaper window supplies the backdrop through the
+        # translucent shell. Otherwise paint a real opaque TV surface: the
+        # QWidget base paintEvent does not draw a subclass's style-sheet fill.
+        bg = getattr(self, '_video_bg_window', None)
+        if bg is not None and bg.isVisible():
+            return
+        painter = QPainter(self)
+        _tv_ui.paint_tv_backdrop(painter, self.rect())
         pix = getattr(self, '_video_pixmap', None) or getattr(self, '_wallpaper_pixmap', None)
         if pix and not pix.isNull():
-            painter = QPainter(self)
             painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
             painter.drawPixmap(self.rect(), pix)
-            painter.end()
+            painter.fillRect(self.rect(), QColor(9, 15, 30, 95))
+        painter.end()
 
     def _tick_video_frame(self):
         """از main thread فراخوانی می‌شود — فریم جدید VLC را به QPixmap تبدیل می‌کند."""
@@ -21258,6 +20916,9 @@ class _MiniControlBar(QWidget):
     def _toggle_play(self):
         if not self._mp: return
         try:
+            ref = self._ts_ref()
+            if ref is not None and ref.timeshift_toggle_pause():
+                return
             if self._mp.is_playing(): self._mp.pause()
             else: self._mp.play()
         except Exception: pass
@@ -21289,6 +20950,16 @@ class _MiniControlBar(QWidget):
     def _tick(self):
         if not self._mp or not self.isVisible(): return
         try:
+            ref = self._ts_ref()
+            if ref is not None:
+                state = ref.timeshift_status()
+                pos = int(state["position"] * 1000)
+                total = max(1000, int(state["buffered"] * 1000))
+                self._seek.set_pos(pos, total)
+                self._lpos.setText(_VlcSeekBar._fmt(pos))
+                self._ltot.setText("LIVE" if state["state"] in ("live", "off") else _VlcSeekBar._fmt(total))
+                self._bplay.setText("▶" if state["state"] == "paused" else "⏸")
+                return
             pos = self._mp.get_time(); tot = self._mp.get_length()
             if pos >= 0 and tot > 0:
                 self._seek.set_pos(pos, tot)
@@ -23982,24 +23653,22 @@ class _FloatingControlBar(QWidget):
         try:
             ref = self._ts_ref()
             if ref is not None:
-                buf = ref.ts_recorder.get_buffered_seconds()
+                status = ref.timeshift_status()
+                buf = status["buffered"]
                 tot_ms = max(1000, int(buf * 1000))
-                if getattr(ref, 'is_timeshifting', False):
-                    pos = self._mp.get_time()
-                    if pos < 0: pos = 0
-                    pos = min(pos, tot_ms)
-                    self._seek.set_pos(pos, tot_ms)
-                    self._lpos.setText(_VlcSeekBar._fmt(pos))
-                    behind = max(0.0, buf - pos / 1000.0)
-                    m, s = divmod(int(behind), 60)
-                    self._ts_badge.setText(f"⏪ {m:02}:{s:02}")
-                else:
-                    self._seek.set_pos(tot_ms, tot_ms)
-                    self._lpos.setText(_VlcSeekBar._fmt(tot_ms))
-                    self._ts_badge.setText("⏺ REC")
+                pos = int(status["position"] * 1000)
+                self._seek.set_pos(pos, tot_ms)
+                self._lpos.setText(_VlcSeekBar._fmt(pos))
+                minutes, seconds = divmod(int(status["behind"]), 60)
+                labels = {"live": "LIVE", "off": "LIVE", "error": "Buffer unavailable",
+                          "buffering": "Buffering…", "paused": f"Paused · −{minutes:02}:{seconds:02}",
+                          "delayed": f"−{minutes:02}:{seconds:02}"}
+                self._ts_badge.setText(labels[status["state"]])
+                self._ts_badge.setToolTip(status["error"] or "Live rewind buffer")
                 self._ts_badge.show()
+                self._blive.setVisible(True)
                 self._ltot.setText(_VlcSeekBar._fmt(tot_ms))
-                self._bplay.setText("⏸" if self._mp.is_playing() else "▶")
+                self._bplay.setText("▶" if status["state"] == "paused" else "⏸")
                 return
             self._ts_badge.hide()
             pos = self._mp.get_time(); tot = self._mp.get_length()
@@ -24024,6 +23693,9 @@ class _FloatingControlBar(QWidget):
     def _toggle_play(self):
         if not self._mp: return
         try:
+            ref = self._ts_ref()
+            if ref is not None and ref.timeshift_toggle_pause():
+                return
             if self._mp.is_playing(): self._mp.pause()
             else: self._mp.play()
         except Exception: pass
@@ -25055,6 +24727,10 @@ class _FullscreenVideoWindow(QWidget):
             media = vlc_instance.media_new(_source)
         if media is None:
             raise RuntimeError(f"VLC could not create media for: {_source}")
+        ref = self._player_ref
+        if ref is not None and ref.ts_recorder.owns_url(_source):
+            media.add_option(":network-caching=300")
+            media.add_option(":demux=ts")
         bind_video(media_player, self._video)
         self._mp = media_player
         self._pending_play_info = (media_player, vlc_instance, url, ch_info, volume)
@@ -25072,10 +24748,16 @@ class _FullscreenVideoWindow(QWidget):
                         old_mp.stop()
                     if _generation != self._play_generation:
                         return
+                    if self._player_ref is not None:
+                        self._player_ref._ts_start_prepared(_source)
+                    if _generation != self._play_generation:
+                        return
                     media_player.set_media(media)
                     result = media_player.play()
                     if result == -1:
                         raise RuntimeError(f"VLC could not start media: {_source}")
+                    if self._player_ref is not None:
+                        self._player_ref._ts_mark_input_started(_source)
                     media_player.audio_set_volume(max(0, min(200, int(volume))))
                     if self._vlc_stop_event is pending_stop:
                         self._vlc_stop_event = None
@@ -25135,6 +24817,7 @@ class _FullscreenVideoWindow(QWidget):
             ref = self._player_ref
             if ref is not None:
                 try:
+                    ref._ts_stop()
                     ref.status_lbl.setText(f"❌ خطا در پخش: {error_text}")
                     ref.current_playing_channel = None
                     ref.current_index = -1
@@ -25159,7 +24842,7 @@ class _FullscreenVideoWindow(QWidget):
         try:
             self._hybrid_sub.attach_player(
                 media_player,
-                live_url=url,
+                live_url=_ch.get("url", url),
                 player_ref=self._player_ref,
                 is_live=(str(_ch.get("type", "")).lower() == "live"),
             )
@@ -25518,8 +25201,12 @@ class _FullscreenVideoWindow(QWidget):
             Qt.Key.Key_MediaPause,
         ):
             if self._mp:
-                if self._mp.is_playing(): self._mp.pause()
-                else: self._mp.play()
+                playing = self._mp.is_playing()
+                needs_change = not (
+                    (k == Qt.Key.Key_MediaPlay and playing) or
+                    (k == Qt.Key.Key_MediaPause and not playing))
+                if needs_change:
+                    self._active_ctrl._toggle_play()
             event.accept()
         elif k == Qt.Key.Key_Left:
             try:
@@ -26240,11 +25927,11 @@ class _BandwidthChart(QWidget):
             plot_h = H - pad_t - pad_b
 
             # پس‌زمینه
-            p.fillRect(self.rect(), QColor(4, 10, 34, 0))
+            p.fillRect(self.rect(), QColor("#16243e"))
 
             samples = self._tracker.get_channel_samples(self._channel)
             if not samples or plot_w <= 0 or plot_h <= 0:
-                p.setPen(QColor(176, 195, 234, 220))
+                p.setPen(QColor("#b9cae8"))
                 p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "داده‌ای برای نمایش وجود ندارد")
                 p.end()
                 return
@@ -26270,7 +25957,7 @@ class _BandwidthChart(QWidget):
             p.setBrush(QBrush(grad)); p.setPen(Qt.PenStyle.NoPen); p.drawPath(path)
 
             # خط اصلی
-            pen = QPen(QColor(110, 178, 255), 2.0)
+            pen = QPen(QColor("#9bbfff"), 2.0)
             p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush)
             path2 = __import__('PyQt6.QtGui', fromlist=['QPainterPath']).QPainterPath()
             path2.moveTo(_x(0), _y(values[0]))
@@ -26280,11 +25967,11 @@ class _BandwidthChart(QWidget):
 
             # خط میانگین
             avg = sum(values) / n
-            p.setPen(QPen(QColor(234, 67, 53, 150), 1.0, Qt.PenStyle.DashLine))
+            p.setPen(QPen(QColor(183, 162, 255, 200), 1.0, Qt.PenStyle.DashLine))
             p.drawLine(int(pad_l), int(_y(avg)), int(W - pad_r), int(_y(avg)))
 
             # برچسب‌های محور Y
-            p.setPen(QColor(190, 208, 244, 230))
+            p.setPen(QColor("#c0d0eb"))
             font = QFont(); font.setPixelSize(10); p.setFont(font)
             for i in range(5):
                 v = max_v * i / 4
@@ -26292,9 +25979,9 @@ class _BandwidthChart(QWidget):
                 lbl = f"{v/1000:.1f}M" if v >= 1000 else f"{int(v)}k"
                 p.drawText(2, int(y_pos) + 4, pad_l - 4, 14,
                            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, lbl)
-                p.setPen(QColor(109, 133, 181, 65))
+                p.setPen(QColor(145, 171, 213, 38))
                 p.drawLine(pad_l, int(y_pos), W - pad_r, int(y_pos))
-                p.setPen(QColor(190, 208, 244, 230))
+                p.setPen(QColor("#c0d0eb"))
 
             p.end()
         except Exception:
@@ -30032,6 +29719,17 @@ class MiniPlayerWindow(QWidget):
           root.addWidget(ctrl)
 
       # ─── VLC پخش ─────────────────────────────────────────────────────────────
+      def _buffered_source(self, url):
+          """Share the main channel's upstream capture when its buffer exists."""
+          ref = self._player_ref
+          recorder = getattr(ref, "ts_recorder", None)
+          if (recorder is not None and recorder.is_active
+                  and getattr(ref, "ts_live_url", "") == url):
+              self._mini_buffer_url = recorder.playback_request(None).url
+              return self._mini_buffer_url
+          self._mini_buffer_url = ""
+          return url
+
       def _start_play(self):
           """VLC instance مستقل می‌سازد و URL کانال فعلی را پخش می‌کند."""
           try:
@@ -30070,8 +29768,11 @@ class MiniPlayerWindow(QWidget):
               elif sys.platform == "darwin": self._mp.set_nsobject(wid)
               else:                          self._mp.set_xwindow(wid)
 
-              media = self._vlc_inst.media_new(url)
+              source = self._buffered_source(url)
+              media = self._vlc_inst.media_new(source)
               media.add_option(f":network-caching={cache}")
+              if source != url:
+                  media.add_option(":demux=ts")
               self._mp.set_media(media)
               media.release()
               self._mp.play()
@@ -30097,8 +29798,11 @@ class MiniPlayerWindow(QWidget):
               def _do_play(url=url, cache=cache):
                   try:
                       if not self._mp or not self._vlc_inst: return
-                      media = self._vlc_inst.media_new(url)
+                      source = self._buffered_source(url)
+                      media = self._vlc_inst.media_new(source)
                       media.add_option(f":network-caching={cache}")
+                      if source != url:
+                          media.add_option(":demux=ts")
                       self._mp.set_media(media)
                       media.release()
                       # re-attach window (احتیاطی — بعد از stop ممکن است reset شده باشد)
@@ -30125,7 +29829,9 @@ class MiniPlayerWindow(QWidget):
                   self._lbl.setText(ch.get("name","Mini")[:35])
                   # اگر کانال عوض شده دوباره پخش کن
                   new_url = ch.get("url","")
-                  if new_url and new_url != self._last_url:
+                  old_buffer = getattr(self, "_mini_buffer_url", "")
+                  buffer_expired = bool(old_buffer and not ref.ts_recorder.owns_url(old_buffer))
+                  if new_url and (new_url != self._last_url or buffer_expired):
                       self._reload_url(new_url)
               st = self._mp.get_state() if self._mp else None
               self._btn_pp.setText("\u23f8" if st == vlc.State.Playing else "\u25b6")
@@ -30447,7 +30153,7 @@ class _ReorderableGrid(QListWidget):
         self._drag_hotspot  = QPoint(0, 0)
 
 
-class ParazitPlayer(QMainWindow):
+class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowIcon(_tv_ui.brand_icon())
@@ -31389,6 +31095,10 @@ class ParazitPlayer(QMainWindow):
 
     def _check_stream(self):
         """Watchdog: اتصال مجدد هوشمند با back-off نمایی برای پخش زنده."""
+        # The buffer owns recovery even while its UI state is LIVE. The old
+        # watchdog must never replace a local input with a second provider read.
+        if getattr(self, "_ts_playback_url", ""):
+            return
         if not self.current_playing_channel or self.is_timeshifting:
             return
         if self.current_playing_channel.get("type") != "live":
@@ -31532,6 +31242,8 @@ class ParazitPlayer(QMainWindow):
         # (صرف‌نظر از نتیجه‌ی نهایی) تا watchdog در صورت نیاز بتواند تلاش
         # بعدی را زمان‌بندی کند.
         self._reconnect_pending = False
+        if getattr(self, "_ts_playback_url", ""):
+            return
         # اگر session جدیدتری زمانبندی شده، این فراخوانی منسوخ است
         if getattr(self, "_reconnect_session", 0) != session_id:
             return
@@ -31564,7 +31276,8 @@ class ParazitPlayer(QMainWindow):
                     # Channel changes and explicit stops invalidate queued
                     # reconnect work before it can overwrite the new media.
                     if (getattr(self, "_reconnect_session", 0) != session_id
-                            or self.media_player is not _mp):
+                            or self.media_player is not _mp
+                            or getattr(self, "_ts_playback_url", "")):
                         return
                     media = _instance.media_new(target_url)
                     _mp.set_media(media)
@@ -31984,7 +31697,7 @@ class ParazitPlayer(QMainWindow):
     def _quit_app(self):
         """خروج واقعی از برنامه."""
         _win_taskbar_show()   # اطمینان از نمایش taskbar قبل از بسته شدن
-        self.save_resume_position(); self.save_ui_state(); self.ts_recorder.stop()
+        self.save_resume_position(); self.save_ui_state(); self._ts_stop()
         if self.is_recording: self.stop_recording()
 
         # ── توقف fetch thread (بارگذاری پلی‌لیست) ─────────────────────────────
@@ -32164,15 +31877,13 @@ class ParazitPlayer(QMainWindow):
         else:
             _path.addRect(QRectF(self.rect()))
         painter.setClipPath(_path)
-        # ── پس‌زمینه‌ی توپُر پیش‌فرض ─────────────────────────────────────────
-        # قبلاً وقتی هیچ والپیپری انتخاب نشده بود، اینجا هیچ‌چیزی رسم نمی‌شد؛
-        # چون این پنجره WA_TranslucentBackground دارد، نتیجه‌اش این بود که
-        # پشت کل برنامه (و هر دیالوگی که رویش باز می‌شد) دسکتاپ واقعی
-        # ویندوز به‌صورت خام دیده می‌شد. حالا همیشه یک پس‌زمینه‌ی تیره‌ی
-        # توپُر رسم می‌شود تا هیچ‌وقت پنجره‌ی برنامه شفاف/توخالی به نظر نرسد،
-        # ولی با clip گِرد بالا، گوشه‌ها همچنان شفاف/گرد باقی می‌مانند.
-        painter.fillRect(self.rect(), QColor("transparent"))
-        pix = getattr(getattr(self, '_home_menu_widget', None), '_wallpaper_pixmap', None)
+        home = getattr(self, '_home_menu_widget', None)
+        bg = getattr(home, '_video_bg_window', None)
+        # Preserve native wallpaper compositing; ordinary catalog views need
+        # an opaque backing store so repainting cannot expose the desktop.
+        if bg is None or not bg.isVisible():
+            _tv_ui.paint_tv_backdrop(painter, self.rect())
+        pix = getattr(home, '_wallpaper_pixmap', None)
         if pix and not pix.isNull():
             painter.drawPixmap(self.rect(), pix)
             # لایه تاریک نیمه‌شفاف برای خوانایی بهتر متن‌ها و آیکون‌ها
@@ -32508,7 +32219,20 @@ class ParazitPlayer(QMainWindow):
             self.media_player.set_time(self.resume_target_ms); self.resume_target_ms = -1
 
         tid = self.get_current_tid() or "live"
-        if self.media_player.is_playing() and (self.is_timeshifting or tid in ("vod","series") or (self.current_playing_channel and self.current_playing_channel.get("type") in ("vod","series","episode"))):
+        if getattr(self, "_ts_playback_url", ""):
+            state = self.timeshift_status()
+            buffered, position = state["buffered"], state["position"]
+            value = int(1000 * position / buffered) if buffered > 0 else 0
+            self.video_slider.blockSignals(True)
+            self.video_slider.setValue(value)
+            self.video_slider.blockSignals(False)
+            pos_text = _VlcSeekBar._fmt(int(position * 1000))
+            total_text = _VlcSeekBar._fmt(int(buffered * 1000))
+            self.lbl_time.setText("LIVE" if state["state"] == "live" else f"{pos_text} / {total_text}")
+            if hasattr(self, "fs_bar") and self.fs_bar.isVisible():
+                self.fs_bar.update_slider(value, pos_text, total_text)
+                self.fs_bar.update_ts_bar(position, buffered, self.is_timeshifting)
+        elif self.media_player.is_playing() and (tid in ("vod","series") or (self.current_playing_channel and self.current_playing_channel.get("type") in ("vod","series","episode"))):
             length = self.media_player.get_length(); pos = self.media_player.get_position(); tp = self.media_player.get_time()
             if length > 0 and pos != -1:
                 ival = int(pos*1000)
@@ -32517,10 +32241,6 @@ class ParazitPlayer(QMainWindow):
                 ts_str = f"{cm:02}:{cs:02}"; td_str = f"{tm:02}:{ts_l:02}"; self.lbl_time.setText(f"{ts_str} / {td_str}")
                 if hasattr(self,"fs_bar") and self.fs_bar.isVisible():
                     self.fs_bar.update_slider(ival,ts_str,td_str)
-                    if self.is_timeshifting:
-                        buf = self.ts_recorder.get_buffered_seconds()
-                        pos_sec = tp / 1000.0 if tp and tp > 0 else 0.0
-                        self.fs_bar.update_ts_bar(pos_sec, buf, True)
         elif tid == "live" and not self.is_timeshifting:
             self.lbl_time.setText("⦿ Live")
             if hasattr(self,"fs_bar") and self.fs_bar.isVisible():
@@ -32558,7 +32278,7 @@ class ParazitPlayer(QMainWindow):
                     pass
 
     def set_video_position(self, value):
-        if self.is_timeshifting:
+        if getattr(self, "_ts_playback_url", ""):
             # در حالت timeshift از timeshift_seek_to استفاده می‌کنیم تا از
             # set_position که به get_length اشتباه VLC تکیه می‌کند اجتناب شود
             buf = self.ts_recorder.get_buffered_seconds()
@@ -32572,6 +32292,10 @@ class ParazitPlayer(QMainWindow):
                 self.media_player.set_position(value/1000.0)
 
     def seek_video(self, ms):
+        if self.ts_live_url:
+            if ms < 0: self.timeshift_back(abs(ms) / 1000.0)
+            else: self.timeshift_forward(ms / 1000.0)
+            return
         ch = self.current_playing_channel; ch_type = ch.get("type","live") if ch else "live"
         seekable = self.is_timeshifting or ch_type in ("vod","series","episode")
         if self.media_player.is_playing() and seekable:
@@ -32698,326 +32422,6 @@ class ParazitPlayer(QMainWindow):
         if self.current_index > 0: self.play_index(self.current_index-1)
     def play_next(self):
         if self.current_index < len(self.current_items)-1: self.play_index(self.current_index+1)
-
-    def _start_ts_if_live(self, ch):
-        if ch.get("type") == "live":
-            cache = self.config_data["settings"].get("cache",5000); self.ts_live_url = ch["url"]; self.is_timeshifting = False
-            # ── چرا این تغییر لازم بود ──────────────────────────────────────
-            # TimeShiftRecorder.start() یک اتصال کاملاً جدا (VLC Instance
-            # دوم) به همان لینک زنده باز می‌کند تا برای قابلیت rewind آن را
-            # روی دیسک ضبط کند. یعنی برای هر کانال، برنامه هم‌زمان ۲ اتصال
-            # به یک لینک باز می‌کرد: یکی پخش اصلی، یکی این ضبط پس‌زمینه.
-            # خیلی از پنل‌های IPTV اشتراکی/فروشنده‌ای فقط اجازه‌ی «یک اتصال
-            # هم‌زمان» به هر لاین را می‌دهند؛ در نتیجه سرور یکی از این دو
-            # اتصال را قطع می‌کرد → پخش اصلی فریز می‌شد → watchdog دوباره
-            # وصل می‌شد → اتصال جدید باز هم با همان اتصال ضبط (که هنوز باز
-            # بود) تعارض پیدا می‌کرد → چرخه‌ی بی‌پایان «فریز + اتصال مجدد».
-            # این دقیقاً همان چیزی بود که با VLC خالص (فقط ۱ اتصال) هیچ‌وقت
-            # اتفاق نمی‌افتاد. حالا این ضبط پس‌زمینه پیش‌فرض خاموش است؛ فقط
-            # کاربرهایی که می‌دانند اکانتشان چند اتصال هم‌زمان را ساپورت
-            # می‌کند می‌توانند با ست‌کردن settings["ts_auto_record"]=True
-            # (در فایل Settings) قابلیت rewind را دوباره فعال کنند.
-            auto_record = self.config_data["settings"].get("ts_auto_record", False)
-            if auto_record:
-                self.ts_recorder.start(ch["url"], cache_ms=cache)
-                if hasattr(self,"fs_bar"):
-                    for b in self.fs_bar.ts_group: b.setVisible(True)
-            else:
-                self.ts_recorder.stop()
-                if hasattr(self,"fs_bar"):
-                    for b in self.fs_bar.ts_group: b.setVisible(False)
-            self.video_slider.setEnabled(False)
-            if hasattr(self,"fs_bar"):
-                self.fs_bar.badge_live.show()
-        else:
-            self.ts_recorder.stop(); self.ts_live_url = ""; self.is_timeshifting = False; self.video_slider.setEnabled(True)
-            if hasattr(self,"fs_bar"):
-                for b in self.fs_bar.ts_group: b.setVisible(False)
-                self.fs_bar.badge_live.hide()
-
-    # حداقل فاصله امن از لبه‌ی زنده (ثانیه)
-    _TS_SAFE_MARGIN = 3.0
-
-    # ── ابزار داخلی seek ───────────────────────────────────────────────────────
-    def _ts_target_sec(self, seconds_back: float) -> float:
-        """ثانیه هدف (از ابتدای buffer) برای عقب رفتن seconds_back ثانیه از Now."""
-        buf    = self.ts_recorder.get_buffered_seconds()
-        usable = max(0.0, buf - self._TS_SAFE_MARGIN)
-        if self.is_timeshifting:
-            ct = self.media_player.get_time()
-            cur = ct / 1000.0 if ct and ct > 0 else usable
-        else:
-            cur = usable
-        return max(0.0, min(cur - seconds_back, usable))
-
-    def _ts_show_freeze_frame(self):
-        """
-        آخرین فریم ویدیو را با grabWindow می‌گیرد و روی video_widget نمایش می‌دهد.
-        این overlay تا زمانی که VLC دوباره Playing شود صفحه سیاه را پنهان می‌کند.
-        DWM روی Windows 10/11 Contentی DirectDraw را هم capture می‌کند.
-        """
-        try:
-            from PyQt6.QtWidgets import QApplication, QLabel
-            from PyQt6.QtCore import Qt
-            screen = QApplication.primaryScreen()
-            if screen is None:
-                return
-            px = screen.grabWindow(int(self.video_widget.winId()))
-            if px.isNull() or px.width() < 4:
-                return
-            lbl = QLabel(self.video_widget)
-            lbl.setPixmap(px.scaled(
-                self.video_widget.size(),
-                Qt.AspectRatioMode.IgnoreAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            ))
-            lbl.setFixedSize(self.video_widget.size())
-            lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-            lbl.show(); lbl.raise_()
-            self._ts_freeze_overlay = lbl
-        except Exception:
-            self._ts_freeze_overlay = None
-
-    def _ts_hide_freeze_frame(self):
-        """overlay freeze frame را پنهان و حذف می‌کند."""
-        ov = getattr(self, "_ts_freeze_overlay", None)
-        if ov is not None:
-            try:
-                ov.hide(); ov.deleteLater()
-            except Exception:
-                pass
-            self._ts_freeze_overlay = None
-
-    # ── مرحله ۱: باز کردن فایل buffer (فقط یک بار — هنگام اولین ورود به timeshift) ──
-    def _ts_open_buffer(self, target_sec: float):
-        """
-        فایل buffer TS را مستقیماً (بدون HTTP) باز می‌کند.
-
-        چرا مستقیم و نه HTTP؟
-          - HTTP مجبور می‌کند VLC را هر بار stop+restart کنیم (= صفحه سیاه).
-          - فایل محلی = VLC آن را seekable می‌بیند → می‌توان با set_time() بدون
-            restart در آن جابه‌جا شد.
-          - فایل در حال رشد است: VLC محلی می‌تواند آن را بخواند چون Windows با
-            FILE_SHARE_READ|WRITE اجازه دسترسی همزمان را می‌دهد.
-
-        جریان:
-          stop() → set_media(file) → play() → صبر برای Playing → set_time(target)
-          در این مدت overlay freeze frame صفحه را می‌پوشاند.
-        """
-        fp = self.ts_recorder.buffer_file
-        if not fp or not os.path.exists(fp):
-            self._ts_hide_freeze_frame()
-            self.is_timeshifting = False
-            self.status_lbl.setText("⚠ Buffer file not found — play a live channel first")
-            return
-        self._reconnect_session = getattr(self, "_reconnect_session", 0) + 1
-        self._reconnect_pending = False
-
-        media = self.instance.media_new(fp)
-        media.add_option(":file-caching=500")   # buffer کم برای فایل محلی
-        # توجه: قبلاً اینجا هم ":clock-jitter=0" و ":clock-synchro=0" ست
-        # می‌شد — همان دو گزینه‌ای که در _make_vlc_instance (بالاتر در این
-        # فایل) به‌خاطر ایجاد دقیقاً همین الگوی «فریز + اتصال مجدد بی‌پایان»
-        # حذف شدند، ولی اینجا (مسیر جداگانه‌ی پخش buffer Timeshift) فراموش
-        # شده بود و باقی مانده بود. حذف شدند تا VLC با Settings پیش‌فرض و
-        # هوشمند خودش با نوسانات زمانی کنار بیاید.
-        # هدف seek را نگه می‌داریم — بعد از Playing اعمال می‌شود
-        self._ts_pending_seek_ms = int(target_sec * 1000)
-
-        def _open_buffer():
-            self.media_player.stop()
-            self.media_player.set_media(media)
-            result = self.media_player.play()
-            if result == -1:
-                raise RuntimeError("VLC could not start the timeshift buffer")
-
-        def _buffer_started(ok, error_text):
-            if not self.is_timeshifting:
-                return
-            if not ok:
-                self._ts_hide_freeze_frame()
-                self.status_lbl.setText(f"⚠ Buffer error: {error_text}")
-                self.return_to_live()
-                return
-            self._ts_wait_seekable(0)
-
-        self._fs_win.run_vlc_action(_open_buffer, _buffer_started)
-
-    # ── مرحله ۲: صبر برای seekable شدن، سپس seek ────────────────────────────
-    def _ts_wait_seekable(self, attempt: int):
-        """
-        Polling تا VLC Playing + seekable شود، سپس set_time() می‌زند.
-        overlay freeze frame را هنگام Ready شدن VLC برمی‌دارد.
-        """
-        if not self.is_timeshifting:
-            self._ts_hide_freeze_frame(); return
-        try:
-            st = self.media_player.get_state()
-        except Exception:
-            st = None
-
-        if st == vlc.State.Error:
-            self._ts_hide_freeze_frame()
-            self.status_lbl.setText("⚠ Buffer error — returning to Live")
-            self.return_to_live(); return
-
-        if st == vlc.State.Playing:
-            target_ms = getattr(self, "_ts_pending_seek_ms", 0)
-            if target_ms > 200 and self.media_player.is_seekable():
-                self.media_player.set_time(target_ms)
-            # بعد از ۱۵۰ms overlay را برمی‌داریم تا فریم جدید نمایش داده شود
-            QTimer.singleShot(150, self._ts_hide_freeze_frame)
-            self._ts_start_edge_monitor()
-            return
-
-        if attempt >= 120:   # ۶ ثانیه timeout
-            self._ts_hide_freeze_frame()
-            self.status_lbl.setText("⚠ Buffer did not respond — returning to Live")
-            self.return_to_live(); return
-
-        QTimer.singleShot(50, lambda: self._ts_wait_seekable(attempt + 1))
-
-    # ── مرحله ۳: مانیتور لبه live (بازگشت Auto وقتی به real-time رسیدیم) ──
-    def _ts_start_edge_monitor(self):
-        """تایمری راه‌اندازی می‌کند که پخش buffer را رصد می‌کند."""
-        if not hasattr(self, "_ts_edge_timer"):
-            self._ts_edge_timer = QTimer(self)
-            self._ts_edge_timer.timeout.connect(self._ts_check_edge)
-        self._ts_edge_timer.start(1000)
-
-    def _ts_check_edge(self):
-        """بررسی می‌کند آیا پخش به لبه live رسیده یا VLC ایستاده است."""
-        if not self.is_timeshifting:
-            if hasattr(self, "_ts_edge_timer"):
-                self._ts_edge_timer.stop()
-            return
-        try:
-            st = self.media_player.get_state()
-            # اگر VLC تمام کرد یا متوقف شد → برگشت به live
-            if st in (vlc.State.Ended, vlc.State.Stopped, vlc.State.Error):
-                self._ts_edge_timer.stop()
-                self.return_to_live()
-                return
-            # اگر پوزیشن فعلی به ۳ ثانیه مانده به لبه live رسید
-            buf = self.ts_recorder.get_buffered_seconds()
-            cur_ms = self.media_player.get_time()
-            if cur_ms and cur_ms > 0:
-                cur_sec = cur_ms / 1000.0
-                if buf - cur_sec <= self._TS_SAFE_MARGIN:
-                    self._ts_edge_timer.stop()
-                    self.return_to_live()
-        except Exception:
-            pass
-
-    # ── API عمومی timeshift ────────────────────────────────────────────────────
-    def timeshift_back(self, seconds_back: float):
-        """
-        عقب رفتن در buffer:
-          - اگر قبلاً در timeshift هستیم: فقط set_time() — بدون restart، بدون صفحه سیاه.
-          - اگر اولین بار است: فایل buffer را باز کرده، freeze frame نشان می‌دهیم.
-        """
-        buf = self.ts_recorder.get_buffered_seconds()
-        if buf < 10:
-            self.status_lbl.setText("⚠ Not enough buffer — please wait"); return
-        target = self._ts_target_sec(seconds_back)
-
-        if self.is_timeshifting:
-            # ── در حال timeshift هستیم → فقط seek بدون restart ───────────
-            self.media_player.set_time(max(0, int(target * 1000)))
-            total_back = buf - target
-            m, s = divmod(int(total_back), 60)
-            self.status_lbl.setText(f"⏪ TimeShift: {m:02}:{s:02} behind")
-            return
-
-        # ── اولین ورود به timeshift ────────────────────────────────────────
-        self._ts_show_freeze_frame()
-        self.is_timeshifting = True
-        self._ts_open_buffer(target)
-        self.video_slider.setEnabled(True)
-        m, s = divmod(int(seconds_back), 60)
-        self.status_lbl.setText(f"⏪ TimeShift: {m:02}:{s:02} behind")
-        if hasattr(self, "fs_bar"): self.fs_bar.badge_live.hide()
-
-    def timeshift_seek_to(self, seconds: float):
-        """
-        پرش مطلق به ثانیه seconds از ابتدای buffer (برای seekbar).
-          - اگر در timeshift هستیم: set_time() مستقیم.
-          - اگر اولین بار است: فایل buffer را باز می‌کند.
-        """
-        buf = self.ts_recorder.get_buffered_seconds()
-        if buf < 3: return
-        usable  = max(0.0, buf - self._TS_SAFE_MARGIN)
-        seconds = max(0.0, min(seconds, usable))
-        if seconds >= usable - 0.5:
-            self.return_to_live(); return
-
-        if self.is_timeshifting:
-            # ── در حال timeshift → seek مستقیم بدون restart ───────────────
-            self.media_player.set_time(int(seconds * 1000))
-            return
-
-        # ── اولین ورود به timeshift ────────────────────────────────────────
-        self._ts_show_freeze_frame()
-        self.is_timeshifting = True
-        self._ts_open_buffer(seconds)
-        self.video_slider.setEnabled(True)
-        if hasattr(self, "fs_bar"): self.fs_bar.badge_live.hide()
-
-    def timeshift_forward(self, seconds_fwd: float):
-        """جلو رفتن در buffer؛ اگر به لبه زنده رسید، به پخش زنده برمی‌گردد."""
-        if not self.is_timeshifting: return
-        buf    = self.ts_recorder.get_buffered_seconds()
-        usable = max(0.0, buf - self._TS_SAFE_MARGIN)
-        ct = self.media_player.get_time()
-        if ct is None or ct < 0: return
-        new_ms = ct + int(seconds_fwd * 1000)
-        if new_ms >= int(usable * 1000) - 500:
-            self.return_to_live()
-        else:
-            self.media_player.set_time(new_ms)
-            self.status_lbl.setText("⏩ TimeShift: جلو")
-
-    def return_to_live(self):
-        if not self.ts_live_url: return
-        self.is_timeshifting = False
-        self._reconnect_session = getattr(self, "_reconnect_session", 0) + 1
-        self._reconnect_pending = False
-        self._reconnect_count = 0
-        self._last_reconnect_time = 0.0
-        self._switch_media(self.ts_live_url)
-        self.video_slider.setEnabled(False)
-        self.status_lbl.setText("⦿ Back to Live")
-        if hasattr(self, "fs_bar"): self.fs_bar.badge_live.show()
-
-    def _switch_media(self, url: str, start_sec: float = 0.0):
-        """تعویض منبع پخش — برای پخش زنده و return_to_live استفاده می‌شود."""
-        media = self.instance.media_new(url)
-        if media is None:
-            self.status_lbl.setText("⚠ VLC could not create the live stream")
-            return
-        if start_sec > 0.5:
-            media.add_option(f":start-time={start_sec:.3f}")
-
-        def _switch():
-            self.media_player.stop()
-            self.media_player.set_media(media)
-            result = self.media_player.play()
-            if result == -1:
-                raise RuntimeError("VLC could not restart the live stream")
-
-        def _switch_done(ok, error_text):
-            if not ok:
-                self.status_lbl.setText(f"⚠ خطا در بازگشت به پخش زنده: {error_text}")
-
-        self._fs_win.run_vlc_action(_switch, _switch_done)
-
-    def _ts_wait_and_seek(self, target_fn, attempt=0):
-        """منسوخ — نگه‌داشته شده برای سازگاری backward."""
-        pass
-
-    def _ts_verify_seek(self, target, retried=False):
-        """منسوخ — نگه‌داشته شده برای سازگاری backward."""
-        pass
 
     def toggle_mini_player(self):
         """باز/Close Mini Player (۲۵۰×۱۵۰ — بالای همه پنجره‌ها)."""
@@ -33340,47 +32744,46 @@ class ParazitPlayer(QMainWindow):
     def _size_list_items(self, tid):
         return _tv_ui.size_catalog(self, tid)
 
+    def _finish_list_render(self, tid, generation):
+        """Only the render which owns a view may expose its completed grid."""
+        lw = self.lists[tid]
+        if getattr(lw, '_catalog_render_owner', None) != generation:
+            return
+        try:
+            # Size before exposing the new rows; no intermediate legacy layout.
+            self._size_list_items(tid)
+        finally:
+            lw._catalog_render_owner = None
+            lw.setUpdatesEnabled(True)
+            lw.viewport().update()
+
     def render_list(self, tid, filter_text=""):
         # نوار علاقه‌مندی فقط در تب Live مجاز است
         if tid != "live" and "live" in self._fav_strips:
             self._fav_strips["live"]["outer"].setVisible(False)
-        lw=self.lists[tid]; lw.clear(); state=self.nav_state[tid]; ds=self.all_data.get(tid,[])
+        lw=self.lists[tid]; state=self.nav_state[tid]; ds=self.all_data.get(tid,[])
+        # A view has one active render owner, including category/season views.
+        # Cancelling an older batch must never enable painting for its successor.
+        generation = getattr(lw, '_catalog_render_serial', 0) + 1
+        lw._catalog_render_serial = generation
+        lw._catalog_render_owner = generation
+        state['_render_gen'] = generation
+        level = state.get('level')
         # ── فیلتر کشور/زبان — فقط در سطح کانال‌ها ──────────────────────────
         if state.get("level") == "items" and hasattr(self, '_country_filter_val'):
             ds = self._apply_country_filter(ds, tid)
         sp = self._GRID_SP
-        # ── سرعت رندر: در حین بازسازی گرید، repaint/layout خاموش می‌شود ─────
-        # (کاهش می‌دهد لگ محسوس هنگام باز شدن دسته‌ها/تب‌های پرتعداد — ظاهر نهایی تغییری نمی‌کند)
-        # نکته مهم: برای سطح "items" آیتم‌ها به‌صورت batched و async (با
-        # QTimer.singleShot) اضافه می‌شوند، یعنی _render_list_body فقط تا
-        # پایان batch اول صبر می‌کند و فوراً برمی‌گردد. قبلاً بلافاصله بعد
-        # از همان برگشت، updates دوباره True می‌شد — یعنی از batch دوم به
-        # بعد (و هر بار که لوگویی از شبکه لود می‌شد) گرید دوباره فعال به
-        # ری‌پینت می‌افتاد. برای لیست‌های خیلی بزرگ (مثل ALL با ۵۰۰۰+ کانال)
-        # همین هزاران ری‌پینت پی‌درپی است که باعث «هنگ و بسته شدن» می‌شود.
-        # حالا: برای سطح items، خاموش‌کردن تا پایان واقعیِ آخرین batch باز
-        # می‌ماند و خودِ _add_items_batch آن را در انتها روشن می‌کند.
+        # Suppress before clearing, and retain the previous backing-store frame
+        # until the final asynchronous batch is ready. Input events still run.
         lw.setUpdatesEnabled(False)
         try:
+            lw.clear()
             self._render_list_body(tid, lw, state, ds, sp, filter_text)
-        finally:
-            if state.get("level") != "items":
-                lw.setUpdatesEnabled(True)
-
-        # ── ترمیم باگ «پنجره شفاف می‌شود» بعد از هر بازسازی گرید ───────────
-        # render_list از خیلی جاها صدا زده می‌شود: کلیک روی لیست، دکمه Back،
-        # فیلتر کشور، جستجوی debounce‌شده، و مهم‌تر از همه به‌صورت async از
-        # on_seasons_loaded — دقیقاً بعد از اینکه EpisodeFetcher در ترد
-        # پس‌زمینه فصل/قسمت‌های یک سریال را لود کرد. تا قبل از این تغییر،
-        # فقط مسیر handle_list_click خودش (در انتهای همان تابع) بعد از
-        # render_list یک repaint اجباری می‌زد؛ مسیر async باز شدن سریال هیچ
-        # repaintـی نداشت. نتیجه دقیقاً همین بود که کاربر گزارش داد: با باز
-        # کردن یک سریال، همون لحظه که لیست فصل/قسمت‌ها async رندر می‌شد،
-        # سطح WA_TranslucentBackground پنجره بدون repaint خودکار شفاف باقی
-        # می‌ماند — نه Exception‌ای رخ می‌داد (پس لاگی نبود) و نه رویداد
-        # Qt گیر می‌کرد (پس هنگ/فریز هم نبود)، فقط یک نقاشی دستی جا افتاده بود.
-        QTimer.singleShot(30,  _force_repaint_top_levels)
-        QTimer.singleShot(300, _force_repaint_top_levels)
+        except Exception:
+            self._finish_list_render(tid, generation)
+            raise
+        if level != "items":
+            self._finish_list_render(tid, generation)
 
     def _render_list_body(self, tid, lw, state, ds, sp, filter_text):
         if state["level"]=="cats":
@@ -33469,20 +32872,18 @@ class ParazitPlayer(QMainWindow):
             # برای جلوگیری، آیتم‌ها در دسته‌های کوچک با QTimer.singleShot(0)
             # بین هر دسته اضافه می‌شوند تا event loop نفس بکشد و درخواست‌های
             # شبکه‌ی لوگو هم به‌جای هجوم یک‌جا، در طول زمان پخش شوند.
-            gen = state.get('_render_gen', 0) + 1
-            state['_render_gen'] = gen
+            gen = state['_render_gen']
             _BATCH = 120
             _LOGO = _LOGO_SIZE
 
-            def _add_items_batch(start=0):
+            def _append_items_batch(start=0):
                 # اگر کاربر قبل از اتمام batchها ناوبری کرده (تب/دسته/سطح
                 # عوض شده)، ادامه‌ی batchهای قدیمی متوقف می‌شود
+                if getattr(lw, '_catalog_render_owner', None) != gen:
+                    return
                 if (state.get('level') != 'items' or state.get('cat') != cat
                         or state.get('_render_gen') != gen):
-                    # رندر لغو شده (کاربر جای دیگری رفته) — updates را برای
-                    # اطمینان روشن کن تا هیچ لیستی برای همیشه خاموش نماند
-                    try: lw.setUpdatesEnabled(True)
-                    except RuntimeError: pass
+                    self._finish_list_render(tid, gen)
                     return
                 end = min(start + _BATCH, len(_pairs))
                 for i in range(start, end):
@@ -33521,12 +32922,14 @@ class ParazitPlayer(QMainWindow):
                 if end < len(_pairs):
                     QTimer.singleShot(15, lambda: _add_items_batch(end))
                 else:
-                    lw.setUpdatesEnabled(True)
-                    self._size_list_items(tid)
-                    # همون ترمیم شفافیت — چون پایان batching (سطح items)
-                    # جدا از handle_list_click و به‌صورت async اتفاق می‌افتد
-                    QTimer.singleShot(30,  _force_repaint_top_levels)
-                    QTimer.singleShot(300, _force_repaint_top_levels)
+                    self._finish_list_render(tid, gen)
+
+            def _add_items_batch(start=0):
+                try:
+                    _append_items_batch(start)
+                except Exception:
+                    self._finish_list_render(tid, gen)
+                    raise
 
             _add_items_batch(0)
         elif state["level"]=="seasons":
@@ -33683,6 +33086,11 @@ class ParazitPlayer(QMainWindow):
         timer.start(250)
 
     def handle_list_click(self, tid, item):
+        # The previous backing-store frame can still be visible while the next
+        # generation is being prepared. Do not activate a different partial row
+        # under that frame; sidebar navigation and cancellation remain usable.
+        if getattr(self.lists[tid], '_catalog_render_owner', None) is not None:
+            return
         d=item.data(Qt.ItemDataRole.UserRole)
         if not d: return
         act=d.get("action"); state=self.nav_state[tid]
@@ -33738,17 +33146,9 @@ class ParazitPlayer(QMainWindow):
         elif act=="open_season":
             state["level"]="episodes"; state["season"]=d["val"]; self.render_list(tid)
 
-        # ── ترمیم باگ «پنجره شفاف می‌شود» بعد از ناوبری لیست ────────────────
-        # همون مشکلی که برای os.startfile (تابع open_folder) و
-        # applicationStateChanged ترمیم شده بود، برای کلیک روی پوشه/دسته/
-        # فصل/بخش (back, open_cat, open_season, play_or_open→open_series)
-        # هم می‌تونه پیش بیاد: بازسازی گرید گاهی سطح لایه‌ای
-        # WA_TranslucentBackground رو بدون repaint خودکار رها می‌کنه و
-        # پنجره (یا آیتم‌های شناور روی آن) شفاف/محو باقی می‌مونه، بدون
-        # هیچ Exception یا هنگی — چون از نظر Qt چیزی خراب نشده، فقط یک
-        # repaint دستی نیاز است.
-        QTimer.singleShot(30,  _force_repaint_top_levels)
-        QTimer.singleShot(300, _force_repaint_top_levels)
+        # The current renderer updates only its completed viewport. Synchronous
+        # top-level repaints here used to flash every tile during overlapping
+        # navigation/search batches, and also repainted unrelated video windows.
 
     def open_series(self, ch):
         # توقف thread قبلی قبل از ایجاد thread جدید — جلوگیری از نشت thread
@@ -33832,7 +33232,7 @@ class ParazitPlayer(QMainWindow):
             self._fs_win.play(
                 media_player=self.media_player,
                 vlc_instance=self.instance,
-                url=ch["url"],
+                url=getattr(self, "_ts_playback_url", "") or ch["url"],
                 volume=self.volume,
                 ch_info=ch,
             )
@@ -34090,7 +33490,7 @@ class ParazitPlayer(QMainWindow):
             self._fs_win.play(
                 media_player=self.media_player,
                 vlc_instance=self.instance,
-                url=ch["url"],
+                url=getattr(self, "_ts_playback_url", "") or ch["url"],
                 volume=self.volume,
                 ch_info=ch,
             )
@@ -34259,6 +33659,7 @@ class ParazitPlayer(QMainWindow):
         #    توقف ویدیو + خروج از fullscreen (در صورت لزوم) + بازگشت به لیست
         if (self.current_playing_channel is not None
                 and self.right_stack.currentIndex() == 0):
+            self._ts_stop()
             self.current_playing_channel = None
             self.btn_play.setText("▶")
             if hasattr(self, "fs_bar"):
@@ -34319,6 +33720,8 @@ class ParazitPlayer(QMainWindow):
             self._show_home_menu()
 
     def toggle_play_pause(self):
+        if self.timeshift_toggle_pause():
+            return
         try:
             playing = self.media_player.is_playing()
             if playing:
@@ -34810,6 +34213,7 @@ class ParazitPlayer(QMainWindow):
 
     def _on_fs_win_stopped(self):
         """وقتی کاربر Backspace/ESC در پنجره تمام‌صفحه یا نیم‌پنجره می‌زند — برگشت به حالت قبل."""
+        self._ts_stop()
         # ── باگ اصلی (نیم‌صفحه + Backspace → کل برنامه تمام‌صفحه می‌شد) ────────
         # این پرچم باید همین اول تابع ست شود، قبل از هر تماسی که ممکن است
         # showEvent را دوباره audio بزند (toggle_fullscreen()/showNormal() چند

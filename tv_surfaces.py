@@ -10,14 +10,14 @@ import logging
 import weakref
 from PyQt6 import sip
 from PyQt6.QtCore import Qt, QObject, QEvent, QTimer, QSize, QRect, QRectF, QPointF
-from PyQt6.QtGui import QIcon, QPainter, QColor, QPen, QPalette, QFont
+from PyQt6.QtGui import QIcon, QPainter, QColor, QPen, QPalette, QFont, QLinearGradient, QFontMetrics
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QDialog, QVBoxLayout, QHBoxLayout, QGridLayout,
     QFormLayout, QFrame, QLabel, QLineEdit, QTextEdit, QPlainTextEdit,
     QAbstractButton, QPushButton, QToolButton, QCheckBox, QRadioButton,
     QComboBox, QAbstractSpinBox, QListWidget, QTreeWidget, QTableWidget,
     QAbstractItemView, QStyledItemDelegate, QStyle, QStyleFactory, QProxyStyle,
-    QStyleOptionViewItem, QStyleOptionButton, QStyleOptionToolButton, QStylePainter, QScrollArea, QSplitter, QTabWidget, QGroupBox,
+    QStyleOption, QStyleOptionViewItem, QStyleOptionButton, QStyleOptionToolButton, QStylePainter, QScrollArea, QSplitter, QTabWidget, QGroupBox,
     QProgressBar, QSlider, QMenu, QMessageBox, QFileDialog, QInputDialog,
     QDialogButtonBox, QSizePolicy
 )
@@ -39,7 +39,7 @@ PROFILES = {
  "PasswordManagerDialog": Surface("Saved credentials","اطلاعات ورود","Manage saved website sign-ins.","اطلاعات ورود ذخیره‌شده را مدیریت کنید.","key",790,610,"master"),
  "FolderManagerDialog": Surface("Media folders","پوشه‌های رسانه","Choose folders for your local library.","پوشه‌های کتابخانه محلی را انتخاب کنید.","folder",720,520,"list"),
  "MultiM3UMergeDialog": Surface("Merge playlists","ترکیب فهرست‌های پخش","Combine and prioritize your media sources.","منابع رسانه را ترکیب و اولویت‌بندی کنید.","merge",810,690,"list"),
- "SiteEditDialog": Surface("Website","وب‌سایت","Edit the website name and address.","نام و نشانی وب‌سایت را ویرایش کنید.","web",590,350,"form"),
+ "SiteEditDialog": Surface("Website","وب‌سایت","Edit the website name and address.","نام و نشانی وب‌سایت را ویرایش کنید.","web",630,430,"form"),
  "ChannelEditDialog": Surface("Channel details","اطلاعات شبکه","Edit the stream, display name and artwork.","نام، نشانی پخش و تصویر شبکه را ویرایش کنید.","tv",650,460,"form"),
  "ScheduleDialog": Surface("Scheduled recordings","ضبط زمان‌بندی‌شده","Create and manage recording jobs.","برنامه‌های ضبط را ایجاد و مدیریت کنید.","timer",800,690,"list"),
  "WatchHistoryDialog": Surface("Viewing history","تاریخچه تماشا","Return to a channel or programme you watched.","به شبکه یا برنامه قبلی برگردید.","history",800,590,"list"),
@@ -61,7 +61,7 @@ PROFILES = {
  "CastDialog": Surface("Cast to a device","پخش روی دستگاه دیگر","Find a compatible receiver on your network.","گیرنده سازگار را در شبکه پیدا کنید.","cast",740,570,"list"),
  "AudioEqualizerDialog": Surface("Audio equalizer","اکولایزر صدا","Adjust the sound profile and individual bands.","پروفایل صدا و باندهای فرکانسی را تنظیم کنید.","audio",840,580,"form"),
  "VideoFilterDialog": Surface("Picture settings","تنظیمات تصویر","Fine-tune brightness, contrast and video filters.","روشنایی، کنتراست و فیلترهای تصویر را تنظیم کنید.","brightness",740,600,"form"),
- "ParentalPinDialog": Surface("Protected content","محتوای محافظت‌شده","Enter your PIN to continue.","برای ادامه رمز والدین را وارد کنید.","lock",440,340,"compact"),
+ "ParentalPinDialog": Surface("Protected content","محتوای محافظت‌شده","Enter your PIN to continue.","برای ادامه رمز والدین را وارد کنید.","lock",480,440,"compact"),
  "ParentalControlDialog": Surface("Parental controls","کنترل والدین","Manage restricted categories and PIN protection.","دسته‌های محدود و رمز والدین را مدیریت کنید.","lock",780,680,"list"),
  "CloudBackupDialog": Surface("Backup & restore","پشتیبان‌گیری و بازیابی","Export or restore the existing application data.","داده‌های برنامه را پشتیبان‌گیری یا بازیابی کنید.","cloud",750,570,"form"),
  "FFmpegSetupDialog": Surface("Media tools","ابزارهای رسانه","Configure the required FFmpeg component.","ابزار موردنیاز FFmpeg را تنظیم کنید.","package",700,400,"compact"),
@@ -252,6 +252,66 @@ def _frame(name):
     w=QFrame();w.setObjectName(name);w.setAttribute(Qt.WidgetAttribute.WA_StyledBackground,True)
     return w
 
+class SurfaceBackdrop(QWidget):
+    """Paint a real, opaque dialog surface below the original content layout."""
+    def __init__(self,root):
+        super().__init__(root)
+        self.setObjectName("tvSurfaceBackdrop")
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents,True)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        root.installEventFilter(self)
+        self.setGeometry(root.rect());self.show();self.lower()
+
+    def eventFilter(self,obj,event):
+        if event.type() in (QEvent.Type.Resize,QEvent.Type.Show):
+            self.setGeometry(obj.rect());self.lower()
+        return False
+
+    def paintEvent(self,event):
+        p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        gradient=QLinearGradient(0,0,self.width(),self.height())
+        gradient.setColorAt(0,QColor("#121d35"))
+        gradient.setColorAt(1,QColor("#17192e"))
+        p.setBrush(gradient);p.setPen(QPen(QColor("#495d86"),1))
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(.5,.5,-.5,-.5),20,20)
+        p.end()
+
+class SymbolLabelPainter(QObject):
+    """Use vector app symbols without changing a label's data or translations."""
+    def __init__(self,ns,label):
+        super().__init__(label);self.ns=ns
+
+    def eventFilter(self,w,event):
+        if event.type()!=QEvent.Type.Paint:return False
+        text=w.text()
+        if not text or "<" in text:return False
+        if w.pixmap() is not None and not w.pixmap().isNull():return False
+        if w.textInteractionFlags() & (Qt.TextInteractionFlag.TextSelectableByMouse|Qt.TextInteractionFlag.TextSelectableByKeyboard):return False
+        key,display=self.ns["icon_for_text"](text)
+        if not key or display==text:return False
+        rect=w.contentsRect().adjusted(w.margin(),w.margin(),-w.margin(),-w.margin())
+        if rect.width()<12 or rect.height()<12:return False
+        p=QPainter(w);option=QStyleOption();option.initFrom(w)
+        w.style().drawPrimitive(QStyle.PrimitiveElement.PE_Widget,option,p,w)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing);p.setFont(w.font())
+        size=min(28,max(13,QFontMetrics(w.font()).height()),rect.height())
+        tint="#ffcd83" if key=="warning" else "#bed1f5"
+        if not display:
+            target=QRect(rect.center().x()-size//2,rect.center().y()-size//2,size,size)
+            self.ns["icon"](key,tint,64).paint(p,target)
+        else:
+            rtl=w.layoutDirection()==Qt.LayoutDirection.RightToLeft
+            width=min(rect.width(),QFontMetrics(w.font()).horizontalAdvance(display)+size+7)
+            align=w.alignment()
+            x=rect.right()-width+1 if align & Qt.AlignmentFlag.AlignRight else rect.center().x()-width//2 if align & Qt.AlignmentFlag.AlignHCenter else rect.left()
+            ix=x+width-size if rtl else x
+            self.ns["icon"](key,tint,64).paint(p,QRect(ix,rect.top() if w.wordWrap() else rect.center().y()-size//2,size,size))
+            target=QRect(x if rtl else x+size+7,rect.top(),max(1,width-size-7),rect.height())
+            flags=int((Qt.AlignmentFlag.AlignRight if rtl else Qt.AlignmentFlag.AlignLeft)|Qt.AlignmentFlag.AlignVCenter)
+            if w.wordWrap():flags|=int(Qt.TextFlag.TextWordWrap)
+            p.setPen(w.palette().color(QPalette.ColorRole.WindowText));p.drawText(target,flags,display)
+        p.end();return True
+
 def _button_intent(text):
     t=str(text or "").casefold()
     if any(w in t for w in DANGER_WORDS):return "danger"
@@ -281,6 +341,7 @@ def _semantic_icon(ns,text,tip=""):
 def _parent_excluded(w,root=None):
     p=w
     while p is not None:
+        if p.property("tvTransportManaged") or p.property("tvSurfaceManaged"):return True
         if type(p).__name__ in NO_TOUCH:return True
         if p is root:return False
         p=p.parentWidget()
@@ -311,8 +372,13 @@ def _polish_button(ns,w,compact=False):
         w.setProperty("tvV3Styled",True)
         # Do not overwrite custom color swatches, icon-only transport buttons
         # or deliberately styled recording / mute state controls.
-        if not compact and (display or raw) and w.maximumWidth()>=70:
+        if not compact and (display if key else raw):
             if w.maximumHeight()>=38:w.setMinimumHeight(max(w.minimumHeight(),38))
+            # Legacy fixed widths were measured before vector icons/padding.
+            # Release only undersized text buttons; icon targets stay compact.
+            needed=QFontMetrics(w.font()).horizontalAdvance(display or raw)+32+(24 if key or not w.icon().isNull() else 0)
+            if w.maximumWidth()<min(needed,260):
+                w.setMaximumWidth(16777215);w.setMinimumWidth(min(needed,260))
             w.setStyleSheet(CONTROL_QSS)
             w.setCursor(Qt.CursorShape.PointingHandCursor)
         elif not compact and w.maximumWidth()>=30:
@@ -450,14 +516,17 @@ def _new_header(ns,root,lay,profile):
         # Keep existing header layout and its extra actions (e.g. Clear All).
         # Keep the original label text: some titles include the selected channel.
         title.setAccessibleName(_says(root,profile.title,profile.fa))
+        title.setText(_trim_chrome(ns,title.text()))
         title.setStyleSheet("QLabel{font-size:21px;font-weight:700;color:#f4f6ff;background:transparent;border:none;}")
         ico=QLabel();ico.setPixmap(ns["icon"](profile.icon,"#c1d9ff",64).pixmap(30,30))
         ico.setFixedSize(36,36);original.insertWidget(0,ico)
         original.setSpacing(10);original.setContentsMargins(4,4,4,4)
         close.setFixedSize(38,38);close.setStyleSheet(CONTROL_QSS+"QPushButton,QToolButton{padding:3px;}")
-        lay.insertWidget(1,_plain_label(_says(root,profile.desc,profile.fa_desc),13,"#b4c5ea",400))
+        description=_plain_label(_says(root,profile.desc,profile.fa_desc),13,"#b4c5ea",400)
+        lay.insertWidget(1,description);description.show()
     else:
-        lay.insertWidget(0,_title_header(ns,root,profile))
+        header=_title_header(ns,root,profile)
+        lay.insertWidget(0,header);header.show()
     root.setWindowIcon(ns["brand_icon"]())
 
 def _move_item(item,dst,stretch=0):
@@ -495,14 +564,18 @@ def _rehost_shell(ns,root,lay,profile):
         w=items[0][0].widget()
         if isinstance(w,QLabel) and w.text() in (profile.desc,profile.fa_desc):
             _move_item(items.pop(0)[0],hv)
-    lay.addWidget(header)
-    footer=None
+    lay.addWidget(header);header.show()
+    footer=[]
     if items:
+        widget=items[-1][0].widget()
         last=items[-1][0].layout()
-        if isinstance(last,QHBoxLayout):
+        if isinstance(widget,(QPushButton,QToolButton)):
+            while items and isinstance(items[-1][0].widget(),(QPushButton,QToolButton)):
+                footer.insert(0,items.pop())
+        elif isinstance(last,QHBoxLayout):
             buttons=[last.itemAt(i).widget() for i in range(last.count()) if last.itemAt(i).widget()]
             if buttons and all(isinstance(w,(QPushButton,QToolButton)) for w in buttons):
-                footer=items.pop()
+                footer=[items.pop()]
     scroll=QScrollArea();scroll.setWidgetResizable(True)
     scroll.setFrameShape(QFrame.Shape.NoFrame)
     scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -511,9 +584,15 @@ def _rehost_shell(ns,root,lay,profile):
     for it,stretch in items:_move_item(it,bl,stretch)
     if not any(stretch for _,stretch in items):bl.addStretch(1)
     scroll.setWidget(body);lay.addWidget(scroll,1)
+    body.show();scroll.show()
     if footer:
-        frame=_frame("tvActionBar");fl=QVBoxLayout(frame);fl.setContentsMargins(11,7,11,7)
-        _move_item(footer[0],fl);lay.addWidget(frame)
+        frame=_frame("tvActionBar");fl=QHBoxLayout(frame);fl.setContentsMargins(11,7,11,7)
+        for item,stretch in footer:_move_item(item,fl,stretch)
+        lay.addWidget(frame);frame.show()
+    # These are newly created containers, not user-hidden controls. Showing
+    # them explicitly avoids a queued layout/show race when dialogs are opened
+    # in succession (the body could otherwise stay completely invisible).
+    lay.invalidate();lay.activate()
     root._tv_v3_scroll=scroll
     root._tv_v3_header=header
 
@@ -543,7 +622,13 @@ def _rehost_list(ns,root,control,profile):
     vl.addWidget(control,1);control.show()
     empty=_plain_label(_says(root,"No saved items yet","هنوز موردی ذخیره نشده است"),13,"#a4b7df",400)
     empty.setAlignment(Qt.AlignmentFlag.AlignCenter);vl.addWidget(empty)
-    def state(*_):empty.setVisible(control.count()==0)
+    # The model can emit rowsRemoved/modelReset while its view is being
+    # destroyed. Do not retain or dereference deleted C++ widget wrappers.
+    control_ref=weakref.ref(control);empty_ref=weakref.ref(empty)
+    def state(*_):
+        view=_alive(control_ref);label=_alive(empty_ref)
+        if view is not None and label is not None:
+            label.setVisible(view.count()==0)
     model=control.model();model.rowsInserted.connect(state);model.rowsRemoved.connect(state);model.modelReset.connect(state);state()
     lay.insertWidget(index,rail,0)
     lay.setStretch(index,0)
@@ -584,13 +669,67 @@ def _walk_layout(lay,root):
         elif w is not None and not _parent_excluded(w,root) and not isinstance(w,(QAbstractItemView,QAbstractSpinBox,QComboBox,QLineEdit,QTextEdit,QPlainTextEdit)):
             _walk_layout(w.layout(),root)
 
+class CheckControlPainter(QObject):
+    """Keep the real checkbox, but bypass obsolete ancestor indicator QSS.
+
+    Qt's stylesheet engine draws a custom indicator before QProxyStyle gets
+    control. Older parent sheets used ``image:none`` and hid the selected
+    mark. Paint the native label and our vector indicator independently;
+    state, hit testing, exclusivity, accessibility and signals remain native.
+    """
+    def eventFilter(self,w,event):
+        if event.type()!=QEvent.Type.Paint:return False
+        app=QApplication.instance()
+        style=getattr(app,"_tv_style_v3",None)
+        if style is None:return False
+        option=QStyleOptionButton();w.initStyleOption(option)
+        radio=isinstance(w,QRadioButton)
+        contents=QStyle.SubElement.SE_RadioButtonContents if radio else QStyle.SubElement.SE_CheckBoxContents
+        indicator=QStyle.SubElement.SE_RadioButtonIndicator if radio else QStyle.SubElement.SE_CheckBoxIndicator
+        label=QStyle.ControlElement.CE_RadioButtonLabel if radio else QStyle.ControlElement.CE_CheckBoxLabel
+        primitive=QStyle.PrimitiveElement.PE_IndicatorRadioButton if radio else QStyle.PrimitiveElement.PE_IndicatorCheckBox
+        painter=QStylePainter(w)
+        background=QStyleOption();background.initFrom(w)
+        painter.drawPrimitive(QStyle.PrimitiveElement.PE_Widget,background)
+        text_option=QStyleOptionButton(option)
+        text_option.rect=w.style().subElementRect(contents,option,w)
+        painter.drawControl(label,text_option)
+        indicator_option=QStyleOptionButton(option)
+        indicator_option.rect=w.style().subElementRect(indicator,option,w)
+        style.drawPrimitive(primitive,indicator_option,painter,w)
+        if w.hasFocus():
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor("#b1caff"),1,Qt.PenStyle.DashLine))
+            painter.drawRoundedRect(QRectF(w.rect()).adjusted(1,1,-1,-1),5,5)
+        painter.end()
+        return True
+
+def _polish_check(w):
+    w.setStyleSheet(CHECK_QSS)
+    if not getattr(w,"_tv_check_painter",None):
+        w._tv_check_painter=CheckControlPainter(w)
+        w.installEventFilter(w._tv_check_painter)
+
+def _backup_rows(root):
+    for check in getattr(root,"_checkboxes",{}).values():
+        _polish_check(check)
+        check.setStyleSheet(CHECK_QSS+"QCheckBox{font-size:13px;padding:5px 0;}")
+        container=check.parentWidget()
+        if container is not None:
+            container.setObjectName("tvBackupFiles")
+            container.setStyleSheet("QWidget#tvBackupFiles{background:#16233c;border:1px solid #344d73;border-radius:12px;}")
+
 def _surface_controls(ns,root,profile):
     for w in root.findChildren(QWidget):
         if _parent_excluded(w,root):continue
         if isinstance(w,(QPushButton,QToolButton)):
             _polish_button(ns,w,compact=False)
         elif isinstance(w,FIELD_TYPES):_field_style(w)
-        elif isinstance(w,(QCheckBox,QRadioButton)):w.setStyleSheet(CHECK_QSS)
+        elif isinstance(w,(QCheckBox,QRadioButton)):
+            _polish_check(w)
+            key,display=ns["icon_for_text"](w.text())
+            if key and display and display!=w.text():
+                w.setText(display);w.setIcon(ns["icon"](key));w.setIconSize(QSize(18,18))
         elif isinstance(w,QListWidget):_polish_list(ns,w,profile.icon)
         elif isinstance(w,(QTableWidget,QTreeWidget)):w.setStyleSheet(LIST_QSS)
         elif isinstance(w,(QSlider,QProgressBar)):
@@ -602,6 +741,8 @@ def _surface_controls(ns,root,profile):
             s=w.styleSheet()
             if "border:" not in s and "background:" not in s:
                 if not w.text().startswith("<"):w.setStyleSheet(s+";background:transparent;border:none;")
+            if not getattr(w,"_tv_symbol_painter",None):
+                w._tv_symbol_painter=SymbolLabelPainter(ns,w);w.installEventFilter(w._tv_symbol_painter)
     _walk_layout(root.layout(),root)
 
 def _rebuild_form_rows(ns,root,profile):
@@ -635,7 +776,9 @@ def _settings_sections(ns,root):
     for i in range(stack.count()):
         page=stack.widget(i)
         if page is None:continue
-        page.setStyleSheet(page.styleSheet()+SURFACE_QSS)
+        # Replace the obsolete light-page cascade, including its checkbox
+        # indicators, rather than layering incompatible selectors over it.
+        page.setStyleSheet(SURFACE_QSS+FIELD_QSS+CONTROL_QSS+CHECK_QSS+LIST_QSS+SLIDER_QSS)
         if isinstance(page,QScrollArea):
             page.setWidgetResizable(True)
             inner=page.widget()
@@ -645,9 +788,30 @@ def _settings_sections(ns,root):
             group.setStyleSheet(SURFACE_QSS)
             if group.layout():group.layout().setSpacing(10)
 
+def _existing_dialog_layout(ns,root):
+    if type(root).__name__=="ProxySettingsDialog":
+        panel=root.findChild(QWidget,"proxy_bg")
+        if panel is not None:
+            panel.setStyleSheet("QWidget#proxy_bg{background:transparent;border:none;}")
+            lay=panel.layout()
+            if lay:
+                lay.setContentsMargins(16,16,16,16);lay.setSpacing(12)
+                header=lay.itemAt(0).widget() if lay.count() else None
+                if header is not None:
+                    header.setMinimumHeight(60)
+                    header.setStyleSheet("QWidget{background:#202d4d;border:1px solid #495e88;border-radius:13px;}QLabel{background:transparent;border:none;color:#f1f5ff;}")
+    if type(root).__name__=="SubtitleSettingsDialog":
+        background=getattr(root,"_bg",None)
+        if background is not None:background.setStyleSheet("background:transparent;border:none;")
+
 def redesign_dialog(ns,root,profile):
     if root.property("tvV3Ready"):return
     root.setProperty("tvV3Ready",True);root.setProperty("tvSurfaceV3",True)
+    # Translucent custom QDialog subclasses do not automatically paint their
+    # QSS background. Explicit styled painting gives the body an opaque base
+    # while retaining the rounded transparent corners.
+    root.setAttribute(Qt.WidgetAttribute.WA_StyledBackground,True)
+    root._tv_v3_backdrop=SurfaceBackdrop(root)
     root.setWindowIcon(ns["brand_icon"]())
     panel,lay=_container_layout(root)
     # Preserve the already-rebuilt settings, guide and special scroll shells.
@@ -663,12 +827,16 @@ def redesign_dialog(ns,root,profile):
         _adaptive_size(root,profile)
     elif profile.mode=="existing":
         if type(root).__name__=="FullSettingsWindow":_settings_sections(ns,root)
+        _existing_dialog_layout(ns,root)
         # These existing custom shells have resize handlers and native content.
         # Do not replace or reparent their layout.
         if type(root).__name__ in ("ProxySettingsDialog","SubtitleSettingsDialog","AppFileDialog"):
             _adaptive_size(root,profile)
     root.setStyleSheet(SURFACE_QSS+FIELD_QSS+CONTROL_QSS+CHECK_QSS+LIST_QSS+SLIDER_QSS)
     _surface_controls(ns,root,profile)
+    if type(root).__name__=="CloudBackupDialog":_backup_rows(root)
+    root._tv_v3_backdrop.lower()
+    if panel is not None and panel is not root:panel.raise_();panel.show()
     root.update()
 
 def _style_special(ns,root):
@@ -708,6 +876,9 @@ def _style_special(ns,root):
     elif name in ("MiniPlayerWindow","CloudBackupPanel","SBlockPopup","_PiPChannelPicker"):
         root.setWindowIcon(ns["brand_icon"]())
         if root.layout() and name not in ("MiniPlayerWindow",):root.layout().setSpacing(9)
+        if name=="CloudBackupPanel":
+            root.setStyleSheet(SURFACE_QSS+CONTROL_QSS+CHECK_QSS)
+            _backup_rows(root)
     # Full/mini playback bars and live-video overlays already have custom
     # geometry. Style their chrome without changing native video bounds.
     for w in root.findChildren(QWidget):
@@ -761,6 +932,16 @@ def install(ns):
             if k:return self.standardIcon(standardPixmap,option,widget).pixmap(24,24)
             return super().standardPixmap(standardPixmap,option,widget)
         def drawPrimitive(self,element,opt,painter,widget=None):
+            arrows={"PE_IndicatorArrowUp":"up","PE_IndicatorArrowDown":"down",
+                    "PE_IndicatorArrowLeft":"left","PE_IndicatorArrowRight":"right",
+                    "PE_IndicatorSpinUp":"up","PE_IndicatorSpinDown":"down"}
+            arrow=arrows.get(getattr(element,"name",""))
+            if arrow:
+                tint="#c7d9ff" if opt.state & QStyle.StateFlag.State_Enabled else "#72809e"
+                size=max(8,min(16,opt.rect.width()-2,opt.rect.height()-2))
+                center=opt.rect.center()
+                ns["icon"](arrow,tint,32).paint(painter,QRect(center.x()-size//2,center.y()-size//2,size,size))
+                return
             names=("PE_IndicatorCheckBox","PE_IndicatorRadioButton","PE_IndicatorItemViewItemCheck")
             if getattr(element,"name","") in names:
                 painter.save();painter.setRenderHint(QPainter.RenderHint.Antialiasing,True)
