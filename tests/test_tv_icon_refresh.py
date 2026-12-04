@@ -135,3 +135,19 @@ def test_foreign_button_icon_replaced_by_semantic_art(app):
     finally:
         app.removeEventFilter(skin)
         parent.close();parent.deleteLater()
+
+
+def test_file_picker_locations_use_one_semantic_icon(app, tmp_path, monkeypatch):
+    from ui_harness import load_application, qt_application, settle
+    m=load_application();qt_application(m)
+    locations=[("Home",str(tmp_path),"home"),("Documents",str(tmp_path),"file"),("Local Disk (C:)",str(tmp_path),"drive"),("Network Drive",str(tmp_path),"network")]
+    monkeypatch.setattr(m,"_afd_quick_locations",lambda:locations)
+    dialog=m.AppFileDialog(start_dir=str(tmp_path));dialog.show();settle(110)
+    try:
+        for i,(label,path,key) in enumerate(locations):
+            item=dialog.sidebar.item(i)
+            assert item.text()==label
+            assert item.icon().cacheKey()==tv.icon(key).cacheKey()
+            assert item.data(Qt.ItemDataRole.UserRole)==path
+        assert dialog.btn_up.icon().cacheKey()==tv.icon("up").cacheKey()
+    finally:dialog.close();dialog.deleteLater()

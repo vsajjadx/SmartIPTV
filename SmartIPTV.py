@@ -12519,7 +12519,7 @@ def _afd_win_drive_info(drive: str):
     fallback استفاده می‌شود.
     """
     letter = drive[0]
-    icon = "💽"
+    icon = "drive"
     default_name = "Local Disk"
     name = ""
     try:
@@ -12530,7 +12530,7 @@ def _afd_win_drive_info(drive: str):
         kernel32.GetDriveTypeW.argtypes = [wintypes.LPCWSTR]
         kernel32.GetDriveTypeW.restype = wintypes.UINT
         dtype = kernel32.GetDriveTypeW(drive)
-        icon = {2: "💾", 3: "💽", 4: "🌐", 5: "💿", 6: "💽"}.get(dtype, "💽")
+        icon = {2: "storage", 3: "drive", 4: "network", 5: "disc", 6: "drive"}.get(dtype, "drive")
         default_name = {
             2: "Removable Disk", 3: "Local Disk", 4: "Network Drive",
             5: "DVD Drive", 6: "RAM Disk",
@@ -12584,13 +12584,13 @@ def _afd_quick_locations():
     locs = []
     try:
         home = str(Path.home())
-        locs.append(("🏠  Home", home))
-        for label, sub in (("🖥️  Desktop", "Desktop"),
-                            ("📄  Documents", "Documents"),
-                            ("⬇️  Downloads", "Downloads")):
+        locs.append(("Home", home, "home"))
+        for label, sub, icon in (("Desktop", "Desktop", "desktop"),
+                            ("Documents", "Documents", "file"),
+                            ("Downloads", "Downloads", "download")):
             p = os.path.join(home, sub)
             if os.path.isdir(p):
-                locs.append((label, p))
+                locs.append((label, p, icon))
     except Exception:
         pass
     try:
@@ -12600,9 +12600,9 @@ def _afd_quick_locations():
                 drive = f"{d}:\\"
                 if os.path.exists(drive):
                     icon, name = _afd_win_drive_info(drive)
-                    locs.append((f"{icon}  {name} ({d}:)", drive))
+                    locs.append((f"{name} ({d}:)", drive, icon))
         else:
-            locs.append(("💽  Root (/)", "/"))
+            locs.append(("Root (/)", "/", "drive"))
     except Exception:
         pass
     return locs
@@ -12822,8 +12822,8 @@ class AppFileDialog(QDialog):
         self.sidebar = QListWidget()
         self.sidebar.setFixedWidth(190)
         self.sidebar.setStyleSheet(self._NAV_SS)
-        for label, path in _afd_quick_locations():
-            it = QListWidgetItem(label)
+        for label, path, icon_key in _afd_quick_locations():
+            it = QListWidgetItem(_tv_ui.icon(icon_key), label)
             it.setData(Qt.ItemDataRole.UserRole, path)
             self.sidebar.addItem(it)
         self.sidebar.itemClicked.connect(lambda it: self._navigate(it.data(Qt.ItemDataRole.UserRole)))
@@ -12841,7 +12841,9 @@ class AppFileDialog(QDialog):
         self.btn_back.setFixedSize(34, 34)
         self.btn_back.setEnabled(False)
         self.btn_back.clicked.connect(self._go_back)
-        self.btn_up = _tv_ui.TVPushButton("⬆")
+        self.btn_up = _tv_ui.TVPushButton("")
+        self.btn_up.setIcon(_tv_ui.icon("up"))
+        self.btn_up.setAccessibleName("Parent folder")
         self.btn_up.setFixedSize(34, 34)
         self.btn_up.clicked.connect(self._go_up)
         self.path_edit = QLineEdit()
