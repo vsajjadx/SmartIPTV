@@ -156,6 +156,38 @@ def test_windows_tree_kill_precedes_parent_exit_and_is_serialized(monkeypatch):
     assert len(state["calls"]) == 1
 
 
+@pytest.mark.parametrize("result", ["resume", "stall", "cancel"])
+def test_partial_media_writes_keep_the_offset_and_deadline(monkeypatch, result):
+    """A timeout gives no byte count; retry only the remainder from earlier sends."""
+    stop = threading.Event()
+    sent = bytearray()
+    now = 0
+    monkeypatch.setattr(timeshift, "time", SimpleNamespace(monotonic=lambda: now))
+
+    class SlowSocket:
+        def settimeout(self, timeout):
+            assert 0 < timeout <= 0.1
+            self.timeout = timeout
+
+        def send(self, remaining):
+            nonlocal now
+            if not sent or (result == "resume" and now >= 0.25):
+                sent.extend(remaining[:3])
+                return min(3, len(remaining))
+            now += self.timeout
+            if result == "cancel":
+                stop.set()
+            raise socket.timeout()
+
+    chunk = b"a complete transport packet"
+    assert timeshift._send_chunk(SlowSocket(), chunk, stop) == (result == "resume")
+    assert sent == (chunk if result == "resume" else chunk[:3])
+    if result == "stall":
+        assert now == pytest.approx(3)
+    if result == "cancel":
+        assert now <= 0.1
+
+
 @pytest.mark.parametrize("protocol", ["tcp", "http"])
 def test_close_releases_blocked_local_reader_before_removing_files(tmp_path, monkeypatch, protocol):
     recorder = SegmentedTimeShiftRecorder(tmp_path / "buffer", lambda: sys.executable)

@@ -4,6 +4,8 @@ import math
 import os
 import re
 import weakref
+import tv_prompts
+from tv_controls import FIELD_ART
 from PyQt6.QtCore import Qt, QObject, QEvent, QTimer, QSize, QRectF, QPointF, QByteArray
 from PyQt6.QtGui import QIcon, QPixmap, QPainter, QColor, QLinearGradient, QRadialGradient, QPainterPath
 from PyQt6.QtSvg import QSvgRenderer
@@ -92,6 +94,14 @@ def button(text, cb, key=None, size=34):
     if key: b.setIcon(icon(key,size=32)); b.setIconSize(QSize(21,21))
     b.setAccessibleName(text); return b
 
+def rail_button_style(player):
+    align = lang_text(player, "left", "right")
+    return (f"QPushButton{{text-align:{align};color:#c4cfe4;background:transparent;border:2px solid transparent;"
+            "border-radius:9px;padding:6px 9px;font-size:14px;font-weight:600;}"
+            "QPushButton:checked{color:#f7faff;background:#32466c;border-color:#526e9a;}"
+            "QPushButton:hover{color:white;background:#293b58;}"
+            "QPushButton:focus{color:white;background:#35496b;border-color:#b4d9ff;}")
+
 def label(text, size=16, color="#eaf0ff", weight=500):
     w=QLabel(text); w.setStyleSheet(f"background:transparent;border:none;color:{color};font:{weight} {size}px 'Segoe UI';")
     return w
@@ -101,32 +111,6 @@ def clear(layout):
         it=layout.takeAt(0)
         if it.widget(): it.widget().hide(); it.widget().deleteLater()
         elif it.layout(): clear(it.layout())
-
-class ScenicHero(QWidget):
-    """Resolution-independent original landscape illustration; no downloaded mock assets."""
-    def __init__(self,parent=None):
-        super().__init__(parent)
-        self.setMinimumSize(180,130)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Expanding)
-    def paintEvent(self,event):
-        p=QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r=QRectF(self.rect()); p.save()
-        clip=QPainterPath(); clip.addRoundedRect(r.adjusted(1,1,-1,-1),17,17); p.setClipPath(clip)
-        w,h=r.width(),r.height()
-        grad=QLinearGradient(0,0,w,h); grad.setColorAt(0,QColor("#14274e"));grad.setColorAt(.55,QColor("#492c78"));grad.setColorAt(1,QColor("#121d43")); p.fillRect(r,grad)
-        halo=QRadialGradient(QPointF(w*.61,h*.25),max(w*.55,h*.7));halo.setColorAt(0,QColor("#dc81dc"));halo.setColorAt(.28,QColor("#9a54c3"));halo.setColorAt(1,QColor(70,50,136,0));p.fillRect(r,halo)
-        for pts, color in [
-            ([(0,.8),(.13,.5),(.24,.62),(.4,.25),(.52,.49),(.64,.13),(.82,.56),(1,.31),(1,1),(0,1)],"#263963"),
-            ([(0,.9),(.18,.65),(.33,.8),(.49,.51),(.62,.67),(.75,.35),(1,.76),(1,1),(0,1)],"#151d3d"),
-            ([(.53,.39),(.64,.13),(.72,.36),(.65,.30),(.62,.34),(.60,.28)],"#d5d9fa"),
-            ([(.33,.40),(.40,.25),(.47,.37),(.40,.34)],"#adbbdf"),
-        ]:
-            path=QPainterPath(QPointF(pts[0][0]*w,pts[0][1]*h))
-            for x,y in pts[1:]: path.lineTo(x*w,y*h)
-            path.closeSubpath();p.fillPath(path,QColor(color))
-        p.restore()
-        p.setPen(QColor(132,166,255,140));p.drawRoundedRect(r.adjusted(.5,.5,-.5,-.5),17,17)
-        p.end()
 
 class NavKeys(QObject):
     def __init__(self,home):
@@ -231,8 +215,11 @@ class LibraryKeys(QObject):
 
 def guarded_play(home,ch):
     p=home._player
-    if not isinstance(ch,dict) or not ch.get("url"):return
-    typ=ch.get("type","live")
+    if not isinstance(ch, dict):return
+    typ = ch.get("type", "live")
+    if typ == "series":
+        if ch.get("sid") is None:return
+    elif not ch.get("url"):return
     mode={"live":"tv","vod":"vod","series":"series","episode":"series"}.get(typ,"vod")
     def play():
         p._navigate_from_home(mode)
@@ -302,11 +289,8 @@ def refresh_home(home,force=False):
                 for ch in items:layout.addWidget(RecentCard(home,ch,home._tv_request_image),1)
                 for _ in range(5-len(items)):layout.addStretch(1)
             else:layout.addWidget(label(empty,14,"#aebbdc"))
-    if hasattr(home,"_tv_status"):
-        d=getattr(p,"all_data",{})
-        home._tv_status.setText(lang_text(p,
-            f"{len(d.get('live',[])):,} channels   ·   {len(d.get('vod',[])):,} movies   ·   {len(d.get('series',[])):,} series",
-            f"{len(d.get('live',[])):,} شبکه   ·   {len(d.get('vod',[])):,} فیلم   ·   {len(d.get('series',[])):,} سریال"))
+    if hasattr(home, "_tv_hero"):
+        home._tv_hero.refresh()
         home._tv_clock.setText(datetime.now().strftime("%H:%M"))
 
 def resize_home(home):
@@ -368,7 +352,7 @@ def apply_home(home, history, request_image, guide, recordings):
     home._tv_rail=rail;rl=QVBoxLayout(rail);rl.setContentsMargins(10,12,10,12);rl.setSpacing(5)
     def nav(key,cb):
         b=button(name(p,key),cb,key,36);b.setMinimumHeight(36)
-        b.setStyleSheet(BTN+"QPushButton{text-align:left;padding-left:9px;}")
+        b.setStyleSheet(rail_button_style(p))
         home._tv_keys.watch(b);rl.addWidget(b);return b
     home_btn=nav("home",lambda:home._tv_scroll.verticalScrollBar().setValue(0));home_btn.setCheckable(True);home_btn.setChecked(True)
     nav("tv",lambda:p._navigate_from_home("tv"))
@@ -386,16 +370,9 @@ def apply_home(home, history, request_image, guide, recordings):
     scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     home._tv_scroll=scroll
     body=QWidget();body.setStyleSheet("background:transparent;");content=QVBoxLayout(body);content.setContentsMargins(1,1,6,6);content.setSpacing(14)
-    hero=QWidget();hero.setObjectName("tvHero");home._tv_hero=hero
-    hero_l=QHBoxLayout(hero);hero_l.setContentsMargins(0,0,0,0);hero_l.setSpacing(18)
-    art=ScenicHero();hero_l.addWidget(art,5)
-    words=QWidget();wl=QVBoxLayout(words);wl.setContentsMargins(0,2,0,2);wl.setSpacing(8)
-    title=label(lang_text(p,"Welcome to SmartIPTV","به SmartIPTV خوش آمدید"),28,"#f5f2ff",700);title.setWordWrap(True);wl.addWidget(title)
-    descr=label(lang_text(p,"Your television, films and series in one place.","تماشای شبکه‌های زنده، فیلم‌ها و سریال‌ها در یک محیط."),15,"#bdc9e6");descr.setWordWrap(True);wl.addWidget(descr)
-    home._tv_status=label("",13,"#9fbbeb");home._tv_status.setWordWrap(True);wl.addWidget(home._tv_status)
-    watch=button(lang_text(p,"Watch live TV","تماشای زنده"),lambda:p._navigate_from_home("tv"),"play")
-    watch.setStyleSheet(BTN+"QPushButton{background:#355fbd;border-color:#7bbfff;}");home._tv_keys.watch(watch);wl.addWidget(watch)
-    hero_l.addWidget(words,5);content.addWidget(hero)
+    from tv_feature import HomeFeature
+    home._tv_hero = HomeFeature(home, request_image)
+    content.addWidget(home._tv_hero)
     grid=QGridLayout();grid.setContentsMargins(0,0,0,0);grid.setSpacing(11);home._tv_tile_grid=grid
     saved_pix=dict(home._tile_pixmaps);home._tile_btns={};home._tile_pixmaps=saved_pix
     for i,mode in enumerate(("tv","vod","series","storage","web")):
@@ -408,7 +385,10 @@ def apply_home(home, history, request_image, guide, recordings):
         home._tv_keys.watch(b);home._tile_btns[mode]=b;grid.addWidget(b,0,i)
     content.addLayout(grid)
     def section(key,action):
-        box=QWidget();l=QVBoxLayout(box);l.setContentsMargins(0,0,0,0);l.setSpacing(7)
+        box=QWidget()
+        if lang_text(p,"en","fa") == "fa":
+            box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        l=QVBoxLayout(box);l.setContentsMargins(0,0,0,0);l.setSpacing(7)
         row=QHBoxLayout();row.addWidget(label(name(p,key),21,"#eaf0ff",650));row.addStretch()
         if action:
             all_b=button(lang_text(p,"View all","مشاهده همه"),action,None,30);home._tv_keys.watch(all_b);row.addWidget(all_b)
@@ -428,7 +408,7 @@ def guide_for(player,dialog_cls):
     if not player.config_data.get("settings",{}).get("epg_url") and not getattr(player.epg_manager,"_data",{}):
         player.configure_epg();return
     if not getattr(player.epg_manager,"_data",{}):
-        QMessageBox.information(player,"TV Guide",lang_text(player,"EPG data is not loaded. Refresh the XMLTV source in settings.","داده‌های EPG بارگذاری نشده‌اند؛ منبع XMLTV را به‌روزرسانی کنید."))
+        tv_prompts.information(player,"TV Guide",lang_text(player,"EPG data is not loaded. Refresh the XMLTV source in settings.","داده‌های EPG بارگذاری نشده‌اند؛ منبع XMLTV را به‌روزرسانی کنید."))
         return
     def play(ch):
         player._check_parental_lock(ch.get("category",""),lambda:player.play_channel_direct(ch))
@@ -510,20 +490,18 @@ from PyQt6.QtWidgets import (QDialog, QMenu, QComboBox, QCheckBox, QRadioButton,
     QSlider, QSpinBox, QDoubleSpinBox, QTextEdit, QPlainTextEdit, QGroupBox,
     QTabWidget, QTableWidget, QTreeWidget, QProgressBar, QStyledItemDelegate, QStyle,
     QStyleOptionButton, QStylePainter, QListWidgetItem, QSplitter, QAbstractItemView,
-    QStackedWidget, QStyleOption, QToolTip)
+    QStackedWidget, QStyleOption, QToolTip, QListView)
 
 # Original screen/play mark, used consistently by the title bar, EXE, tray and windows.
 BRAND_SVG = '''<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-<defs><linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0" stop-color="#70e7ff"/><stop offset=".48" stop-color="#667aff"/>
-<stop offset="1" stop-color="#dc68ff"/></linearGradient>
-<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#202b62"/><stop offset="1" stop-color="#0d1433"/></linearGradient></defs>
-<rect x="7" y="7" width="242" height="242" rx="60" fill="url(#bg)" stroke="#4d518b" stroke-width="3"/>
-<path d="M92 43l36 30 36-30" fill="none" stroke="url(#glass)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="40" y="72" width="176" height="125" rx="26" fill="#141b3e" stroke="url(#glass)" stroke-width="12"/>
-<path d="M111 104l47 29-47 29z" fill="url(#glass)" stroke-linejoin="round"/>
-<path d="M99 216h58" stroke="#8594ed" stroke-width="9" stroke-linecap="round"/>
-<path d="M54 101a15 15 0 0 1 15-15h23" fill="none" stroke="#bcefff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/>
+<defs><linearGradient id="edge" x2="1" y2="1"><stop stop-color="#8de6ff"/>
+<stop offset=".48" stop-color="#97a9ff"/><stop offset="1" stop-color="#ba8aff"/></linearGradient>
+<linearGradient id="case" x2="1" y2="1"><stop stop-color="#263956"/><stop offset="1" stop-color="#151a33"/></linearGradient></defs>
+<rect x="6" y="6" width="244" height="244" rx="58" fill="url(#case)"/>
+<path d="M68 59h120c15 0 24 10 24 24v76c0 15-9 24-24 24H68c-15 0-24-9-24-24V83c0-14 9-24 24-24z"
+ fill="#192239" stroke="url(#edge)" stroke-width="13"/>
+<path d="M111 91q0-6 5-3l42 26q7 4 0 8l-42 27q-5 3-5-3z" fill="url(#edge)"/>
+<path d="M92 204h72" fill="none" stroke="url(#edge)" stroke-width="11" stroke-linecap="round"/>
 </svg>'''
 ICONS.update({
     "close": '<path d="m6 6 12 12M18 6 6 18"/>',
@@ -840,11 +818,14 @@ class PosterCard(QAbstractButton):
             ic.paint(p,QRect(int(art_r.center().x()-sz/2),int(art_r.center().y()-sz/2),sz,sz))
         shade=QLinearGradient(0,r.bottom()-43,0,r.bottom());shade.setColorAt(0,QColor(11,17,34,40));shade.setColorAt(1,QColor(11,17,34,245));p.fillRect(QRectF(r.left(),r.bottom()-43,r.width(),43),shade)
         font=QFont(self.font());font.setPixelSize(16 if self.height()>=150 else 13);font.setWeight(QFont.Weight.DemiBold);p.setFont(font);p.setPen(QColor("#f3f6ff"))
-        fm=QFontMetrics(font);p.drawText(QRectF(r.left()+9,r.bottom()-32,r.width()-18,20),int(Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft),fm.elidedText(self.title,Qt.TextElideMode.ElideRight,int(r.width()-18)))
+        rtl = lang_text(self.home._player, "en", "fa") == "fa"
+        alignment = Qt.AlignmentFlag.AlignRight if rtl else Qt.AlignmentFlag.AlignLeft
+        elide = Qt.TextElideMode.ElideLeft if rtl else Qt.TextElideMode.ElideRight
+        fm=QFontMetrics(font);p.drawText(QRectF(r.left()+9,r.bottom()-32,r.width()-18,20),int(Qt.AlignmentFlag.AlignVCenter|alignment),fm.elidedText(self.title,elide,int(r.width()-18)))
         pos=self.home._player.config_data.get("resume_data",{}).get(self.ch.get("url",""),0)
         if isinstance(pos,(int,float)) and pos>0 and self.kind!="tv":
             font.setPixelSize(10);p.setFont(font);p.setPen(QColor("#becaeb"))
-            sec=int(pos//1000);p.drawText(QRectF(r.left()+9,r.bottom()-15,r.width()-18,12),int(Qt.AlignmentFlag.AlignLeft),f"{sec//60:02}:{sec%60:02}")
+            sec=int(pos//1000);p.drawText(QRectF(r.left()+9,r.bottom()-15,r.width()-18,12),int(alignment),f"{sec//60:02}:{sec%60:02}")
         p.setClipping(False);p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(QPen(QColor("#c1ceff" if self.hasFocus() else accent if self.underMouse() else "#52678f"),2.5 if self.hasFocus() else 1));p.drawRoundedRect(r,13,13);p.end()
 
 RecentCard=PosterCard
@@ -871,16 +852,21 @@ class CatalogDelegate(QStyledItemDelegate):
         accent,bg=colors.get(kind,COLORS.get(self.tid if self.tid!="live" else "tv",("#a1c5ff","#283c68")))
         _paint_panel(p,r,bg,"#172642","#d0dcff" if selected else accent if hover else "#42587d",13)
         title=str(ch.get("name") or data.get("val") or index.data(Qt.ItemDataRole.DisplayRole) or "").strip()
-        title=clean_chrome_text(title) if category else title
+        title=category_title(self.player,title) if category else title
         p.setPen(QColor("#f0f3ff"));font=QFont(option.font);font.setPixelSize(16 if category else 14);font.setWeight(QFont.Weight.DemiBold);p.setFont(font);fm=QFontMetrics(font)
         qicon=index.data(Qt.ItemDataRole.DecorationRole)
         if category or action in ("open_season","back") or not isinstance(qicon,QIcon) or qicon.isNull():
             qicon=icon("back" if action=="back" else kind,accent,96)
         if self.tid=="live" and not category:
             sz=min(52,int(r.height()-16))
-            qicon.paint(p,QRect(int(r.left()+12),int(r.center().y()-sz/2),sz,sz))
-            text_r=QRectF(r.left()+sz+23,r.top()+5,r.width()-sz-35,r.height()-10)
-            p.drawText(text_r,int(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter),fm.elidedText(title,Qt.TextElideMode.ElideRight,max(1,int(text_r.width()))))
+            rtl = lang_text(self.player, "en", "fa") == "fa"
+            icon_x = r.right() - sz - 12 if rtl else r.left() + 12
+            qicon.paint(p,QRect(int(icon_x),int(r.center().y()-sz/2),sz,sz))
+            text_x = r.left() + 12 if rtl else r.left() + sz + 23
+            text_r=QRectF(text_x,r.top()+5,r.width()-sz-35,r.height()-10)
+            alignment = Qt.AlignmentFlag.AlignRight if rtl else Qt.AlignmentFlag.AlignLeft
+            elide = Qt.TextElideMode.ElideLeft if rtl else Qt.TextElideMode.ElideRight
+            p.drawText(text_r,int(alignment|Qt.AlignmentFlag.AlignVCenter),fm.elidedText(title,elide,max(1,int(text_r.width()))))
         else:
             height=int(r.height()-44)
             image_size=QSize(max(1,int(r.width()-18)),max(1,height))
@@ -1011,6 +997,51 @@ def _library_mode(p):
     if idx==1 or (not p.left_panel.isVisible() and p.right_stack.currentIndex()>0):return "web"
     return {"live":"tv","vod":"vod","series":"series"}.get(p.get_current_tid(),"tv")
 
+def category_title(player, raw):
+    if raw == getattr(player, "_tv_all_category", None):
+        return lang_text(player, "All", "همه")
+    if raw == getattr(player, "_tv_fav_category", None):
+        return name(player, "fav")
+    return clean_chrome_text(raw)
+
+
+_COUNTRY_NAMES_FA = {
+    "All": "همه", "Iran": "ایران", "USA": "آمریکا", "UK": "بریتانیا",
+    "Germany": "آلمان", "France": "فرانسه", "Arabic": "عربی", "Turkey": "ترکیه",
+    "Italy": "ایتالیا", "Spain": "اسپانیا", "Russia": "روسیه",
+    "Pakistan": "پاکستان", "India": "هند", "China": "چین",
+}
+
+
+def configure_country_filter(player, combo, keys):
+    # Store the original regex-dictionary key in UserRole, independent of the
+    # label. A plain list view keeps popup rows free of native menu decorations.
+    view = QListView(combo)
+    combo.setView(view)
+    view.setItemDelegate(QStyledItemDelegate(view))
+    view.setSpacing(0)
+    view.setFrameShape(QFrame.Shape.NoFrame)
+    view.setStyleSheet("""
+        QListView { background:#17253e; color:#edf2ff; outline:0; border:0; padding:4px; }
+        QListView::item { background:#17253e; color:#edf2ff; border:0; padding:6px 10px; min-height:21px; }
+        QListView::item:selected, QListView::item:hover { background:#374f77; color:white; border-radius:6px; }
+    """)
+    combo.setStyleSheet("""
+        QComboBox { background:#243657; color:#edf2ff; border:1px solid #5d74a4;
+            border-radius:8px; padding:3px 9px; font-size:13px; }
+        QComboBox:hover, QComboBox:focus { border-color:#b8d1ff; }
+    """ + FIELD_ART)
+    combo.setLayoutDirection(Qt.LayoutDirection.RightToLeft if lang_text(player,"en","fa") == "fa"
+                             else Qt.LayoutDirection.LeftToRight)
+    combo.setAccessibleName(lang_text(player, "Country or language", "کشور یا زبان"))
+    for key in keys:
+        english = key.split(maxsplit=1)[-1]
+        combo.addItem(lang_text(player, english, _COUNTRY_NAMES_FA.get(english, english)), key)
+    combo.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+    combo.setFixedHeight(30)
+    combo.setFixedWidth(max(110, int(player.width() * .20)))
+
+
 def refresh_library(p,force=False):
     if not hasattr(p,"_tv_cat_list"):return
     mode=_library_mode(p);tid={"tv":"live","vod":"vod","series":"series"}.get(mode)
@@ -1021,19 +1052,19 @@ def refresh_library(p,force=False):
     data=p.all_data.get(tid,[]) if tid else []
     crumb=str(state.get("cat") or "")
     counts=lang_text(p,f"{len(data):,} items","{:,.0f} مورد".format(len(data))) if tid else ""
-    if state.get("level","cats")!="cats" and crumb:counts+="  /  "+clean_chrome_text(crumb)
+    if state.get("level","cats")!="cats" and crumb:counts+="  /  "+category_title(p,crumb)
     p._tv_library_meta.setText(counts)
     cat_panel=p._tv_cat_panel;cat_panel.setVisible(bool(tid) and p.width()>=1050)
     if not tid:return
     cats=p._tv_cat_list
-    key=(tid,id(data),len(data),len(p.favorites))
+    key=(tid,id(data),len(data),len(p.favorites),lang_text(p,"en","fa"))
     if force or key!=getattr(p,"_tv_cat_key",None):
         p._tv_cat_key=key;cats.blockSignals(True);cats.clear()
         labels=[p._tv_all_category]
         if tid=="live" and p.favorites:labels.append(p._tv_fav_category)
         labels+=list(dict.fromkeys(str(x.get("category") or "Other") for x in data if isinstance(x,dict)))
         for cat in dict.fromkeys(labels):
-            item=QListWidgetItem(icon(category_key(cat)),clean_chrome_text(cat));item.setData(Qt.ItemDataRole.UserRole,cat);cats.addItem(item)
+            item=QListWidgetItem(icon(category_key(cat)),category_title(p,cat));item.setData(Qt.ItemDataRole.UserRole,cat);cats.addItem(item)
         cats.blockSignals(False)
     if cats.count():
         target=state.get("cat") if state.get("level")!="cats" else None
@@ -1072,7 +1103,7 @@ def apply_library(player,central,guide,all_category="ALL",favorite_category="Fav
     p._tv_library_nav={};p._tv_library_keys=NavKeys(shell)
     def nav(k,cb):
         b=button(name(p,k),cb,k,39);b.setCheckable(k in ("tv","vod","series","storage","web"))
-        b.setStyleSheet(BTN+"QPushButton{text-align:left;padding-left:9px;}");rl.addWidget(b)
+        b.setStyleSheet(rail_button_style(p));rl.addWidget(b)
         p._tv_library_nav[k]=b;p._tv_library_keys.watch(b);return b
     nav("home",p._show_home_menu)
     for mode in ("tv","vod","series","storage","web"):
@@ -1099,6 +1130,8 @@ def apply_library(player,central,guide,all_category="ALL",favorite_category="Fav
     cl=QVBoxLayout(cat_panel);cl.setContentsMargins(9,11,9,10);cl.setSpacing(6)
     cl.addWidget(label(lang_text(p,"Categories","دسته‌بندی‌ها"),18,"#e6edff",650))
     cats=QListWidget();cats.setStyleSheet(NAV_STYLE);cats.setIconSize(QSize(23,23));cl.addWidget(cats,1)
+    if lang_text(p,"en","fa") == "fa":
+        cats.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
     p._tv_cat_list=cats;p._tv_cat_panel=cat_panel
     def on_cat(item):
         tid=p.get_current_tid();cat=item.data(Qt.ItemDataRole.UserRole)
@@ -1141,8 +1174,6 @@ def apply_library(player,central,guide,all_category="ALL",favorite_category="Fav
             if back is not None:
                 back.setText(name(p,"back"));back.setIcon(icon("back"));back.setIconSize(QSize(18,18))
                 back.setFixedHeight(34);back.setStyleSheet(BTN+"QPushButton{padding:4px 7px;font-size:13px;}")
-    for cb in p._country_filters.values():
-        cb.setStyleSheet("QComboBox{background:#243657;color:#edf2ff;border:1px solid #5d74a4;border-radius:9px;padding:5px 9px;}QComboBox QAbstractItemView{background:#eef1fa;color:#14213a;}")
     p._tv_library_focus=LibraryKeys(p)
     for control in (*p._tv_library_nav.values(),cats,*p.lists.values(),*p.searches.values(),
                     getattr(p,"_folder_list_movie",None),getattr(p,"_folder_list_series",None)):
@@ -1190,40 +1221,6 @@ def _restyle_home(home,history,request_image,guide,recordings):
 _first_apply_home=apply_home
 apply_home=_restyle_home
 
-# Use a native QPainter hero with original layered TV and landscape artwork.
-class ScenicHero(QWidget):
-    def __init__(self,parent=None):
-        super().__init__(parent);self.setMinimumSize(170,170);self.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Expanding)
-    def paintEvent(self,event):
-        p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing);p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        r=QRectF(self.rect()).adjusted(1,1,-1,-1);w,h=r.width(),r.height()
-        clip=QPainterPath();clip.addRoundedRect(r,20,20);p.setClipPath(clip)
-        bg=QLinearGradient(r.topLeft(),r.bottomRight());bg.setColorAt(0,QColor("#17264e"));bg.setColorAt(.57,QColor("#3a2869"));bg.setColorAt(1,QColor("#111c3c"));p.fillRect(r,bg)
-        glow=QRadialGradient(QPointF(w*.35,h*.48),max(w*.55,h));glow.setColorAt(0,QColor(129,76,216,160));glow.setColorAt(1,QColor(38,30,91,0));p.fillRect(r,glow)
-        for j,(color,offset) in enumerate((("#7557bb",0),("#4789cb",16))):
-            path=QPainterPath(QPointF(0,h*.84+offset));path.cubicTo(QPointF(w*.28,h*.10+offset),QPointF(w*.62,h*1.08+offset),QPointF(w,h*.18+offset))
-            p.setPen(QPen(QColor(color),1.7));p.drawPath(path)
-        screen=QRectF(w*.11,h*.11,w*.61,h*.70)
-        p.setBrush(QColor("#0c142e"));p.setPen(QPen(QColor("#8198f3"),2));p.drawRoundedRect(screen,9,9)
-        inner=screen.adjusted(6,6,-6,-6);p.save()
-        sr=QPainterPath();sr.addRoundedRect(inner,4,4);p.setClipPath(sr)
-        sky=QLinearGradient(inner.topLeft(),inner.bottomLeft());sky.setColorAt(0,QColor("#344986"));sky.setColorAt(.47,QColor("#d477c4"));sky.setColorAt(1,QColor("#233c66"));p.fillRect(inner,sky)
-        def poly(points,col):
-            pp=QPainterPath(QPointF(inner.left()+points[0][0]*inner.width(),inner.top()+points[0][1]*inner.height()))
-            for x,y in points[1:]:pp.lineTo(inner.left()+x*inner.width(),inner.top()+y*inner.height())
-            pp.closeSubpath();p.fillPath(pp,QColor(col))
-        poly([(0,.8),(.2,.48),(.34,.62),(.56,.18),(.72,.53),(.86,.34),(1,.57),(1,1),(0,1)],"#303b6e")
-        poly([(.44,.40),(.56,.18),(.68,.42),(.57,.34),(.51,.39)],"#e5d6ff")
-        poly([(0,.9),(.23,.66),(.39,.89),(.67,.6),(.87,.75),(1,.61),(1,1),(0,1)],"#17284c")
-        p.restore()
-        p.setPen(QPen(QColor("#8499e3"),2.2));p.drawLine(QPointF(screen.center().x(),screen.bottom()),QPointF(screen.center().x(),screen.bottom()+8))
-        p.drawLine(QPointF(screen.center().x()-25,screen.bottom()+8),QPointF(screen.center().x()+25,screen.bottom()+8))
-        for i,k in enumerate(("movie","sports","nature")):
-            card=QRectF(w*(.62+i*.102),h*(.40+i*.065),w*.15,h*.37)
-            _paint_panel(p,card,("#4a4b86","#4e315f","#215565")[i],"#192642",("#a9b5fa","#e0a6e7","#7fdacd")[i],9)
-            size=int(min(card.width(),card.height())*.52);icon(k,"#dbe6ff",64).paint(p,QRect(int(card.center().x()-size/2),int(card.center().y()-size/2),size,size))
-        p.setClipping(False);p.setPen(QPen(QColor("#526ca1"),1));p.setBrush(Qt.BrushStyle.NoBrush);p.drawRoundedRect(r,20,20);p.end()
-
 SETTINGS_KEYS=("sliders","accounts","guide","shield","image","lock","key","folder","cc","ai","audio","brightness","cloud","language","info")
 def apply_settings(dlg):
     if getattr(dlg,"_tv_settings_done",False):return
@@ -1253,7 +1250,6 @@ def apply_settings(dlg):
     rl.addWidget(nav,1);nav.show();bl.addWidget(rail)
     right=QWidget();r=QVBoxLayout(right);r.setContentsMargins(10,4,5,0);r.setSpacing(11)
     heading=label("",26,"#f4f5ff",700);heading.setWordWrap(True);r.addWidget(heading)
-    sub=label(lang_text(p,"Configure SmartIPTV","مدیریت امکانات SmartIPTV"),13,"#afc2e9");r.addWidget(sub)
     stack.setParent(right);r.addWidget(stack,1);stack.show();bl.addWidget(right,1)
     def selected(row):
         if row>=0 and nav.item(row):heading.setText(nav.item(row).text())
@@ -1286,7 +1282,8 @@ class GuideDialog(QDialog):
     """Full TV guide with proportional timeline, channel search, paging and real EPG metadata."""
     ROW_H=56;HOUR_W=168;PAGE=35
     def __init__(self,p,channels,play):
-        super().__init__(p);self.p=p;self.channels=list(channels);self.play=play;self.day=0;self.page=0;self.selected=None
+        super().__init__(p, Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
+        self.p=p;self.channels=list(channels);self.play=play;self.day=0;self.page=0;self.selected=None
         self._tv_guide_keys=NavKeys(self)
         self.setWindowTitle(lang_text(p,"SmartIPTV · TV Guide","SmartIPTV · راهنمای برنامه‌ها"))
         self.setWindowIcon(brand_icon());self.setStyleSheet(SURFACE+BTN+MENU_STYLE)
@@ -1387,7 +1384,7 @@ def guide_for(player,dialog_cls=None):
     def play(ch):
         player._check_parental_lock(ch.get("category",""),lambda:player.play_channel_direct(ch))
     if not getattr(player.epg_manager,"_data",{}):
-        QMessageBox.information(player,"TV Guide",lang_text(player,"EPG data is not loaded. Refresh the XMLTV source in settings.","داده‌های EPG بارگذاری نشده‌اند؛ منبع XMLTV را به‌روزرسانی کنید."))
+        tv_prompts.information(player,"TV Guide",lang_text(player,"EPG data is not loaded. Refresh the XMLTV source in settings.","داده‌های EPG بارگذاری نشده‌اند؛ منبع XMLTV را به‌روزرسانی کنید."))
         return
     GuideDialog(player,channels,play).exec()
 

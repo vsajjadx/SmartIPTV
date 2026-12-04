@@ -5,8 +5,12 @@ presentation, keyboard focus and the lifetime of its optional tools popup only.
 """
 from __future__ import annotations
 
-from PyQt6.QtCore import QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer
-from PyQt6.QtGui import QColor, QLinearGradient, QPainter, QPen, QPixmap
+from collections import deque
+
+from tv_controls import FIELD_ART, MENU_ART
+
+from PyQt6.QtCore import QPointF, pyqtSignal, QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer
+from PyQt6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QApplication, QAbstractButton, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
     QPushButton, QScrollArea, QSizePolicy, QSlider, QTabWidget, QVBoxLayout,
@@ -27,6 +31,8 @@ QPushButton:focus, QToolButton:focus {background:#344f79; border:2px solid #afc8
 QPushButton:pressed, QToolButton:pressed {background:#4b669b;}
 QPushButton:checked, QToolButton:checked {background:#3e518e; border-color:#a6bfff;}
 QPushButton:disabled, QToolButton:disabled {color:#687792; background:#1b263b;}
+QPushButton[tvSubtitleFileState="loaded"] {background:#20443a; border-color:#6da88e;}
+QPushButton[tvSubtitleFileState="error"] {background:#4f2b36; border-color:#b77e8e;}
 """
 SLIDER_QSS = """
 QSlider {background:transparent; border:none; min-height:26px;}
@@ -41,13 +47,13 @@ PANEL_QSS = """
 QFrame#tvPlaybackTools {background:#111c32; border:1px solid #455b82; border-radius:16px;}
 QFrame#tvToolTile {background:#1b2942; border:1px solid #2d405f; border-radius:10px;}
 QFrame#tvToolTile:hover {background:#223650; border-color:#617ba7;}
-QTabWidget::pane {border:none; background:transparent;}
+QTabWidget, QTabWidget::pane, QTabBar, QStackedWidget {border:none; background:#111c32;}
+QTabBar {outline:0;}
 QTabBar::tab {color:#aebfdf;background:#1a2740;border:none;border-radius:8px;
     padding:9px 16px;margin:0 4px 8px 0;font-size:13px;font-weight:600;}
 QTabBar::tab:selected {color:#f1f5ff;background:#3a4b7f;}
 QTabBar::tab:focus {border:1px solid #b6ccff;}
-QScrollArea {border:none;background:transparent;}
-QScrollArea>QWidget>QWidget {background:transparent;}
+QScrollArea, QScrollArea>QWidget, QWidget#tvToolsBody {border:none;background:#111c32;}
 QScrollBar:vertical {background:transparent;width:7px;}
 QScrollBar::handle:vertical {background:#536688;border-radius:3px;min-height:28px;}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {height:0;}
@@ -59,7 +65,7 @@ QMenu::item {padding:8px 26px 8px 13px;border-radius:6px;}
 QMenu::item:selected {background:#3a527d;}
 QMenu::item:disabled {color:#73829c;}
 QMenu::separator {height:1px;background:#344563;margin:6px 9px;}
-"""
+""" + MENU_ART
 
 
 def _text(c, en, fa):
@@ -97,6 +103,211 @@ def _button(ns, c, key, en, fa, callback):
     button.setStyleSheet(BUTTON_QSS)
     button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
     button.clicked.connect(callback)
+    return button
+
+
+class SignalHistory(QObject):
+    """Sample deltas from the current VLC input, shared by both presentations."""
+    changed = pyqtSignal()
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.samples = deque(maxlen=24)
+        self.source = None
+        self.previous = None
+        self.quality = None
+        self.kbps = None
+
+    def observe(self, source, stats, now):
+        if source != self.source:
+            self.previous = None
+            self.samples.clear()
+            self.source = source
+        self.kbps = self.quality = None
+        if stats is None:
+            self.previous = None
+        else:
+            displayed = stats.displayed_pictures
+            lost = stats.lost_pictures
+            received = max(stats.read_bytes, stats.demux_read_bytes)
+            if self.previous is not None:
+                last_time, last_displayed, last_lost, last_bytes = self.previous
+                delivered, dropped = displayed - last_displayed, lost - last_lost
+                if delivered < 0 or dropped < 0 or received < last_bytes:
+                    # Native counters restart on media switches, seeks and wraparound.
+                    self.samples.clear()
+                elif now > last_time:
+                    self.kbps = (received - last_bytes) * 8 / (now - last_time) / 1000
+                    if delivered + dropped:
+                        self.quality = 100 * delivered / (delivered + dropped)
+            self.previous = (now, displayed, lost, received)
+        self.samples.append(self.quality)
+        self.changed.emit()
+
+
+class SignalChart(QWidget):
+    def __init__(self, c):
+        super().__init__(c)
+        _managed(self)
+        self.history = getattr(c._fs, "_tv_signal_history", None)
+        if self.history is None:
+            self.history = SignalHistory(c._fs)
+            c._fs._tv_signal_history = self.history
+        self.caption = _text(c, "Signal", "سیگنال")
+        self.description = _text(c, "Stream quality · video frames displayed / displayed and dropped",
+                                 "کیفیت پخش · سهم فریم‌های نمایش‌داده‌شده از فریم‌های نمایش‌داده‌شده و افت‌کرده")
+        self.setAccessibleName(_text(c, "Stream quality", "کیفیت سیگنال"))
+        self.history.changed.connect(self.refresh)
+        self.refresh()
+
+    def refresh(self):
+        sample = self.history.quality
+        self.value = "—" if sample is None else f"{sample:.0f}%"
+        rate = self.history.kbps
+        details = self.description + " · " + self.value
+        if rate is not None:
+            details += f" · {rate/1000:.2f} Mb/s"
+        self.setAccessibleDescription(details)
+        self.setToolTip(details)
+        self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = QRectF(self.rect()).adjusted(.5, .5, -.5, -.5)
+        p.setBrush(QColor("#14253c"))
+        p.setPen(QColor("#344966"))
+        p.drawRoundedRect(rect, 9, 9)
+        font = self.font()
+        font.setPixelSize(11)
+        p.setFont(font)
+        metrics = p.fontMetrics()
+        left = 8
+        align = Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
+        if self.width() >= 122:
+            title_width = metrics.horizontalAdvance(self.caption)
+            p.setPen(QColor("#a7b9d8"))
+            p.drawText(QRect(8, 0, title_width + 1, self.height()), align, self.caption)
+            left += title_width + 7
+        label_width = metrics.horizontalAdvance("100%") + 2
+        right = self.width() - label_width - 13
+        color = QColor("#83ddce" if self.history.quality is not None else "#91a3bf")
+        p.setPen(color)
+        p.drawText(QRect(right + 5, 0, label_width, self.height()),
+                   Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, self.value)
+        samples = self.history.samples
+        path = QPainterPath()
+        connected = False
+        for i, value in enumerate(samples):
+            if value is None:
+                connected = False
+                continue
+            x = right - (len(samples) - i - 1) * (right - left) / (samples.maxlen - 1)
+            y = 7 + (self.height() - 14) * (1 - value / 100)
+            if connected:
+                path.lineTo(x, y)
+            else:
+                path.moveTo(x, y)
+                p.drawPoint(QPointF(x, y))
+            connected = True
+        p.setPen(QPen(color, 1.7, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(path)
+        if self.history.quality is None:
+            p.setPen(QPen(QColor("#657792"), 1, Qt.PenStyle.DotLine))
+            p.drawLine(QPoint(left, self.height()//2), QPoint(right, self.height()//2))
+        p.end()
+
+
+class TimeshiftButton(QPushButton):
+    """On demand rewind shortcut with actual position, expiry and failure feedback."""
+    def __init__(self, c, ns):
+        super().__init__(c)
+        self.dock = c
+        _managed(self)
+        self.title = _text(c, "Timeshift", "تایم‌شیفت")
+        self.setIcon(ns["icon"]("history", "#bee1fa", 40))
+        self.setIconSize(QSize(17, 17))
+        self.setStyleSheet(BUTTON_QSS + "QPushButton{border-radius:9px;}")
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAccessibleName(self.title)
+        self.clicked.connect(self.rewind)
+        self.set_status({"state":"off", "behind":0, "buffered":0, "error":""})
+
+    def rewind(self):
+        ref = self.dock._ts_ref()
+        if ref is not None:
+            ref.timeshift_back(30)
+
+    def set_status(self, status):
+        c = self.dock
+        state = status["state"]
+        behind = int(status["behind"])
+        retained = int(status["buffered"])
+        delay = f"−{behind // 60:02d}:{behind % 60:02d}"
+        if state in ("paused", "delayed"):
+            caption = delay
+        elif state == "buffering":
+            caption = _text(c, "Buffering…", "بافرگیری…")
+        elif state == "error":
+            caption = _text(c, "Unavailable", "خطا")
+        else:
+            caption = self.title
+        description = _text(c, "Rewind 30 s", "۳۰ ثانیه عقب") + " · "
+        description += _text(c, "Buffer", "بافر") + f" {retained // 60:02d}:{retained % 60:02d}"
+        if state in ("paused", "delayed"):
+            mode = _text(c, "Paused", "مکث") if state == "paused" else _text(c, "Behind live", "فاصله از پخش زنده")
+            description += f" · {mode} {delay}"
+        if state == "off":
+            description = _text(c, "Start the live buffer", "شروع بافر پخش زنده")
+        elif state == "error":
+            description = str(status["error"] or caption) + " · " + _text(c, "Retry", "تلاش دوباره")
+        if self.text() != caption:
+            self.setText(caption)
+        if self.toolTip() != description:
+            self.setToolTip(description)
+            self.setAccessibleDescription(description)
+
+
+def caption_control(c, ns, button):
+    if button is None:
+        button = QPushButton(c)
+        button.setEnabled(False)
+    else:
+        button.setParent(c)
+    _managed(button)
+    button.setProperty("tvLiveCaptionControl", True)
+    button.setCursor(Qt.CursorShape.PointingHandCursor)
+    button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+    button.setAccessibleName(_text(c, "Live subtitles", "زیرنویس زنده"))
+    button.setToolTip(button.accessibleName() if button.isEnabled() else
+                      _text(c, "Live subtitles unavailable", "زیرنویس زنده در دسترس نیست"))
+    button.setIcon(ns["icon"]("cc", "#e3eaff", 48))
+    button.setIconSize(QSize(20, 20))
+    button.setStyleSheet(BUTTON_QSS + "QPushButton{border-radius:9px;}")
+    button.show()
+    return button
+
+
+def set_subtitle_file_status(button, state):
+    if (button.property("tvSubtitleFileState") or "") != state:
+        button.setProperty("tvSubtitleFileState", state)
+        button.style().unpolish(button)
+        button.style().polish(button)
+        button.update()
+
+
+def live_edge_button(c, ns, button):
+    _managed(button)
+    caption = _text(c, "Live", "زنده")
+    button.setCursor(Qt.CursorShape.PointingHandCursor)
+    button.setText(caption)
+    button.setIcon(ns["icon"]("live", "#84e8bd", 36))
+    button.setIconSize(QSize(13, 13))
+    button.setToolTip(_text(c, "Return to live", "بازگشت به پخش زنده"))
+    button.setAccessibleName(button.toolTip())
+    button.setStyleSheet(BUTTON_QSS + "QPushButton{color:#c7f9e2;background:#193a35;border:1px solid #355951;border-radius:9px;}")
     return button
 
 
@@ -173,6 +384,7 @@ class PlaybackTools(QFrame):
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         body = _managed(QWidget())
+        body.setObjectName("tvToolsBody")
         layout = QVBoxLayout(body)
         layout.setContentsMargins(2, 2, 4, 4)
         layout.setSpacing(11)
@@ -232,23 +444,18 @@ class PlaybackTools(QFrame):
             favorite = _button(ns, c, "fav", "Favorite", "علاقه‌مندی",
                 lambda: ns["_favorite_current"](player))
             index = self._action("favorite", favorite, "Favorite", "علاقه‌مندی", grid, index)
-        for attr, en, fa in (
-            ("_bai_sub_bar", "Live subtitles", "زیرنویس زنده"),
-            ("_bai_proxy_bar", "Subtitle network", "شبکهٔ زیرنویس"),
-        ):
-            button = getattr(c, attr, None)
-            if button is not None:
-                # These captions are fixed; state is carried by checked/color.
-                button.setIcon(ns["icon"]("cc" if attr == "_bai_sub_bar" else "web"))
-                button.setText("")
-            index = self._action(attr, button, en, fa, grid, index)
+        network = getattr(c, "_bai_proxy_bar", None)
+        if network is not None:
+            network.setIcon(ns["icon"]("web"))
+            network.setText("")
+            self._action("_bai_proxy_bar", network, "Subtitle network", "شبکهٔ زیرنویس", grid, index)
         mode = getattr(c, "_bai_mode_bar", None)
         if isinstance(mode, QComboBox):
             page.addWidget(_label(_text(c, "Subtitle mode", "حالت زیرنویس")))
             _managed(mode)
             _release_size(mode, 120, 38)
             mode.setStyleSheet("QComboBox{background:#1d2c49;color:#e5edff;border:1px solid #536a92;border-radius:8px;padding:8px 12px;font-size:13px;}"
-                "QComboBox QAbstractItemView{background:#1d2c49;color:#edf2ff;selection-background-color:#445e94;border:1px solid #647caa;}")
+                "QComboBox QAbstractItemView{background:#1d2c49;color:#edf2ff;selection-background-color:#445e94;border:1px solid #647caa;}" + FIELD_ART)
             mode.setAccessibleName(_text(c, "Subtitle mode", "حالت زیرنویس"))
             blocked = mode.blockSignals(True)
             for i in range(mode.count()):
@@ -409,6 +616,7 @@ class DockInteraction(QObject):
         key = (c._ch.get("url"), c._ch.get("type"))
         if key != self.channel_key:
             self.channel_key = key
+            c._tv_timeshift.set_status({"state":"off", "buffered":0, "behind":0, "error":""})
             c._tv_tools_popup.hide()
             c._tv_layout_size = None
             reflow_transport(c)
@@ -508,7 +716,7 @@ def modernize_transport(c, ns):
     c.setObjectName("tvPlaybackDock")
     c.setStyleSheet("QWidget#tvPlaybackDock {background:transparent;}" + LABEL_QSS + SLIDER_QSS)
     c._MENU_SS = MENU_QSS
-    for attr in ("_logo", "_htitle", "_seek_container", "_transport_container", "_blive", "_ts_badge"):
+    for attr in ("_logo", "_htitle", "_seek_container", "_transport_container", "_blive"):
         w = getattr(c, attr)
         _managed(w)
         w.setParent(c)
@@ -525,14 +733,12 @@ def modernize_transport(c, ns):
     c._tv_recording.setAccessibleName(c._tv_recording.toolTip())
     c._tv_recording.hide()
     c._htitle.setStyleSheet("QLabel{color:#f1f5ff;background:transparent;border:none;font-size:16px;font-weight:650;}")
-    c._blive.setFixedSize(72, 30)
-    c._blive.setStyleSheet(BUTTON_QSS + "QPushButton{color:#b4ffd8;background:#183c37;border-color:#37605a;border-radius:9px;}")
-    if "show" in c._ts_badge.__dict__:
-        del c._ts_badge.show
-    c._ts_badge.setStyleSheet("QLabel{color:#bed0f0;background:transparent;border:none;font-size:11px;font-weight:600;}")
-    c._ts_badge.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+    live_edge_button(c, ns, c._blive).setFixedSize(64, 28)
+    c._tv_signal = SignalChart(c)
+    c._tv_signal.show()
+    c._tv_captions = caption_control(c, ns, getattr(c, "_bai_sub_bar", None))
+    c._tv_timeshift = TimeshiftButton(c, ns)
     c._ts_badge.hide()
-    c._blive.setVisible(c._ch.get("type", "") == "live")
     # Remove auxiliary indicators/buttons from the playback row. They are
     # rehosted in the popup below rather than shrunk to unreadable targets.
     transport = c._transport_container.layout()
@@ -638,10 +844,24 @@ def reflow_transport(c):
         inner = max(1, width - 2 * pad)
         c._logo.move(pad, 13)
         c._tv_recording.move(pad + 24, 10)
-        c._htitle.setGeometry(pad + 44, 13, max(70, inner - (232 if live else 44)), 32)
-        c._ts_badge.setGeometry(width - pad - 174, 14, 92, 30)
-        c._blive.move(width - pad - 72, 14)
-        c._seek_container.setGeometry(pad, 51, inner, 27)
+        cc_width = 116 if width >= 700 else 36
+        signal_width = min(180, max(86, inner // 4))
+        cc_x = width - pad - cc_width
+        c._tv_captions.setFixedSize(cc_width, 32)
+        c._tv_captions.setText(c._tv_captions.accessibleName() if width >= 700 else "")
+        c._tv_captions.move(cc_x, 12)
+        c._tv_signal.setGeometry(cc_x - 7 - signal_width, 12, signal_width, 32)
+        c._htitle.setGeometry(pad + 44, 13, cc_x - signal_width - pad - 62, 32)
+        c._tv_timeshift.setVisible(live)
+        c._blive.setVisible(live)
+        ts_width = 122 if width >= 650 else 104
+        c._tv_timeshift.setGeometry(pad, 49, ts_width, 28)
+        c._blive.move(width - pad - c._blive.width(), 49)
+        timeline_x = pad + ts_width + 8 if live else pad
+        timeline_end = c._blive.x() - 8 if live else width - pad
+        c._seek_container.setGeometry(timeline_x, 50, timeline_end - timeline_x, 27)
+        for timer_label in (c._lpos, c._ltot):
+            timer_label.setFixedWidth(38 if width < 600 else 54)
         size = 38 if width >= 480 else 34
         group_width = size * 5 + 20
         for name in ("_bp", "_bb", "_bplay", "_bf", "_bn"):
@@ -682,8 +902,71 @@ def transport_bg(width, height):
     return pixmap
 
 
+def set_mini_channel(c):
+    live = c._ch.get("type") == "live"
+    c._blive.setVisible(live)
+    c._tv_timeshift.setVisible(live)
+    c._tv_timeshift.set_status({"state":"off", "buffered":0, "behind":0, "error":""})
+
+
+def install_mini_dock(c, ns):
+    # Keep all window actions in their original order and attach a second row
+    # below them. It shares the fullscreen sampler and subtitle controller.
+    _managed(c)
+    c.setFixedHeight(88)
+    c.resize(max(420, c.width()), 88)
+    bg = c._bg
+    old = bg.layout()
+    row = QWidget(bg)
+    row.setLayout(old)
+    shell = QVBoxLayout(bg)
+    shell.setContentsMargins(9, 3, 9, 5)
+    shell.setSpacing(2)
+    old.setContentsMargins(0, 0, 0, 0)
+    old.setSpacing(4)
+    shell.addWidget(row, 1)
+    tools = QHBoxLayout()
+    tools.setContentsMargins(0, 0, 0, 0)
+    tools.setSpacing(5)
+    tools.setDirection(QHBoxLayout.Direction.LeftToRight)
+    c._tv_signal = SignalChart(c)
+    c._tv_signal.setMinimumSize(86, 28)
+    tools.addWidget(c._tv_signal, 1)
+    hybrid = getattr(c._fs, "_hybrid_sub", None)
+    button = hybrid.make_toggle_button(c) if hybrid is not None else None
+    c._tv_captions = caption_control(c, ns, button)
+    c._tv_captions.setText("")
+    c._tv_captions.setFixedSize(36, 28)
+    tools.addWidget(c._tv_captions)
+    c._tv_timeshift = TimeshiftButton(c, ns)
+    c._tv_timeshift.setFixedSize(115, 28)
+    tools.addWidget(c._tv_timeshift)
+    def go_live():
+        ref = c._ts_ref()
+        if ref is not None:
+            ref.return_to_live()
+    c._blive = live_edge_button(c, ns, QPushButton(c))
+    c._blive.setFixedSize(64, 28)
+    c._blive.clicked.connect(go_live)
+    tools.addWidget(c._blive)
+    shell.addLayout(tools)
+    set_mini_channel(c)
+    bg.setGeometry(c.rect())
+
+
 def install(namespace):
     """Bind after smart_tv_ui and its shared vector/surface helpers exist."""
+    original_mini = namespace.setdefault("_base_mini_bar_style", namespace["style_mini_bar"])
+
+    def style_mini(c):
+        if hasattr(c, "_tv_signal"):
+            return
+        original_mini(c)
+        install_mini_dock(c, namespace)
+
+    namespace["style_mini_bar"] = style_mini
+    namespace["set_subtitle_file_status"] = set_subtitle_file_status
+    namespace["set_mini_channel"] = set_mini_channel
     namespace["modernize_transport"] = lambda c: modernize_transport(c, namespace)
     namespace["reflow_transport"] = reflow_transport
     namespace["transport_bg"] = transport_bg

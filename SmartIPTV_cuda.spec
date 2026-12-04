@@ -124,7 +124,7 @@ else:
     print("[spec] ⚠️ sblock_domains.txt not found — ad-block domain list skipped (optional)")
 
 # ── فایل‌های داده‌ای ────────────────────────────────────────────────────────
-_datas = []
+_datas = [(os.path.join(_HERE, 'tv_assets'), 'tv_assets')]
 
 try:
     _datas += collect_data_files('faster_whisper')

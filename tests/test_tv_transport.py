@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import time
 from typing import Optional
+from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -22,17 +23,17 @@ import smart_tv_ui as tv
 import tv_transport
 
 
-def _bar_class():
+def _bar_class(name="_FloatingControlBar"):
     path = Path(__file__).resolve().parents[1] / "SmartIPTV.py"
     source = ast.parse(path.read_text(encoding="utf-8-sig"))
-    names = {"_SpeedGraphWidget", "_VlcSeekBar", "_BarEdgeGrip", "_FloatingControlBar"}
+    names = {"_SpeedGraphWidget", "_VlcSeekBar", "_BarEdgeGrip", name}
     module = ast.Module(body=[node for node in source.body
         if isinstance(node, ast.ClassDef) and node.name in names], type_ignores=[])
     namespace = {"_tv_ui": tv, "__file__": str(path), "datetime": datetime,
                  "time": time, "CONFIG_FILE": os.devnull}
     exec("from PyQt6.QtCore import *\nfrom PyQt6.QtGui import *\nfrom PyQt6.QtWidgets import *", namespace)
     exec(compile(module, str(path), "exec"), namespace)
-    return namespace["_FloatingControlBar"]
+    return namespace[name]
 
 
 def _hybrid_factories():
@@ -41,7 +42,7 @@ def _hybrid_factories():
     source = ast.parse(path.read_text(encoding="utf-8-sig"))
     hybrid = next(node for node in source.body
         if isinstance(node, ast.ClassDef) and node.name == "HybridSubtitleSystem")
-    methods = {"make_toggle_button", "_style_toggle_btn", "make_proxy_button", "make_mode_selector"}
+    methods = {"make_toggle_button", "_style_toggle_btn", "_sync_toggle_ui", "make_proxy_button", "make_mode_selector"}
     body = [node for node in hybrid.body if isinstance(node, ast.FunctionDef) and node.name in methods]
     cls = ast.ClassDef(name="Factories", bases=[], keywords=[], body=body, decorator_list=[])
     namespace = {"_tv_ui": tv, "Optional": Optional}
@@ -54,7 +55,11 @@ def _hybrid_factories():
     obj._proxy_btns = []
     obj._mode_combos = []
     obj.events = []
-    obj.toggle_enabled = lambda: obj.events.append("toggle")
+    def toggle():
+        obj.events.append("toggle")
+        obj._enabled = not obj._enabled
+        obj._sync_toggle_ui()
+    obj.toggle_enabled = toggle
     obj._open_network_dialog = lambda: obj.events.append("network")
     obj.set_mode = lambda mode: obj.events.append(("mode", mode))
     return obj
@@ -285,3 +290,88 @@ def test_repeated_reflow_does_not_restyle_or_relayout_unchanged_controls(dock):
     for _ in range(100):
         tv_transport.reflow_transport(dock)
     assert probe.count == 0
+
+
+@pytest.mark.parametrize("dock", [True], indirect=True)
+def test_actual_live_controls_on_both_docks_without_opening_tools(dock):
+    fs = dock._fs
+    mini = _bar_class("_MiniControlBar")(fs)
+    player = fs._player_ref
+    stream = {"type": "live", "name": "News", "url": "fixture://news"}
+    player.ts_recorder = object()
+    player.timeshift_back = lambda seconds: player.calls.append(("rewind", seconds))
+    player.timeshift_forward = lambda seconds: player.calls.append(("forward", seconds))
+    player.timeshift_seek_to = lambda seconds: player.calls.append(("seek", seconds))
+    player.return_to_live = lambda: player.calls.append("live")
+    player.timeshift_toggle_pause = lambda: player.calls.append("pause") or True
+    player.timeshift_status = lambda: {"state": "delayed", "behind": 35, "buffered": 90,
+                                       "position": 55, "error": ""}
+    mini.set_player(dock._mp, None, stream, 100)
+    dock._ch = stream
+    dock._tv_interaction.sync_state()
+    mini.show()
+    for width in (420, 860):
+        dock.resize(width, tv_transport.DOCK_HEIGHT)
+        tv_transport.reflow_transport(dock)
+        for bar in (dock, mini):
+            bar._tick()
+            assert bar._tv_timeshift.text() == "−00:35"
+            assert "01:30" in bar._tv_timeshift.toolTip()
+            controls = [bar._tv_captions, bar._tv_signal, bar._tv_timeshift, bar._blive, bar._seek]
+            regions = []
+            for widget in controls:
+                assert widget.isVisibleTo(bar)
+                rect = widget.rect().translated(widget.mapTo(bar, QPoint()))
+                assert bar.rect().contains(rect) and rect.width() > 0
+                assert all(not r.intersects(rect) for r in regions)
+                regions.append(rect)
+            assert bar._seek.width() >= 50
+            assert not dock._tv_tools_popup.isVisible()
+            checked = bar._tv_captions.isChecked()
+            bar._tv_captions.click()
+            assert dock._tv_captions.isChecked() == mini._tv_captions.isChecked() == (not checked)
+            bar._tv_timeshift.click()
+            bar._blive.click()
+            bar._bplay.click()
+            bar._seek.seek_to.emit(25500)
+            assert player.calls[-4:] == [("rewind", 30), "live", "pause", ("seek", 25.5)]
+    assert fs._hybrid_sub.events == ["toggle"] * 4
+    dock._bb.click()
+    dock._bf.click()
+    assert player.calls[-2:] == [("rewind", 5), ("forward", 5)]
+    mini.set_player(dock._mp, None, {"type":"vod"}, 100)
+    assert mini._tv_timeshift.isHidden() and mini._blive.isHidden()
+    assert mini._tv_captions.isVisibleTo(mini)
+
+
+def test_signal_graph_uses_current_input_frame_deltas_and_resets_on_retune(dock, monkeypatch):
+    fs = dock._fs
+    mini = _bar_class("_MiniControlBar")(fs)
+    assert mini._tv_signal.history is dock._tv_signal.history
+    dock._refresh_signal.__globals__["vlc"] = SimpleNamespace(MediaStats=SimpleNamespace)
+    counters = dict(read_bytes=4000, demux_read_bytes=3800, displayed_pictures=80, lost_pictures=20)
+    class Media:
+        def get_mrl(self):
+            return b"fixture://media"
+        def get_stats(self, stats):
+            vars(stats).update(counters)
+            return True
+    dock._mp.get_media = Media
+    # CI clocks can return the same tick for several immediate calls on Windows.
+    # Drive the elapsed media sampling interval just as the production timer does.
+    now = [100.0]
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+    dock._refresh_signal()
+    assert dock._tv_signal.value == "—"
+    now[0] += 1.0
+    counters.update(read_bytes=129000, displayed_pictures=98, lost_pictures=22)
+    dock._refresh_signal()
+    assert dock._tv_signal.value == mini._tv_signal.value == "90%"
+    assert "1.00 Mb/s" in mini._tv_signal.toolTip()
+    now[0] += 1.0
+    dock._refresh_signal()
+    assert dock._tv_signal.value == "—"  # No frames arrived while paused.
+    now[0] += 1.0
+    dock._ch = {"type": "live", "url": "fixture://two"}
+    dock._refresh_signal()
+    assert list(dock._tv_signal.history.samples) == [None]

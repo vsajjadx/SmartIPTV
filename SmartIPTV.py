@@ -5263,6 +5263,8 @@ class HybridSubtitleSystem(QObject):
         return btn
 
     def _style_toggle_btn(self, btn: QPushButton):
+        if btn.property("tvLiveCaptionControl"):
+            return  # The dock styles the same checked state via its :checked rule.
         active = btn.isChecked()
         if active:
             btn.setStyleSheet(
@@ -5921,7 +5923,7 @@ class SubtitleSettingsDialog(QDialog):
     def _pick_font_color(self):
         cur = self._btn_color.property("chosen_color") or \
               self._orig_style.get("font_color", "#FFFFFF")
-        c = QColorDialog.getColor(QColor(cur), self, "رنگ متن زیرنویس")
+        c = _tv_prompts.colour(QColor(cur), self, "رنگ متن زیرنویس")
         if c.isValid():
             hex_c = c.name()
             self._btn_color.setProperty("chosen_color", hex_c)
@@ -5936,7 +5938,7 @@ class SubtitleSettingsDialog(QDialog):
                  or self._orig_style.get("bg_color", "10,10,20")
                  ).split(",")
         r, g, b_v = (int(x.strip()) for x in (parts + ["0", "0"])[:3])
-        c = QColorDialog.getColor(QColor(r, g, b_v), self, "رنگ پس‌زمینه")
+        c = _tv_prompts.colour(QColor(r, g, b_v), self, "رنگ پس‌زمینه")
         if c.isValid():
             rgb_str = f"{c.red()},{c.green()},{c.blue()}"
             self._btn_bg_color.setProperty("chosen_rgb", rgb_str)
@@ -6285,6 +6287,7 @@ class AutoSubtitleSelector(QObject):
 # random blank/white pages, content that silently stops loading, and pages
 # that "disconnect" mid-browse — exactly the symptoms of a missing shared
 # GL context between Qt and Chromium's compositor.
+QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontUseNativeDialogs, True)
 QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts, True)
 
 # ── WebEngine (optional — needed for browser tabs) ───────────────────────────
@@ -6349,7 +6352,7 @@ USER_DATA_DIR = os.path.join(_APPDATA, 'SmartIPTV')
 os.makedirs(USER_DATA_DIR, exist_ok=True)
 
 # نسخه‌ی برنامه — همین‌جا برای هر ریلیز جدید به‌روزرسانی شود
-APP_VERSION    = "1.3.0"
+APP_VERSION    = "1.4.0"
 APP_BUILD_DATE = "2026-12-04"
 
 
@@ -10674,7 +10677,7 @@ class SilentWebPage(QWebEnginePage if WEBENGINE_OK else object):
                 host = origin.host() or origin.toString()
             except Exception:
                 host = str(origin)
-            answer = QMessageBox.question(
+            answer = _tv_prompts.question(
                 self.parent(),
                 "Website clipboard access",
                 f"{host} requested access to read and write the Windows clipboard. Allow it?",
@@ -12215,8 +12218,7 @@ class BrowserTab(QWidget):
             passwords = []
 
         if not passwords:
-            from PyQt6.QtWidgets import QMessageBox
-            QMessageBox.information(self, "Credentials",
+            _tv_prompts.information(self, "Credentials",
                 "No passwords saved.\nUse the ☰ Menu → Password Manager.")
             return
 
@@ -14353,7 +14355,7 @@ class FullSettingsWindow(QDialog):
             with open(path, "r", encoding="utf-8") as f:
                 self._txt_proxy_wg.setPlainText(f.read())
         except Exception as e:
-            QMessageBox.warning(self, "Error", f"Could not read file:\n{e}")
+            _tv_prompts.warning(self, "Error", f"Could not read file:\n{e}")
 
     def _proxy_start_engine_download(self):
         self._btn_proxy_engine_dl.setEnabled(False)
@@ -14698,7 +14700,7 @@ class FullSettingsWindow(QDialog):
         path = AppFileDialog.getExistingDirectory(self, "Select Folder", str(Path.home()))
         if not path:
             return
-        name, ok = QInputDialog.getText(self, "Folder Name", "Display Name:", text=os.path.basename(path))
+        name, ok = StyledTextInputDialog.getText(self, "Folder Name", "Display Name:", text=os.path.basename(path))
         if not ok:
             name = os.path.basename(path)
         self._fd_folders.append({"name": name or os.path.basename(path), "path": path})
@@ -14712,7 +14714,7 @@ class FullSettingsWindow(QDialog):
             return
         idx = self._fd_lst.row(sel[0])
         f = self._fd_folders[idx]
-        name, ok = QInputDialog.getText(self, "Edit Name", "Display Name:", text=f.get('name', ''))
+        name, ok = StyledTextInputDialog.getText(self, "Edit Name", "Display Name:", text=f.get('name', ''))
         if ok and name:
             self._fd_folders[idx]['name'] = name
             save_folders(self._fd_folders)
@@ -15552,7 +15554,7 @@ class FullSettingsWindow(QDialog):
         else:
             # ── VPN پیشرفته: اتصال از طریق sing-box ──────────────────────────
             if not os.path.isfile(SINGBOX_EXE):
-                QMessageBox.warning(
+                _tv_prompts.warning(
                     self, "Engine Missing",
                     "Please download the sing-box engine first using the\n"
                     "⬇ Download button in Proxy / VPN Settings.")
@@ -15591,7 +15593,7 @@ class FullSettingsWindow(QDialog):
                 mgr.protocol = proto
                 _apply_requests_proxy_env(f"http://127.0.0.1:{active_port}")
             except Exception as e:
-                QMessageBox.critical(self, "VPN Connection Error",
+                _tv_prompts.critical(self, "VPN Connection Error",
                                      f"Could not connect:\n{e}")
                 return
             _save_state(True, sb_port=port)
@@ -15786,7 +15788,7 @@ class MultiM3UMergeDialog(QDialog):
 
     def _merge(self):
         active=[e for e in self._entries if e.get("enabled",True)]
-        if not active: QMessageBox.warning(self,"Error","No active playlists."); return
+        if not active: _tv_prompts.warning(self,"Error","No active playlists."); return
         self.status_lbl.setText("⏳ Merging...")
         self._thread=QThread(); self._worker=_M3UMergeWorker(active)
         self._worker.moveToThread(self._thread); self._thread.started.connect(self._worker.run)
@@ -16121,7 +16123,7 @@ class FolderManagerDialog(QDialog):
     def _add_folder(self):
         path = AppFileDialog.getExistingDirectory(self, "Select Folder", str(Path.home()))
         if not path: return
-        name, ok = QInputDialog.getText(self, "Folder Name", "Display Name:", text=os.path.basename(path))
+        name, ok = StyledTextInputDialog.getText(self, "Folder Name", "Display Name:", text=os.path.basename(path))
         if not ok: name = os.path.basename(path)
         self._folders.append({"name": name or os.path.basename(path), "path": path})
         save_folders(self._folders); self._refresh_list(); self.changed.emit()
@@ -16130,7 +16132,7 @@ class FolderManagerDialog(QDialog):
         sel = self.lst.selectedItems()
         if not sel: return
         idx = self.lst.row(sel[0]); f = self._folders[idx]
-        name, ok = QInputDialog.getText(self, "Edit Name", "Display Name:", text=f.get('name',''))
+        name, ok = StyledTextInputDialog.getText(self, "Edit Name", "Display Name:", text=f.get('name',''))
         if ok and name:
             self._folders[idx]['name'] = name
             save_folders(self._folders); self._refresh_list(); self.changed.emit()
@@ -19482,6 +19484,7 @@ class _GlobalToolTipFilter(QObject):
 
 
 import smart_tv_ui as _tv_ui
+import tv_prompts as _tv_prompts
 
 class HomeMenuWidget(QWidget):
     """صفحه اصلی Menu — ۴ کاشی بزرگ برای انتخاب بخش برنامه."""
@@ -20875,6 +20878,7 @@ class _MiniControlBar(QWidget):
     # ── رابط سازگار با بقیه‌ی برنامه (مثل _FloatingControlBar) ─────────────
     def set_player(self, mp, vlc_inst, ch: dict = None, vol: int = 100):
         self._mp = mp; self._vlc_inst = vlc_inst; self._ch = ch or {}
+        _tv_ui.set_mini_channel(self)
         vlc_vol = max(0, min(200, int(vol)))
         self._vol = vlc_vol
         self._vol_sl.blockSignals(True); self._vol_sl.setValue(vlc_vol); self._vol_sl.blockSignals(False)
@@ -20953,11 +20957,12 @@ class _MiniControlBar(QWidget):
             ref = self._ts_ref()
             if ref is not None:
                 state = ref.timeshift_status()
+                self._tv_timeshift.set_status(state)
                 pos = int(state["position"] * 1000)
-                total = max(1000, int(state["buffered"] * 1000))
+                total = int(state["buffered"] * 1000)
                 self._seek.set_pos(pos, total)
                 self._lpos.setText(_VlcSeekBar._fmt(pos))
-                self._ltot.setText("LIVE" if state["state"] in ("live", "off") else _VlcSeekBar._fmt(total))
+                self._ltot.setText(_VlcSeekBar._fmt(total))
                 self._bplay.setText("▶" if state["state"] == "paused" else "⏸")
                 return
             pos = self._mp.get_time(); tot = self._mp.get_length()
@@ -22980,12 +22985,13 @@ class _FloatingControlBar(QWidget):
         vcodec_str = getattr(self, "_cached_vcodec", "")
         acodec_str = getattr(self, "_cached_acodec", "")
         ach_str    = getattr(self, "_cached_ach",    "")
-        _m3u8_bw_kbps = 0   # بیت‌ریت از M3U8 (اگه پیدا شد)
 
         try:
             media = mp.get_media()
             mrl_now = (media.get_mrl() or "") if media else ""
 
+            if isinstance(mrl_now, bytes):
+                mrl_now = mrl_now.decode("utf-8", errors="replace")
             # اگه MRL عوض شده، cache کدک رو پاک کن
             if mrl_now != getattr(self, "_cached_mrl", ""):
                 self._cached_vcodec = ""; self._cached_acodec = ""
@@ -23012,8 +23018,6 @@ class _FloatingControlBar(QWidget):
                             acodec_str = _meta["acodec"]
                         if not ach_str and _meta.get("ach"):
                             ach_str = _meta["ach"]
-                        if _meta.get("bandwidth_kbps", 0) > 0:
-                            _m3u8_bw_kbps = _meta["bandwidth_kbps"]
                     elif _is_hls or not vcodec_str:
                         # fetch async — نتیجه tick بعدی میاد
                         self._trigger_m3u8_fetch(_cache_key)
@@ -23160,112 +23164,42 @@ class _FloatingControlBar(QWidget):
         try:
             _media_s = mp.get_media()
             _mrl_s   = (_media_s.get_mrl() or "") if _media_s else ""
+            if isinstance(_mrl_s, bytes):
+                _mrl_s = _mrl_s.decode("utf-8", errors="replace")
             _is_net  = _mrl_s.startswith(("http","rtmp","rtsp","udp","rtp","mms","igmp"))
             _st      = str(mp.get_state())
             _is_playing = any(s in _st for s in ("Playing","Buffering","Paused")) or _st in ("3","4","5")
         except Exception:
             pass
 
-        # ── VLC stats (یک بار fetch، در همه فیلدها استفاده میشه) ──────────────
-        import time as _time2, os as _os, urllib.parse as _up
-        _got  = False
-        _rb   = 0       # read bytes
-        _drb  = 0       # demux read bytes
-        _lost = 0; _dec = 0; _disp = 0; _late = 0
-        _f_in = 0.0; _f_dm = 0.0; _f_bw = 0.0
-        _now_t = _time2.monotonic()
+        # The fullscreen and windowed docks share this sample. Count actual
+        # displayed and dropped frames, including when the input is timeshift.
+        # A connection speed test would measure an unrelated host.
+        stats = None
         try:
-            _sm   = mp.get_media()
-            _st2  = vlc.MediaStats()
-            _got  = bool(_sm.get_stats(_st2)) if _sm else False
-            if _got:
-                _rb   = getattr(_st2, "i_read_bytes",         0) or 0
-                _drb  = getattr(_st2, "i_demux_read_bytes",   0) or 0
-                _lost = getattr(_st2, "i_lost_pictures",      0) or 0
-                _dec  = getattr(_st2, "i_decoded_video",      0) or 0
-                _disp = getattr(_st2, "i_displayed_pictures", 0) or 0
-                _late = getattr(_st2, "i_late_pictures",      0) or 0
-                _f_in = getattr(_st2, "f_input_bitrate",    0.0) or 0.0
-                _f_dm = getattr(_st2, "f_demux_bitrate",    0.0) or 0.0
-                _f_bw = getattr(_st2, "f_incoming_bandwidth", 0.0) or 0.0
-        except Exception:
+            media = mp.get_media()
+            counters = vlc.MediaStats()
+            if media and media.get_stats(counters):
+                stats = counters
+        except (AttributeError, OSError, RuntimeError):
             pass
-        _read_bytes = _rb if _rb > 0 else _drb
-
-        # ── ⚡ پهنای باند ─────────────────────────────────────────────────────────
-        try:
-            kbps = 0
-            # روش ۰: f_incoming_bandwidth — پهنای باند واقعی دریافتی طبق libVLC
-            # (همان فیلدی که در نمودار «Bandwidth Stats» استفاده و تست شده)
-            if _f_bw > 0:
-                kbps = int(_f_bw * 8 / 1000)
-            # روش ۱: M3U8 manifest bandwidth
-            if kbps <= 0 and _m3u8_bw_kbps > 0:
-                kbps = _m3u8_bw_kbps
-            # روش ۲: delta bytes / delta time
-            _prev_s = getattr(self, "_prev_sig_stat", None)
-            if kbps <= 0 and _read_bytes > 0 and _prev_s:
-                _dt = _now_t - _prev_s[0]
-                _db = _read_bytes - _prev_s[1]
-                if _dt >= 0.5 and _db > 0:
-                    kbps = int(_db * 8 / _dt / 1000)
-            # روش ۳: f_input_bitrate (bytes/sec)
-            if kbps <= 0 and _f_in > 125:
-                kbps = int(_f_in * 8 / 1000)
-            # روش ۴: f_demux_bitrate (bytes/sec)
-            if kbps <= 0 and _f_dm > 125:
-                kbps = int(_f_dm * 8 / 1000)
-            # روش ۵: حجم فایل ÷ مدت (فایل محلی)
-            if kbps <= 0 and _mrl_s.startswith("file://"):
-                _fp = _up.unquote(_mrl_s.replace("file:///","/").replace("file://","/"))
-                if _os.path.isfile(_fp):
-                    _fs = _os.path.getsize(_fp); _dur = mp.get_length()
-                    if _fs > 0 and _dur > 1000:
-                        kbps = int(_fs * 8 / (_dur/1000) / 1000)
-            self._prev_sig_stat = (_now_t, _read_bytes)
-            if kbps >= 1000:
-                self._sr_bw.setText(f"⚡  {kbps/1000:.2f} Mbps")
-                self._net_speed_badge.push_kbps(kbps)
-            elif kbps > 0:
-                self._sr_bw.setText(f"⚡  {kbps} kbps")
-                self._net_speed_badge.push_kbps(kbps)
-            elif _is_net and _is_playing:
-                self._sr_bw.setText("⚡  Live")
-                # سرعت‌سنج از CDN خنثی Cloudflare می‌خواند — نه از URL استریم IPTV.
-                # هیچ‌وقت محدودیت تعداد اتصال سرورهای IPTV را نقض نمی‌کند.
-                self._probe_net_speed_async()
-            else:
-                self._sr_bw.setText("⚡  —")
-                self._net_speed_badge.push_kbps(0)
-            # bw_tracker
-            try:
-                _pr = getattr(self._fs, "_player_ref", None)
-                if _pr and hasattr(_pr, "bw_tracker") and kbps > 0:
-                    _chn = (_pr.current_playing_channel or {}).get("name","") if hasattr(_pr,"current_playing_channel") else ""
-                    if _chn: _pr.bw_tracker.record(_chn, float(kbps))
-            except Exception:
-                pass
-        except Exception:
-            self._sr_bw.setText("⚡  —")
-            self._net_speed_badge.push_kbps(0)
-
-        # ── 📉 packet loss ────────────────────────────────────────────────────────
-        try:
-            _tot = _dec + _lost
-            if _got and _tot > 0:
-                _pct = _lost / _tot * 100
-                if _pct < 0.1:
-                    self._sr_loss.setText("📉  ✓ OK")
-                else:
-                    self._sr_loss.setText(f"📉  {_pct:.1f}%  ({_lost} drop)")
-            elif _got and _disp > 0:
-                self._sr_loss.setText("📉  ✓ OK" + (f"  {_late}late" if _late > 0 else ""))
-            elif _is_playing:
-                self._sr_loss.setText("📉  ✓ OK")
-            else:
-                self._sr_loss.setText("📉  —")
-        except Exception:
-            self._sr_loss.setText("📉  ✓ OK" if _is_playing else "📉  —")
+        self._tv_signal.history.observe((self._ch.get("url"), _mrl_s), stats, _time.monotonic())
+        history = self._tv_signal.history
+        _got = stats is not None
+        _read_bytes = max(getattr(stats, "read_bytes", 0), getattr(stats, "demux_read_bytes", 0))
+        kbps = history.kbps
+        self._net_speed_badge.push_kbps(kbps)
+        if kbps is None:
+            self._sr_bw.setText("—")
+        else:
+            self._sr_bw.setText(f"{kbps / 1000:.2f} Mbps" if kbps >= 1000 else f"{kbps:.0f} kbps")
+            player = getattr(self._fs, "_player_ref", None)
+            tracker = getattr(player, "bw_tracker", None)
+            channel = self._ch.get("name")
+            if tracker and channel and kbps > 0:
+                tracker.record(channel, kbps)
+        quality = history.quality
+        self._sr_loss.setText("—" if quality is None else f"{100 - quality:.1f}%")
 
         # ── 📦 buffer / داده دریافتی ────────────────────────────────────────────────
         try:
@@ -23327,36 +23261,24 @@ class _FloatingControlBar(QWidget):
     # ─── تایمر خواب ──────────────────────────────────────────────────────────
     def _show_sleep_dialog(self):
         """نمایش دیالوگ تنظیم تایمر خواب با پریست‌های از پیش تعریف‌شده."""
-        dlg = QDialog(self._fs)
-        dlg.setWindowTitle("Sleep Timer")
-        dlg.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
-        dlg.setStyleSheet(
-            "QDialog{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 rgba(248,251,255,155),stop:1 rgba(225,235,250,108));border:1px solid rgba(66,133,244,60);"
-            "border-radius:14px;}"
-            "QPushButton{background:rgba(248,251,255,155);border:1px solid rgba(0,0,0,45);"
-            "border-radius:8px;color:#202020;font-size:12px;padding:6px 14px;"
-            "font-family:'Google Sans','Segoe UI',sans-serif;}"
-            "QPushButton:hover{background:rgba(66,133,244,45);color:#202020;}"
-            "QLabel{color:#202020;background:transparent;border:none;"
-            "font-size:12px;font-family:'Google Sans','Segoe UI',sans-serif;}")
-        lay = QVBoxLayout(dlg); lay.setContentsMargins(18, 14, 18, 14); lay.setSpacing(10)
-        hdr = _tv_ui.TVLabel("⏰  Playback will stop after:")
-        hdr.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hdr.setStyleSheet("color:#202020;font-size:13px;font-weight:600;background:transparent;border:none;")
-        lay.addWidget(hdr)
-        row = QHBoxLayout(); row.setSpacing(6)
-        for mins in [15, 30, 45, 60, 90]:
-            b = _tv_ui.TVPushButton(f"{mins}m")
-            b.clicked.connect(lambda _, m=mins: (self._set_sleep(m), dlg.accept()))
-            row.addWidget(b)
-        lay.addLayout(row)
-        if getattr(self, '_sleep_timer', None) and self._sleep_timer.isActive():
-            rem_min = max(0, self._sleep_timer.remainingTime() // 60000)
-            bc = _tv_ui.TVPushButton(f"❌ Cancel active timer  (remaining: {rem_min}m)")
-            bc.clicked.connect(lambda: (self._cancel_sleep(), dlg.accept()))
-            lay.addWidget(bc)
-        bcl = _tv_ui.TVPushButton("Close"); bcl.clicked.connect(dlg.reject); lay.addWidget(bcl)
-        dlg.adjustSize(); dlg.exec()
+        from tv_surfaces import _says
+
+        dlg = _tv_prompts.Prompt(self._fs, _says(self._fs, "Sleep timer", "تایمر خواب"), "timer")
+        dlg.message(dlg.words("Stop playback after", "توقف پخش پس از"))
+        row = QHBoxLayout()
+        for minutes in (15, 30, 45, 60, 90):
+            button = QPushButton(dlg.words(f"{minutes} min", f"{minutes} دقیقه"))
+            button.setMinimumHeight(42)
+            button.setAutoDefault(False)
+            button.clicked.connect(lambda checked=False, n=minutes: (self._set_sleep(n), dlg.accept()))
+            row.addWidget(button)
+        dlg.body.addLayout(row)
+        timer = getattr(self, "_sleep_timer", None)
+        if timer and timer.isActive():
+            remaining = max(0, timer.remainingTime() // 60000)
+            caption = dlg.words(f"Cancel timer ({remaining} min left)", f"لغو تایمر ({remaining} دقیقه مانده)")
+            dlg.action(caption, "close", lambda: (self._cancel_sleep(), dlg.accept()))
+        dlg.exec()
 
     def _set_sleep(self, minutes: int):
         if not hasattr(self, '_sleep_timer'):
@@ -23395,6 +23317,7 @@ class _FloatingControlBar(QWidget):
         # مقیاس خام VLC) است — دقیقاً هم‌مقیاس با این اسلایدر — پس تبدیلی
         # لازم نیست. سیگنال حین Setup مسدود می‌شود تا از حلقه‌ی بازخورد با
         # _on_vol جلوگیری شود.
+        self._tv_interaction.sync_state()
         vlc_vol = max(0, min(200, int(vol)))
         self._vol = vlc_vol
         self._vol_sl.blockSignals(True)
@@ -23427,11 +23350,7 @@ class _FloatingControlBar(QWidget):
         self._ts_badge.hide()
         # ری‌ست تأخیر زیرنویس
         self._sub_delay_us = 0
-        # reset sub button color
-        self._bsub.setStyleSheet(
-            "QPushButton{background:rgba(248,251,255,148);border:1px solid rgba(66,133,244,55);"
-            "border-radius:13px;color:#14367D;font-size:9px;font-weight:700;}"
-            "QPushButton:hover{background:rgba(66,133,244,35);border-color:rgba(66,133,244,120);}")
+        _tv_ui.set_subtitle_file_status(self._bsub, "")
         # بارگذاری لوگوی کانال / پوستر ویدیو
         self._logo.clear()
         ch_type = self._ch.get("type", "live")
@@ -23439,73 +23358,8 @@ class _FloatingControlBar(QWidget):
         if logo_url:
             self._load_logo_async(logo_url)
         else:
-            # فال‌بک: ایموجی به‌صورت پیکسمپ با همان اندازه‌ی دقیق قاب لوگو
-            # (setText قبلی باعث می‌شد سایز ایموجی با فونت سیستم فرق کند و
-            #  با سایز واقعی لوگوهای تصویری همخوانی نداشته باشد)
-            _fb_emoji = _get_channel_fallback_emoji(self._ch) if ch_type == "live" else "🎬"
             _sz = self._logo.width() or int(52 * 3.24)
             self._logo.setPixmap(_tv_ui.catalog_fallback(ch_type,self._ch,_sz).pixmap(_sz,_sz))
-
-    def _probe_net_speed_async(self):
-        """اندازه‌گیری سرعت اینترنت از طریق سرور CDN خنثی Cloudflare.
-        برخلاف نسخه‌ی قبلی، این متد دیگر به URL استریم IPTV وصل نمی‌شود
-        و بنابراین هرگز محدودیت تعداد اتصال سرورهای IPTV را نقض نمی‌کند."""
-        if getattr(self, "_speed_probe_running", False):
-            return  # یک پروب هم‌زمان کافیست
-        now_t = time.time()
-        if now_t - getattr(self, "_last_speed_probe_time", 0.0) < 1.0:
-            return
-        # URL خنثی Cloudflare — هیچ ارتباطی به اتصال IPTV ندارد
-        _SPEED_CDN = "https://speed.cloudflare.com/__down?bytes=100000"
-        self._speed_probe_running = True
-        self._last_speed_probe_time = now_t
-        import concurrent.futures as _cf
-        _ex = _cf.ThreadPoolExecutor(max_workers=1)
-
-        def _measure() -> int:
-            import time as _t3
-            try:
-                t0 = _t3.monotonic()
-                # استفاده از context manager تضمین می‌کند حتی در صورت exception
-                # در iter_content، اتصال به‌درستی بسته می‌شود (نه فقط در مسیر موفق).
-                with requests.get(_SPEED_CDN, stream=True, timeout=3, verify=True) as resp:
-                    read = 0
-                    budget_s = 0.8
-                    cap_bytes = 100_000
-                    for chunk in resp.iter_content(chunk_size=32 * 1024):
-                        if not chunk:
-                            break
-                        read += len(chunk)
-                        if (_t3.monotonic() - t0) >= budget_s or read >= cap_bytes:
-                            break
-                dt = max(_t3.monotonic() - t0, 0.05)
-                return int(read * 8 / dt / 1000) if read > 0 else 0
-            except Exception:
-                return 0
-
-        fut = _ex.submit(_measure)
-
-        def _check():
-            try:
-                import sip
-                if sip.isdeleted(self):
-                    return
-            except Exception:
-                pass
-            if not fut.done():
-                QTimer.singleShot(200, _check)
-                return
-            try:
-                kbps = fut.result()
-            except Exception:
-                kbps = 0
-            self._speed_probe_running = False
-            if kbps > 0:
-                self._net_speed_badge.push_kbps(kbps)
-            # اگر پروب مقداری نداد، عدد/نمودار قبلی دست‌نخورده باقی می‌ماند
-            _ex.shutdown(wait=False)
-
-        QTimer.singleShot(200, _check)
 
     def _load_logo_async(self, url: str):
         """Async channel logo loading — raw bytes در thread، QPixmap در main thread."""
@@ -23655,17 +23509,11 @@ class _FloatingControlBar(QWidget):
             if ref is not None:
                 status = ref.timeshift_status()
                 buf = status["buffered"]
-                tot_ms = max(1000, int(buf * 1000))
+                tot_ms = int(buf * 1000)
                 pos = int(status["position"] * 1000)
                 self._seek.set_pos(pos, tot_ms)
                 self._lpos.setText(_VlcSeekBar._fmt(pos))
-                minutes, seconds = divmod(int(status["behind"]), 60)
-                labels = {"live": "LIVE", "off": "LIVE", "error": "Buffer unavailable",
-                          "buffering": "Buffering…", "paused": f"Paused · −{minutes:02}:{seconds:02}",
-                          "delayed": f"−{minutes:02}:{seconds:02}"}
-                self._ts_badge.setText(labels[status["state"]])
-                self._ts_badge.setToolTip(status["error"] or "Live rewind buffer")
-                self._ts_badge.show()
+                self._tv_timeshift.set_status(status)
                 self._blive.setVisible(True)
                 self._ltot.setText(_VlcSeekBar._fmt(tot_ms))
                 self._bplay.setText("▶" if status["state"] == "paused" else "⏸")
@@ -23894,13 +23742,7 @@ class _FloatingControlBar(QWidget):
             "Subtitles (*.srt *.ass *.ssa *.sub *.idx *.vtt *.mpl *.txt);;All files (*)")
         if path and self._mp:
             ok = _load_subtitle(self._mp, path)
-            self._bsub.setStyleSheet(
-                "QPushButton{background:rgba(52,168,83,30);border:1px solid rgba(52,168,83,130);"
-                "border-radius:13px;color:rgba(30,140,60,230);font-size:9px;font-weight:700;}"
-                "QPushButton:hover{background:rgba(52,168,83,60);}" if ok else
-                "QPushButton{background:rgba(234,67,53,20);border:1px solid rgba(234,67,53,90);"
-                "border-radius:13px;color:#C5221F;font-size:9px;font-weight:700;}"
-                "QPushButton:hover{background:rgba(234,67,53,50);}")
+            _tv_ui.set_subtitle_file_status(self._bsub, "loaded" if ok else "error")
 
     def _sub_delay(self, delta_us: int):
         """تأخیر زیرنویس را به اندازه delta_us میکروثانیه تغییر می‌دهد."""
@@ -24358,6 +24200,62 @@ class _QuickSearchBar(QWidget):
         else: super().keyPressEvent(e)
 
 
+class _PlaybackBackButton(QPushButton):
+    """Visible pointer navigation shared by the playback window and mini player."""
+
+    def __init__(self, parent, player, callback, *, compact=False):
+        super().__init__(parent)
+        self._owner = player
+        self._compact = compact
+        self.setProperty("tvTransportManaged", True)
+        self.setObjectName("playbackBack")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setFixedHeight(32 if compact else 44)
+        self.setIconSize(QSize(18, 18) if compact else QSize(22, 22))
+        self.setStyleSheet(
+            "QPushButton#playbackBack{color:#f1f5ff;background:#172542;"
+            "border:1px solid #637da9;border-radius:12px;padding:0 12px;font-weight:600;}"
+            "QPushButton#playbackBack:hover,QPushButton#playbackBack:focus{"
+            "background:#354e79;border:2px solid #bfdaff;}"
+            "QPushButton#playbackBack:pressed{background:#263b60;}"
+        )
+        self.clicked.connect(callback)
+        self.update_destination()
+
+    def update_destination(self):
+        player = self._owner
+        en, fa = "Back", "بازگشت"
+        if player is not None and hasattr(player, "_root_stack"):
+            if player._root_stack.currentIndex() == 0:
+                en, fa = "Back to home", "بازگشت به خانه"
+            elif player.btn_mode_web.isChecked():
+                en, fa = "Back to browser", "بازگشت به مرورگر"
+            elif player.btn_mode_folder.isChecked():
+                en, fa = "Back to library", "بازگشت به کتابخانه"
+            else:
+                en, fa = {
+                    "live": ("Back to channels", "بازگشت به کانال‌ها"),
+                    "vod": ("Back to movies", "بازگشت به فیلم‌ها"),
+                    "series": ("Back to series", "بازگشت به سریال‌ها"),
+                }.get(player.get_current_tid(), (en, fa))
+        caption = _tv_ui.lang_text(player, en, fa) if player is not None else en
+        persian = player is not None and _tv_ui.lang_text(player, "en", "fa") == "fa"
+        self.setLayoutDirection(Qt.LayoutDirection.RightToLeft if persian else Qt.LayoutDirection.LeftToRight)
+        self.setIcon(_tv_ui.icon("right" if persian else "back", "#e5efff"))
+        self.setAccessibleName(caption)
+        self.setToolTip(caption)
+        self.setText(("بازگشت" if persian else "Back") if self._compact else caption)
+        self.adjustSize()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        # Clip the native overlay itself so its corners show the video.
+        outline = QPainterPath()
+        outline.addRoundedRect(QRectF(self.rect()), 12, 12)
+        self.setMask(QRegion(outline.toFillPolygon().toPolygon()))
+
+
 class _FullscreenVideoWindow(QWidget):
     """پنجره تمام‌صفحه ویدیو — با نوار کنترل شناور."""
 
@@ -24475,6 +24373,12 @@ class _FullscreenVideoWindow(QWidget):
         # ── قرص کنترل پنجره (کمینه/بیشینه‌-بازگردانی/Close) — این پنجره frameless
         # است و دکمه‌های استاندارد ویندوز را ندارد، پس با حرکت ماوس نمایان می‌شود ──
         self._wctrl = _WinControlPill(self, self.showMinimized, self._toggle_max_restore, self._on_wctrl_close)
+
+        # VLC renders to a native child window. A native sibling remains
+        # clickable over DirectDraw even when the other controls have faded.
+        self._back_button = _PlaybackBackButton(self, player_ref, self.stop)
+        self._back_button.setAttribute(Qt.WidgetAttribute.WA_NativeWindow)
+        self._back_button.move(16, 16)
 
         # ── HUD گوشه راست (حجم audio و ابعاد) ────────────────────────────────
         self._hud = HUDOverlay(self)
@@ -24782,7 +24686,12 @@ class _FullscreenVideoWindow(QWidget):
         if self._pre_fs_geom is None and self._last_normal_geom is None:
             self._pre_fs_geom = self._default_normal_geom()
         self._fs_state = True   # ── ردیابی صریح حالت — نه فقط اتکا به geometry
+        if not self.isVisible() and self._player_ref is not None:
+            self._player_ref._remember_playback_origin()
+        self._back_button.update_destination()
         self.showFullScreen(); self.raise_(); self.activateWindow()
+        self._back_button.show()
+        self._back_button.raise_()
         QTimer.singleShot(100, self._video.setFocus)
         # init control bar — هر دو نسخه (تمام‌صفحه و نیم‌صفحه) هم‌زمان با
         # اطلاعات کانال به‌روزرسانی می‌شوند تا اگر کاربر بین حالت‌ها سوییچ
@@ -24919,6 +24828,11 @@ class _FullscreenVideoWindow(QWidget):
         if mp is not None:
             self._vlc_stop_event = stop_event
         self._ctrl.hide()
+        self._back_button.hide()
+        self._qsearch.hide()
+        ref = self._player_ref
+        if ref is not None and ref.osd_menu.isVisible():
+            ref.hide_osd()
         if hasattr(self, '_ctrl_mini'): self._ctrl_mini.hide()
         if hasattr(self, '_mini_osd'): self._mini_osd.hide()
         if hasattr(self, '_wctrl'): self._wctrl.hide()
@@ -25183,7 +25097,7 @@ class _FullscreenVideoWindow(QWidget):
         super().mouseReleaseEvent(e)
 
     def _maybe_toggle_osd_single_click(self):
-        if getattr(self, '_suppress_osd_toggle', False):
+        if not self.isVisible() or self._mp is None or getattr(self, '_suppress_osd_toggle', False):
             return
         ref = getattr(self, '_player_ref', None)
         if ref:
@@ -25568,7 +25482,7 @@ class WatchHistoryDialog(QDialog):
         save_watch_history(self._history); self._populate(self.search.text())
 
     def _clear_all(self):
-        r = QMessageBox.question(self, "Clear", "Clear all watch history?",
+        r = _tv_prompts.question(self, "Clear", "Clear all watch history?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         if r == QMessageBox.StandardButton.Yes:
             self._history = []; save_watch_history([]); self.lw.clear()
@@ -25687,12 +25601,12 @@ class StatsDialog(QDialog):
             btn_sched.setToolTip("No channel selected for EPG scheduling.")
         def _do_epg_sched(mgr=epg_mgr, ch_name=channel_name, par=self):
             if not (mgr and ch_name):
-                QMessageBox.information(par, "EPG", "No channel selected for EPG scheduling.")
+                _tv_prompts.information(par, "EPG", "No channel selected for EPG scheduling.")
                 return
             prog = mgr.get_current_program(ch_name) or mgr.get_next_program(ch_name)
-            if not prog: QMessageBox.information(par, "EPG", "برنامه‌ای در EPG یافت نشد."); return
+            if not prog: _tv_prompts.information(par, "EPG", "برنامه‌ای در EPG یافت نشد."); return
             s_str=prog.get("start",""); e_str=prog.get("stop","")
-            if len(s_str)<12 or len(e_str)<12: QMessageBox.information(par,"EPG","اطلاعات زمانی نامعتبر."); return
+            if len(s_str)<12 or len(e_str)<12: _tv_prompts.information(par,"EPG","اطلاعات زمانی نامعتبر."); return
             today=datetime.date.today()
             dt_s=datetime.datetime(today.year,today.month,today.day,int(s_str[8:10]),int(s_str[10:12]))
             dt_e=datetime.datetime(today.year,today.month,today.day,int(e_str[8:10]),int(e_str[10:12]))
@@ -25703,7 +25617,7 @@ class StatsDialog(QDialog):
                           "datetime":dt_s.isoformat(sep=" ")[:16],
                           "duration_min":dur_min, "done":False, "epg_channel":ch_name})
             save_schedules(sched)
-            QMessageBox.information(par,"✅ ضبط زمانبندی شد",
+            _tv_prompts.information(par,"✅ ضبط زمانبندی شد",
                 f"برنامه: {prog.get('title','')}\nشروع: {dt_s.strftime('%H:%M')}  —  {dur_min} min")
         btn_sched.clicked.connect(_do_epg_sched)
         btns.addWidget(btn_sched)
@@ -26094,9 +26008,9 @@ class ScheduleDialog(QDialog):
 
     def _add(self):
         name=self.inp_name.text().strip(); url=self.inp_url.text().strip(); dt_s=self.inp_dt.text().strip()
-        if not name or not url or not dt_s: QMessageBox.warning(self,"Error","نام، آدرس و زمان اجباری هستند."); return
+        if not name or not url or not dt_s: _tv_prompts.warning(self,"Error","نام، آدرس و زمان اجباری هستند."); return
         try: datetime.datetime.fromisoformat(dt_s)
-        except ValueError: QMessageBox.warning(self,"Error","فرمت زمان نادرست است. مثال: 2025-07-15 21:30"); return
+        except ValueError: _tv_prompts.warning(self,"Error","فرمت زمان نادرست است. مثال: 2025-07-15 21:30"); return
         schedules = load_schedules()
         schedules.append({"name":name,"url":url,"datetime":dt_s,"duration_min":self.spin_dur.value(),"done":False})
         save_schedules(schedules); self._refresh()
@@ -28241,7 +28155,7 @@ class _SubscriptionManagerDialog(QDialog):
         row = self._list.currentRow()
         if row < 0 or row >= len(self._subs): return
         sname = self._subs[row].get("name", "")
-        if QMessageBox.question(self, "Delete", f"Delete '{sname}'?") != QMessageBox.StandardButton.Yes: return
+        if _tv_prompts.question(self, "Delete", f"Delete '{sname}'?") != QMessageBox.StandardButton.Yes: return
         self._subs.pop(row); self._refresh_list()
 
     def _update_selected(self):
@@ -28287,7 +28201,7 @@ class _SubscriptionManagerDialog(QDialog):
         self._refresh_list()
         self._lbl_status.setText(f"✅ Found {len(cfgs)} config(s).")
         if cfgs:
-            ans = QMessageBox.question(
+            ans = _tv_prompts.question(
                 self, "Import Configs",
                 f"Found {len(cfgs)} config(s) from '{self._subs[idx].get('name','')}'\n"
                 f"Import them into your config list?",
@@ -28893,7 +28807,7 @@ class ProxySettingsDialog(QDialog):
             self._load_editor(row)
 
     def _add_config(self):
-        name, ok = QInputDialog.getText(self, "New Config", "Config name:", text=f"Config {len(self._configs)+1}")
+        name, ok = StyledTextInputDialog.getText(self, "New Config", "Config name:", text=f"Config {len(self._configs)+1}")
         if not ok or not name.strip(): return
         self._configs.append(_default_config_entry(name.strip()))
         self._refresh_list()
@@ -28902,9 +28816,9 @@ class ProxySettingsDialog(QDialog):
     def _del_config(self):
         row = self._list.currentRow()
         if row < 0 or len(self._configs) <= 1:
-            QMessageBox.information(self, "Delete", "Cannot delete the last config."); return
+            _tv_prompts.information(self, "Delete", "Cannot delete the last config."); return
         cfg_name = self._configs[row].get("name", "Config")
-        if QMessageBox.question(self, "Delete", f"Delete '{cfg_name}'?") != QMessageBox.StandardButton.Yes: return
+        if _tv_prompts.question(self, "Delete", f"Delete '{cfg_name}'?") != QMessageBox.StandardButton.Yes: return
         self._configs.pop(row)
         if self._active_idx >= len(self._configs):
             self._active_idx = len(self._configs) - 1
@@ -28915,7 +28829,7 @@ class ProxySettingsDialog(QDialog):
         row = self._list.currentRow()
         if row < 0: return
         old = self._configs[row].get("name", f"Config {row+1}")
-        name, ok = QInputDialog.getText(self, "Rename Config", "New name:", text=old)
+        name, ok = StyledTextInputDialog.getText(self, "Rename Config", "New name:", text=old)
         if not ok or not name.strip(): return
         self._configs[row]["name"] = name.strip()
         self._refresh_list(); self._list.setCurrentRow(row)
@@ -28983,7 +28897,7 @@ class ProxySettingsDialog(QDialog):
         self._configs[self._editor_idx] = cfg
         self._commit_configs(connect=False)
         self._refresh_list(); self._list.setCurrentRow(self._editor_idx)
-        QMessageBox.information(self, "Saved", f"'{cfg['name']}' saved.")
+        _tv_prompts.information(self, "Saved", f"'{cfg['name']}' saved.")
 
     # ── پینگ ────────────────────────────────────────────────────────────────────
     def _ping_selected(self):
@@ -29219,7 +29133,7 @@ class ProxySettingsDialog(QDialog):
         try:
             with open(path, "r", encoding="utf-8") as f: self.txt_wg.setPlainText(f.read())
         except Exception as e:
-            QMessageBox.warning(self, "Error", f"Could not read file:\n{e}")
+            _tv_prompts.warning(self, "Error", f"Could not read file:\n{e}")
 
     def _start_engine_download(self):
         self.btn_engine_dl.setEnabled(False); self.progress_engine.setValue(0)
@@ -29550,11 +29464,11 @@ class CastDialog(QDialog):
 
     def _cast_to_selected(self):
         item = self.lw.currentItem()
-        if not item: QMessageBox.information(self,"Cast","Please select a device."); return
+        if not item: _tv_prompts.information(self,"Cast","Please select a device."); return
         device = item.data(Qt.ItemDataRole.UserRole)
         dtype = device.get("type",""); host = device.get("host",""); url = self._url
         if dtype == "Chromecast":
-            QMessageBox.information(self,"Chromecast",
+            _tv_prompts.information(self,"Chromecast",
                 f"To cast to Chromecast:\n\n"
                 f"1. Open Google Home on your phone\n"
                 f"2. Or open Chrome on your TV and enter the following link:\n\n{url}")
@@ -29562,7 +29476,7 @@ class CastDialog(QDialog):
             try: self._dlna_play(host, url); self.status.setText(f"✅ Sent to {device.get('name','')}")
             except Exception as e:
                 self.status.setText(f"❌ {e}")
-                QMessageBox.information(self,"DLNA",f"Copy the link in BubbleUPnP:\n\n{url}")
+                _tv_prompts.information(self,"DLNA",f"Copy the link in BubbleUPnP:\n\n{url}")
 
     def _dlna_play(self, host: str, url: str):
         soap_set = (f'<?xml version="1.0"?>'
@@ -29657,10 +29571,12 @@ class MiniPlayerWindow(QWidget):
           root = QVBoxLayout(self); root.setContentsMargins(0,0,0,0); root.setSpacing(0)
 
           # نوار عنوان
-          hdr = QWidget(); hdr.setFixedHeight(28)
+          hdr = QWidget(); hdr.setFixedHeight(38)
           hdr.setStyleSheet(
               "background:rgba(30,50,100,160);border-radius:8px 8px 0 0;border:none;")
           hl = QHBoxLayout(hdr); hl.setContentsMargins(6,2,6,2); hl.setSpacing(4)
+          self._back_button = _PlaybackBackButton(hdr, self._player_ref, self._return_to_main, compact=True)
+          hl.addWidget(self._back_button)
           self._lbl = QLabel("SmartIPTV Mini")
           self._lbl.setStyleSheet(
               "color:rgba(138,180,248,220);font-size:9px;font-weight:600;"
@@ -29734,7 +29650,7 @@ class MiniPlayerWindow(QWidget):
           """VLC instance مستقل می‌سازد و URL کانال فعلی را پخش می‌کند."""
           try:
               ref = self._player_ref
-              if not ref or not ref.current_playing_channel: return
+              if getattr(self, "_closed", False) or not ref or not ref.current_playing_channel: return
               url = ref.current_playing_channel.get("url","")
               if not url: return
               self._last_url = url
@@ -29863,7 +29779,20 @@ class MiniPlayerWindow(QWidget):
                   QTimer.singleShot(1500, self._tick.start)
           except Exception: pass
 
+      def _return_to_main(self):
+          ref = self._player_ref
+          self._on_close()
+          if ref._fs_win.isVisible() or ref._fs_win._mp is not None:
+              ref._fs_win.stop()
+          else:
+              ref._release_startup_hide_lock()
+              ref._skip_fs_on_show = True
+              ref.show()
+              ref.raise_()
+              ref.activateWindow()
+
       def _on_close(self):
+          self._closed = True
           self._tick.stop()
           try:
               if self._mp: self._mp.stop()
@@ -30733,21 +30662,6 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         ch_page = QWidget(); cl = QVBoxLayout(ch_page); cl.setContentsMargins(0,0,0,0); cl.setSpacing(8)
         self.tabs = QTabWidget(); self.tabs.setMovable(True); self.lists={}; self.searches={}
 
-        # ── دلگیت اجباری متن تیره برای لیست بازشوی فیلتر کشور ──────────────
-        # روش‌های قبلی (QSS تودرتو، QSS مستقیم روی view، ForegroundRole مدل)
-        # هیچ‌کدام به‌طور قابل‌اعتماد رنگ متن ردیف‌های غیرانتخاب‌شده را عوض
-        # نکردند — به‌نظر می‌رسد یک استایل/پالت سراسری در برنامه رنگ روشن را
-        # حین رسم دوباره اعمال می‌کند. این دلگیت مستقیماً هنگام paint شدن هر
-        # ردیف، پالت را override می‌کند؛ چون رنگ در لحظه‌ی رسم اعمال می‌شود،
-        # هیچ استایل دیگری نمی‌تواند رویش override کند.
-        class _DarkComboItemDelegate(QStyledItemDelegate):
-            def paint(self, painter, option, index):
-                option.palette.setColor(QPalette.ColorRole.Text, QColor("#0a0e16"))
-                option.palette.setColor(QPalette.ColorRole.WindowText, QColor("#0a0e16"))
-                option.palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#0a0e16"))
-                super().paint(painter, option, index)
-        self._dark_combo_delegate = _DarkComboItemDelegate(self)
-
         for tid,tname in [("live",tr("tab_live")),("vod",tr("tab_movies")),("series",tr("tab_series"))]:
             tab=QWidget(); lay=QVBoxLayout(tab); lay.setContentsMargins(0,8,0,0); lay.setSpacing(6)
             srch=QLineEdit(); srch.setPlaceholderText(tr("search_ph")); srch.textChanged.connect(lambda txt,t=tid: self.perform_search(t,txt))
@@ -30816,39 +30730,9 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             # هم برای خوانایی بهتر روی پس‌زمینه‌ی ویدیو/والپیپر تیره‌تر و
             # پرکنتراست‌تر شدند.
             country_combo = QComboBox()
-            country_combo.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-            country_combo.setStyleSheet(
-                "QComboBox{background:rgba(18,26,40,215);color:#eef4ff;"
-                "border:1px solid rgba(66,133,244,140);border-radius:8px;padding:3px 10px;"
-                "font-size:11px;font-weight:600;}"
-                "QComboBox:hover{border:1px solid rgba(66,133,244,220);}"
-                "QComboBox::drop-down{border:none;width:18px;}"
-                "QComboBox QAbstractItemView{background:rgb(238,244,253);"
-                "border:1px solid rgba(66,133,244,140);outline:0;padding:2px;}"
-                "QComboBox QAbstractItemView::item{color:#10151f;background:transparent;"
-                "padding:5px 10px;min-height:20px;}"
-                "QComboBox QAbstractItemView::item:hover{background:rgba(66,133,244,60);color:#0a0a0a;}"
-                "QComboBox QAbstractItemView::item:selected{background:rgba(66,133,244,150);color:#0a0a0a;}")
-            country_combo.setFixedHeight(28)
-            country_combo.setFixedWidth(max(110, int(self.width() * 0.20)) if self.width() else 180)
-            country_combo.view().setStyleSheet(
-                "QListView{background:rgb(238,244,253);color:#0a0e16;"
-                "border:1px solid rgba(66,133,244,140);outline:0;padding:2px;}"
-                "QListView::item{background:transparent;padding:5px 10px;min-height:20px;}"
-                "QListView::item:hover{background:rgba(66,133,244,60);}"
-                "QListView::item:selected{background:rgba(66,133,244,150);}")
-            country_combo.view().setItemDelegate(self._dark_combo_delegate)
-            for c_name in _COUNTRY_PATTERNS.keys(): country_combo.addItem(c_name)
-            # ── رنگ متن مستقیم روی مدل ────────────────────────────────────
-            # رنگ متن ::item در QSS برای popup ی QComboBox در حالت عادی
-            # (نه hover/selected) قابل‌اعتماد اعمال نمی‌شود — به همین دلیل
-            # قبلاً ردیف‌ها فقط زیر ماوس خوانا می‌شدند. اینجا رنگ را مستقیم
-            # روی داده‌ی مدل (ForegroundRole) ست می‌کنیم که همیشه اعمال شود.
-            _cc_model = country_combo.model()
-            for _i in range(_cc_model.rowCount()):
-                _cc_model.setData(_cc_model.index(_i, 0), QColor("#10151f"), Qt.ItemDataRole.ForegroundRole)
-            country_combo.currentTextChanged.connect(
-                lambda txt, t=tid: self._set_country_filter(t, txt))
+            _tv_ui.configure_country_filter(self, country_combo, _COUNTRY_PATTERNS)
+            country_combo.currentIndexChanged.connect(
+                lambda index, t=tid, combo=country_combo: self._set_country_filter(t, combo.itemData(index)))
             country_row = QHBoxLayout(); country_row.setContentsMargins(0, 0, 0, 0); country_row.setSpacing(0)
             country_row.addWidget(country_combo); country_row.addStretch(1)
             lay.addWidget(srch)
@@ -32392,7 +32276,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
     def cycle_subtitle(self):
         if not self.media_player.is_playing(): return
         n = self.media_player.video_get_spu_count()
-        if n<=0: QMessageBox.information(self,"Subtitle","No subtitle found."); return
+        if n<=0: _tv_prompts.information(self,"Subtitle","No subtitle found."); return
         cur=self.media_player.video_get_spu(); tracks=self.media_player.video_get_spu_description()
         if not tracks: return
         ids=[t[0] for t in tracks]
@@ -32479,7 +32363,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
                 pass
 
     def begin_recording(self):
-        if not (0<=self.current_index<len(self.current_items)): QMessageBox.warning(self,"Record","Play a channel first."); return
+        if not (0<=self.current_index<len(self.current_items)): _tv_prompts.warning(self,"Record","Play a channel first."); return
         url = self.current_items[self.current_index].get("url",""); ch_name = self.current_items[self.current_index].get("name","recording")
         if not url: return
         os.makedirs(RECORD_DIR, exist_ok=True)
@@ -32510,7 +32394,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             self.record_timer.start(500); self.status_lbl.setText(f"🔴 ضبط: {ch_name}")
             if hasattr(self,"fs_bar"): self.fs_bar.update_rec_badge(True)
             if self.osd_menu.isVisible(): self.osd_menu.osd_rec_badge.show()
-        except Exception as ex: QMessageBox.critical(self,"خطای ضبط",str(ex))
+        except Exception as ex: _tv_prompts.critical(self,"خطای ضبط",str(ex))
 
     def stop_recording(self):
         self.record_timer.stop()
@@ -32544,7 +32428,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
                 self._start_record_conversion(self.record_file, fmt)
             else:
                 self.status_lbl.setText(f"✅ ضبط: {os.path.basename(self.record_file)}")
-                QTimer.singleShot(700, lambda: QMessageBox.information(self,"ضبط تمام شد",f"فایل:\n{self.record_file}\n\nپوشه:\n{RECORD_DIR}"))
+                QTimer.singleShot(700, lambda: _tv_prompts.information(self,"ضبط تمام شد",f"فایل:\n{self.record_file}\n\nپوشه:\n{RECORD_DIR}"))
 
     def _start_record_conversion(self, src_path: str, fmt: str):
         """تبدیل فایل TS ضبط‌شده به mp4/mkv در یک ترد جدا (UI را قفل نمی‌کند)."""
@@ -32566,12 +32450,12 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
 
     def _on_record_converted(self, dst_path: str):
         self.status_lbl.setText(f"✅ تبدیل شد: {os.path.basename(dst_path)}")
-        QTimer.singleShot(700, lambda: QMessageBox.information(
+        QTimer.singleShot(700, lambda: _tv_prompts.information(
             self, "ضبط و تبدیل تمام شد", f"فایل:\n{dst_path}\n\nپوشه:\n{RECORD_DIR}"))
 
     def _on_record_convert_error(self, msg: str):
         self.status_lbl.setText("⚠ تبدیل ناموفق بود — فایل TS اصلی حفظ شد")
-        QTimer.singleShot(700, lambda: QMessageBox.warning(
+        QTimer.singleShot(700, lambda: _tv_prompts.warning(
             self, "خطای تبدیل",
             f"{msg}\n\nفایل TS اصلی همچنان در دسترس است:\n{self.record_file}"))
 
@@ -32649,7 +32533,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         self.render_current_tab()
 
     def delete_channel(self, ch, tid):
-        reply = QMessageBox.question(
+        reply = _tv_prompts.question(
             self, "حذف کانال",
             f"Are you sure you want to delete «{ch.get('name','')}» ?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
@@ -34067,7 +33951,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         if idx >= len(sites):
             return
         name = sites[idx].get("label", "این سایت")
-        reply = QMessageBox.question(
+        reply = _tv_prompts.question(
             self, "حذف سایت",
             f"Are you sure you want to delete «{name}» ?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
@@ -34211,6 +34095,23 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             self.right_stack.setCurrentIndex(
                 min(1, self.right_stack.count()-1))
 
+    def _remember_playback_origin(self):
+        # The catalog remains mounted while playback covers it. Preserve its
+        # scroll offset and focus without rebuilding the list on return.
+        view = self.lists.get(self.get_current_tid())
+        self._playback_origin = None
+        if view is not None and view.isVisible():
+            self._playback_origin = (view, view.verticalScrollBar().value())
+
+    def _restore_playback_origin(self):
+        origin = getattr(self, "_playback_origin", None)
+        self._playback_origin = None
+        if origin is not None:
+            view, offset = origin
+            if view.isVisible():
+                view.setFocus(Qt.FocusReason.OtherFocusReason)
+                view.verticalScrollBar().setValue(offset)
+
     def _on_fs_win_stopped(self):
         """وقتی کاربر Backspace/ESC در پنجره تمام‌صفحه یا نیم‌پنجره می‌زند — برگشت به حالت قبل."""
         self._ts_stop()
@@ -34295,6 +34196,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             self.left_panel.show()
         self.splitter.setSizes([9999, 0] if not self.btn_mode_web.isChecked() else [0, 9999])
         self.raise_(); self.activateWindow()
+        self._restore_playback_origin()
 
         # ── ۶. والپیپر ویدیویی را دوباره نمایش بده (اگر در صفحه اصلی برنامه‌ایم) ──
         try:
@@ -34585,7 +34487,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         import shutil as _shutil
         name    = os.path.basename(path)
         kind_fa = "Folder" if is_folder else "File"
-        reply   = QMessageBox.question(
+        reply   = _tv_prompts.question(
             self, f"حذف {kind_fa}",
             f"Are you sure you want to delete {kind_fa} «{name}» ?\n"
             f"This action cannot be undone.",
@@ -34599,7 +34501,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             else:
                 os.remove(path)
         except Exception as exc:
-            QMessageBox.warning(self, "خطا در حذف",
+            _tv_prompts.warning(self, "خطا در حذف",
                                 f"عملیات حذف ناموفق بود:\n{exc}")
             return
         # حذف آیتم از لیست بدون بارگذاری مجدد
@@ -34835,7 +34737,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             self.config_data.pop("home_video_wallpaper", None)  # با ویدیو همزمان نمی‌شود
             self.save_ui_state()
         else:
-            QMessageBox.warning(self, "Error", "فایل انتخابی قابل بارگذاری نیست.\nلطفاً یک تصویر معتبر انتخاب کنید.")
+            _tv_prompts.warning(self, "Error", "فایل انتخابی قابل بارگذاری نیست.\nلطفاً یک تصویر معتبر انتخاب کنید.")
 
     def choose_home_video_wallpaper(self):
         """باز کردن انتخاب‌گر ویدیو زمینه برای صفحه اصلی."""
@@ -34850,7 +34752,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             self.config_data.pop("home_wallpaper", None)   # با تصویر همزمان نمی‌شود
             self.save_ui_state()
         else:
-            QMessageBox.warning(
+            _tv_prompts.warning(
                 self, "Error",
                 "ویدیو پخش نشد.\n"
                 "مطمئن شوید PyQt6.QtMultimedia نصب است و فایل معتبر است."
@@ -34870,7 +34772,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             self._apply_all_video_filters()
             # راه‌اندازی مجدد تایمر بازخوانی Auto با مقدار جدید
             self._setup_auto_refresh()
-            QMessageBox.information(self,"Settings","تغییرات گرافیک در راه‌اندازی بعدی اعمال می‌شوند. Settings تصویر اِعمال شد.")
+            _tv_prompts.information(self,"Settings","تغییرات گرافیک در راه‌اندازی بعدی اعمال می‌شوند. Settings تصویر اِعمال شد.")
 
     def open_full_settings(self):
         """باز کردن پنجره تنظیمات یکپارچه با ناوبری sidebar."""
@@ -35211,7 +35113,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         pin_hash = pc.get("pin_hash", "")
         if not pin_hash:
             # PIN هنوز تنظیم نشده — راهنمایی
-            QMessageBox.information(self, "Parental Controls",
+            _tv_prompts.information(self, "Parental Controls",
                 "ابتدا باید PIN تنظیم کنید.\nاز Menuی ابزارها → کنترل والدین را باز کنید.")
             return
         # تأیید PIN
@@ -35390,7 +35292,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
         if not self.epg_manager._data:
             epg_url = self.config_data.get("settings",{}).get("epg_url","")
             if not epg_url:
-                QMessageBox.information(self, "EPG",
+                _tv_prompts.information(self, "EPG",
                     "آدرس EPG تنظیم نشده است.\n\n"
                     "در Settings برنامه (⚙) آدرس XMLTV EPG را وارد کنید.")
                 return
@@ -35403,7 +35305,7 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
 
     def configure_epg(self):
         """باز کردن دیالوگ تنظیم URL برای EPG."""
-        url, ok = QInputDialog.getText(self, "تنظیم EPG (XMLTV)",
+        url, ok = StyledTextInputDialog.getText(self, "تنظیم EPG (XMLTV)",
             "آدرس فایل XMLTV (URL یا مسیر محلی):\nمثال: http://example.com/epg.xml.gz",
             text=self.config_data.get("settings",{}).get("epg_url",""))
         if not ok or not url.strip(): return
@@ -35457,32 +35359,18 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
 
     # ── OpenSubtitles API Key ────────────────────────────────────────────────
     def open_os_api_key_dialog(self):
-        from PyQt6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton
-        dlg = QDialog(self)
-        dlg.setWindowTitle("کلید API زیرنویس")
-        dlg.setFixedSize(460, 200)
-        dlg.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Dialog)
-        dlg.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        dlg.setStyleSheet(STYLES)
-        p = QWidget(dlg); p.setGeometry(0, 0, 460, 200)
-        p.setStyleSheet("QWidget{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 rgba(248,251,255,155),stop:1 rgba(225,235,250,108));border:1px solid rgba(66,133,244,50);border-radius:20px;}QLabel{color:#202020;}QCheckBox{color:#202020;}QRadioButton{color:#202020;}")
-        lay = QVBoxLayout(p); lay.setContentsMargins(22, 20, 22, 20); lay.setSpacing(12)
-        h = QHBoxLayout()
-        t = _tv_ui.TVLabel("🔑  کلید API — OpenSubtitles")
-        t.setStyleSheet("font-size:14px;font-weight:bold;color:#4285F4;")
-        cb = _tv_ui.TVPushButton("✕"); cb.setFixedSize(28, 28)
-        cb.setStyleSheet("QPushButton{background:rgba(220,55,55,60);border-radius:14px;}QPushButton:hover{background:rgba(220,55,55,150);}")
-        cb.clicked.connect(dlg.reject)
-        h.addWidget(t); h.addStretch(); h.addWidget(cb); lay.addLayout(h)
-        current_key = self.config_data.get("settings", {}).get("os_api_key", "")
-        inp = QLineEdit(); inp.setPlaceholderText("کلید API را وارد کنید...")
-        inp.setText(current_key); inp.setEchoMode(QLineEdit.EchoMode.Password)
-        lay.addWidget(inp)
-        hint = QLabel("Free key from opensubtitles.com/consumers")
-        hint.setStyleSheet("color:rgba(138,180,248,160);font-size:10px;")
-        lay.addWidget(hint)
-        btn_save = _tv_ui.TVPushButton("💾  Save")
-        btn_save.setStyleSheet("background:rgba(66,133,244,55);font-weight:bold;")
+        title = _tv_ui.lang_text(self, "OpenSubtitles API key", "کلید API اوپن‌ساب‌تایتلز")
+        dlg = _tv_prompts.Prompt(self, title, "key")
+        edit_label = dlg.words("API key", "کلید API")
+        inp = QLineEdit()
+        inp.setPlaceholderText(edit_label)
+        inp.setAccessibleName(edit_label)
+        inp.setEchoMode(QLineEdit.EchoMode.Password)
+        inp.setText(self.config_data.get("settings", {}).get("os_api_key", ""))
+        dlg.body.addWidget(inp)
+        dlg.message(dlg.words("Get your key at opensubtitles.com/consumers",
+                              "کلید خود را از opensubtitles.com/consumers دریافت کنید."))
+
         def _save():
             key = inp.text().strip()
             self.config_data.setdefault("settings", {})["os_api_key"] = key
@@ -35492,7 +35380,8 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             except Exception: pass
             self.toast.show_msg("✅ کلید API Save شد", 2000)
             dlg.accept()
-        btn_save.clicked.connect(_save); lay.addWidget(btn_save)
+        dlg.action(dlg.words("Save", "ذخیره"), "save", _save, primary=True, default=True)
+        inp.setFocus()
         dlg.exec()
 
     # ── Feature 6: دانلود زیرنویس ────────────────────────────────────────────
@@ -36005,39 +35894,44 @@ class ParentalControlDialog(QDialog):
 # ── نمایش چند کانال همزمان (Multi-View) ────────────────────────────────────
 class MultiViewWindow(QWidget):
     """نمایش ۲ تا ۴ کانال به‌صورت همزمان."""
-    _GRID_STYLES = ["2 × 1 (two panels)", "2 × 2 (four panels)"]
-
     def __init__(self, all_data: dict, config_data: dict, parent=None):
-        super().__init__(parent, Qt.WindowType.Window)
-        self.setWindowTitle("Multi-View")
-        self.resize(1280, 720)
-        self.setStyleSheet("background:transparent;")
-        self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.WindowCloseButtonHint)
-        self.all_data = all_data
+        from tv_surfaces import FIELD_QSS, WindowHeaderControls
+
+        super().__init__(parent, Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
         self.config_data = config_data
-        self._cells = []   # list of {"instance", "player", "widget", "label"}
+        self.all_data = all_data
+        self._cells = []
+        self.setProperty("tvSurfaceManaged", True)
+        self.setObjectName("multiView")
+        self.setWindowTitle(_tv_ui.lang_text(self, "Multi-view", "نمای چندشبکه‌ای"))
+        self.setWindowIcon(_tv_ui.brand_icon())
+        self.setStyleSheet("QWidget#multiView{background:#10192b;}")
+        available = self.screen().availableGeometry()
+        self.resize(min(1280, available.width()), min(720, available.height()))
 
-        root = QVBoxLayout(self); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(0)
-
-        # نوار بالا
-        toolbar = QWidget(); toolbar.setFixedHeight(40)
-        toolbar.setStyleSheet("background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 rgba(248,251,255,155),stop:1 rgba(225,235,250,108));border-bottom:1px solid rgba(255,255,255,10);")
-        tb = QHBoxLayout(toolbar); tb.setContentsMargins(10, 4, 10, 4); tb.setSpacing(8)
-        lbl = _tv_ui.TVLabel("📺  Multi-View"); lbl.setStyleSheet("color:#4285F4;font-weight:bold;font-size:13px;")
+        root = QVBoxLayout(self)
+        root.setContentsMargins(10, 9, 10, 11)
+        root.setSpacing(8)
+        toolbar = QFrame()
+        toolbar.setObjectName("multiHeader")
+        toolbar.setStyleSheet("QFrame#multiHeader{background:#1b2a44;border:1px solid #3e5478;border-radius:10px;}")
+        tb = QHBoxLayout(toolbar)
+        tb.setContentsMargins(12, 6, 8, 6)
+        tb.setSpacing(10)
+        badge = QLabel()
+        badge.setPixmap(_tv_ui.icon("multiview", "#b6d1ff").pixmap(25, 25))
+        tb.addWidget(badge)
+        tb.addWidget(_tv_ui.label(self.windowTitle(), 19, "#f0f4ff", 650))
         self.combo_layout = QComboBox()
-        for s in self._GRID_STYLES: self.combo_layout.addItem(s)
+        self.combo_layout.addItems([_tv_ui.lang_text(self, "2 × 1 · Two channels", "۲ × ۱ · دو شبکه"),
+                                    _tv_ui.lang_text(self, "2 × 2 · Four channels", "۲ × ۲ · چهار شبکه")])
+        self.combo_layout.setAccessibleName(_tv_ui.lang_text(self, "Screen layout", "چیدمان صفحه"))
+        self.combo_layout.setStyleSheet(FIELD_QSS)
         self.combo_layout.currentIndexChanged.connect(self._rebuild_grid)
-        self.combo_layout.setStyleSheet(
-            "QComboBox{background:rgba(255,255,255,10);color:#fff;border:1px solid rgba(255,255,255,20);"
-            "border-radius:6px;padding:2px 6px;}")
-        btn_mute_all = _tv_ui.TVPushButton("🔇 Mute All")
-        btn_mute_all.setStyleSheet("QPushButton{background:rgba(255,255,255,8);color:#ccc;border:1px solid rgba(255,255,255,15);border-radius:6px;padding:4px 10px;}QPushButton:hover{background:rgba(66,133,244,30);}")
-        btn_mute_all.clicked.connect(self._mute_all)
-        btn_close = _tv_ui.TVPushButton("✕ Close")
-        btn_close.setStyleSheet("QPushButton{background:rgba(220,55,55,40);color:#ff7070;border:1px solid rgba(220,55,55,80);border-radius:6px;padding:4px 10px;}QPushButton:hover{background:rgba(220,55,55,120);color:#fff;}")
-        btn_close.clicked.connect(self.close)
-        tb.addWidget(lbl); tb.addWidget(self.combo_layout); tb.addStretch()
-        tb.addWidget(btn_mute_all); tb.addWidget(btn_close)
+        tb.addWidget(self.combo_layout)
+        tb.addStretch()
+        tb.addWidget(_tv_ui.button(_tv_ui.lang_text(self, "Mute all", "قطع صدای همه"), self._mute_all, "mute"))
+        tb.addWidget(_tv_ui.chrome_button("close", self.close, _tv_ui.lang_text(self, "Close", "بستن")))
         root.addWidget(toolbar)
 
         self._grid_container = QWidget()
@@ -36045,6 +35939,7 @@ class MultiViewWindow(QWidget):
         root.addWidget(self._grid_container, 1)
 
         self._rebuild_grid(0)
+        self._tv_header_controls = WindowHeaderControls(self, toolbar)
 
     def _rebuild_grid(self, idx):
         # پاک کردن سلول‌های قبلی
@@ -36060,30 +35955,40 @@ class MultiViewWindow(QWidget):
                 if item.widget(): item.widget().deleteLater()
             QWidget().setLayout(old_lay)
 
-        n_cells = 2 if idx == 0 else 4
         grid = QGridLayout(self._grid_container)
-        grid.setContentsMargins(2, 2, 2, 2); grid.setSpacing(3)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setSpacing(8)
 
         positions = [(0,0),(0,1)] if idx == 0 else [(0,0),(0,1),(1,0),(1,1)]
 
         for ci, (row, col) in enumerate(positions):
-            cell_w = QWidget(); cell_w.setStyleSheet("background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 rgba(248,251,255,155),stop:1 rgba(225,235,250,108));border:1px solid rgba(66,133,244,30);border-radius:6px;")
-            cl = QVBoxLayout(cell_w); cl.setContentsMargins(0, 0, 0, 0); cl.setSpacing(0)
-
-            # ویدیو
-            vid_w = QWidget(); vid_w.setStyleSheet("background:transparent;")
+            cell_w = QFrame()
+            cell_w.setObjectName("screenCell")
+            cell_w.setStyleSheet("QFrame#screenCell{background:#080f1c;border:1px solid #344a68;border-radius:10px;}")
+            cl = QVBoxLayout(cell_w)
+            cl.setContentsMargins(1, 1, 1, 1)
+            cl.setSpacing(0)
+            vid_w = QWidget()
+            vid_w.setStyleSheet("background:#080f1c;")
             cl.addWidget(vid_w, 1)
-
-            # نوار پایین سلول
-            bar = QWidget(); bar.setFixedHeight(32)
-            bar.setStyleSheet("background:rgba(30,40,70,120);border-top:1px solid rgba(255,255,255,8);")
-            bl = QHBoxLayout(bar); bl.setContentsMargins(6, 2, 6, 2); bl.setSpacing(6)
-            lbl_name = QLabel(f"Channel {ci+1}"); lbl_name.setStyleSheet("color:rgba(180,200,255,180);font-size:11px;")
-            btn_ch = _tv_ui.TVPushButton("🔄 Select Channel")
-            btn_ch.setStyleSheet("QPushButton{background:rgba(66,133,244,30);color:#8AB4F8;border:1px solid rgba(66,133,244,60);border-radius:5px;font-size:10px;padding:2px 8px;}QPushButton:hover{background:rgba(66,133,244,70);color:#fff;}")
-            btn_vol = _tv_ui.TVPushButton("🔊"); btn_vol.setFixedSize(28, 24)
-            btn_vol.setStyleSheet("QPushButton{background:rgba(255,255,255,10);color:#ccc;border:none;border-radius:5px;font-size:11px;}QPushButton:hover{background:rgba(66,133,244,40);}")
-            bl.addWidget(lbl_name, 1); bl.addWidget(btn_ch); bl.addWidget(btn_vol)
+            bar = QFrame()
+            bar.setObjectName("screenControls")
+            bar.setStyleSheet("QFrame#screenControls{background:#1c2b45;border-bottom-left-radius:9px;border-bottom-right-radius:9px;}")
+            bl = QHBoxLayout(bar)
+            bl.setContentsMargins(10, 4, 6, 4)
+            bl.setSpacing(6)
+            lbl_name = _tv_ui.label(_tv_ui.lang_text(self, f"Channel {ci + 1}", f"شبکه {ci + 1}"), 14)
+            btn_ch = QPushButton(_tv_ui.icon("tv"), _tv_ui.lang_text(self, "Select channel", "انتخاب شبکه"))
+            btn_ch.setStyleSheet(_tv_ui.BTN)
+            btn_ch.setMinimumHeight(34)
+            btn_vol = QPushButton(_tv_ui.icon("volume"), "")
+            btn_vol.setStyleSheet(_tv_ui.BTN + "QPushButton{padding:0;}")
+            btn_vol.setFixedSize(36, 34)
+            btn_vol.setAccessibleName(_tv_ui.lang_text(self, "Mute channel", "قطع صدای شبکه"))
+            btn_vol.setToolTip(btn_vol.accessibleName())
+            bl.addWidget(lbl_name, 1)
+            bl.addWidget(btn_ch)
+            bl.addWidget(btn_vol)
             cl.addWidget(bar)
 
             # VLC instance
@@ -36103,12 +36008,13 @@ class MultiViewWindow(QWidget):
             except Exception:
                 inst = None; mp = None
 
-            cell_info = {"instance": inst, "player": mp, "widget": vid_w, "label": lbl_name, "muted": False}
+            cell_info = {"instance": inst, "player": mp, "widget": vid_w, "label": lbl_name,
+                         "mute_button": btn_vol, "muted": False}
             self._cells.append(cell_info)
-
-            _ci = ci; _cell = cell_info
-            btn_ch.clicked.connect(lambda _, c=_ci, ce=_cell: self._pick_channel(c, ce))
-            btn_vol.clicked.connect(lambda _, ce=_cell, b=btn_vol: self._toggle_cell_mute(ce, b))
+            btn_ch.clicked.connect(lambda checked=False, i=ci, c=cell_info: self._pick_channel(i, c))
+            btn_vol.clicked.connect(lambda checked=False, c=cell_info: self._set_cell_mute(c, not c["muted"]))
+            btn_ch.setEnabled(mp is not None)
+            btn_vol.setEnabled(mp is not None)
 
             grid.addWidget(cell_w, row, col)
 
@@ -36118,37 +36024,41 @@ class MultiViewWindow(QWidget):
         for tid in ("live", "vod"):
             items.extend(self.all_data.get(tid, []))
         if not items: return
-        dlg = QDialog(self); dlg.setWindowTitle("Select Channel")
-        dlg.setFixedSize(400, 500)
-        dlg.setStyleSheet("QDialog{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 rgba(248,251,255,155),stop:1 rgba(225,235,250,108));} QListWidget{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 rgba(248,251,255,155),stop:1 rgba(225,235,250,108));color:#202020;border:none;} QListWidget::item{padding:8px;} QListWidget::item:selected{background:rgba(66,133,244,80);color:#fff;} QLineEdit{background:rgba(255,255,255,60);color:#202020;border:1px solid rgba(0,0,0,30);border-radius:6px;padding:6px;}")
-        dl = QVBoxLayout(dlg)
-        srch = QLineEdit(); srch.setPlaceholderText("🔍 جستجو..."); dl.addWidget(srch)
-        lw = QListWidget(); dl.addWidget(lw, 1)
-        def _fill(txt=""):
+        from tv_surfaces import LIST_QSS
+
+        title = _tv_ui.lang_text(self, "Select channel", "انتخاب شبکه")
+        dlg = _tv_prompts.Prompt(self, title, "tv")
+        dlg.resize(dlg.width(), min(520, dlg.maximumHeight()))
+        srch = QLineEdit()
+        srch.setPlaceholderText(dlg.words("Find a channel", "جستجوی شبکه"))
+        srch.setAccessibleName(srch.placeholderText())
+        dlg.body.addWidget(srch)
+        lw = QListWidget()
+        lw.setAccessibleName(title)
+        lw.setStyleSheet(LIST_QSS)
+        dlg.body.addWidget(lw, 1)
+        dlg.action(dlg.words("Cancel", "لغو"), "back", dlg.reject)
+        watch = dlg.action(dlg.words("Watch channel", "تماشای شبکه"), "play", dlg.accept,
+                           primary=True, default=True)
+        lw.currentItemChanged.connect(lambda current, previous: watch.setEnabled(current is not None))
+
+        def _fill(query=""):
             lw.clear()
+            term = query.casefold().strip()
             for ch in items:
-                if txt.lower() in ch.get("name","").lower():
-                    it = QListWidgetItem(f"  {ch.get('name','?')}"); it.setData(Qt.ItemDataRole.UserRole, ch); lw.addItem(it)
-        _fill(); srch.textChanged.connect(_fill)
-        btn_bar = QHBoxLayout()
-        btn_ok2 = _tv_ui.TVPushButton("▶ Play")
-        btn_ok2.setStyleSheet("background:rgba(66,133,244,50);color:#fff;border:1px solid rgba(66,133,244,80);border-radius:6px;padding:5px 16px;")
-        btn_ok2.clicked.connect(dlg.accept)
-        btn_cancel2 = _tv_ui.TVPushButton("Cancel"); btn_cancel2.clicked.connect(dlg.reject)
-        btn_cancel2.setStyleSheet("background:rgba(255,255,255,8);color:#aaa;border:1px solid rgba(255,255,255,15);border-radius:6px;padding:5px 12px;")
-        btn_bar.addWidget(btn_cancel2); btn_bar.addStretch(); btn_bar.addWidget(btn_ok2)
-        dl.addLayout(btn_bar)
-        # دکمه‌های پایین دیالوگ
-        btn_bar = QHBoxLayout()
-        btn_ok_ch = _tv_ui.TVPushButton("▶ Play Channel")
-        btn_ok_ch.setStyleSheet("background:rgba(66,133,244,50);color:#fff;border:1px solid rgba(66,133,244,80);border-radius:6px;padding:5px 16px;")
-        btn_ok_ch.clicked.connect(dlg.accept)
-        btn_cnl_ch = _tv_ui.TVPushButton("Cancel")
-        btn_cnl_ch.setStyleSheet("background:rgba(255,255,255,8);color:#aaa;border:1px solid rgba(255,255,255,15);border-radius:6px;padding:5px 12px;")
-        btn_cnl_ch.clicked.connect(dlg.reject)
-        btn_bar.addWidget(btn_cnl_ch); btn_bar.addStretch(); btn_bar.addWidget(btn_ok_ch)
-        dl.addLayout(btn_bar)
-        lw.itemDoubleClicked.connect(lambda it: dlg.accept())
+                name = str(ch.get("name") or "?")
+                if term in name.casefold():
+                    item = QListWidgetItem(_tv_ui.icon("tv"), name)
+                    item.setData(Qt.ItemDataRole.UserRole, ch)
+                    lw.addItem(item)
+            if lw.count():
+                lw.setCurrentRow(0)
+            watch.setEnabled(lw.currentItem() is not None)
+
+        _fill()
+        srch.textChanged.connect(_fill)
+        lw.itemDoubleClicked.connect(lambda item: dlg.accept())
+        srch.setFocus()
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return   # کاربر لغو کرد — هیچ‌کاری انجام نشود
         sel_item = lw.currentItem()
@@ -36162,17 +36072,21 @@ class MultiViewWindow(QWidget):
             cell["label"].setText(ch.get("name","")[:30])
         except Exception: pass
 
-    def _toggle_cell_mute(self, cell: dict, btn: QPushButton):
-        if not cell["player"]: return
-        cell["muted"] = not cell["muted"]
-        cell["player"].audio_set_mute(cell["muted"])
-        btn.setText("🔇" if cell["muted"] else "🔊")
+    def _set_cell_mute(self, cell, muted):
+        if cell["player"] is None:
+            return
+        cell["player"].audio_set_mute(muted)
+        cell["muted"] = muted
+        button = cell["mute_button"]
+        button.setIcon(_tv_ui.icon("mute" if muted else "volume"))
+        label = (_tv_ui.lang_text(self, "Unmute channel", "وصل صدای شبکه") if muted else
+                 _tv_ui.lang_text(self, "Mute channel", "قطع صدای شبکه"))
+        button.setAccessibleName(label)
+        button.setToolTip(label)
 
     def _mute_all(self):
         for cell in self._cells:
-            if cell["player"]:
-                cell["player"].audio_set_mute(True)
-                cell["muted"] = True
+            self._set_cell_mute(cell, True)
 
     def closeEvent(self, e):
         for cell in self._cells:

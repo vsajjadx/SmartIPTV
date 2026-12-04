@@ -1,8 +1,9 @@
-# SmartIPTV 1.3.0 — TV Glass
+# SmartIPTV 1.4.0 — TV Glass
 
-A Windows IPTV and media player built with Python, PyQt6 and VLC. Version 1.3.0
-extends the TV interface across the application, fixes channel-grid repainting,
-introduces a compact playback dock, and replaces the live pause/rewind engine.
+A Windows IPTV and media player built with Python, PyQt6 and VLC. Version 1.4.0
+brings mouse navigation and live playback tools directly onto the video screen.
+The home screen features an available channel and its current programme, and
+dialogs and settings use original TV controls throughout.
 Existing playlist, account and configuration formats are retained.
 
 ![SmartIPTV TV home](docs/images/home.png)
@@ -16,9 +17,16 @@ Existing playlist, account and configuration formats are retained.
 - **Stable channel grids:** an obsolete asynchronous render can no longer
   expose a replacement grid halfway through loading. Repeated sizing preserves
   selection, focus and scroll position without rewriting every item.
-- **A smaller playback dock:** channel transport, play/pause, seeking, volume
-  and LIVE remain close at hand. Additional playback, subtitle, picture and
-  information controls are grouped in a keyboard-accessible tools popup.
+- **Return to channels with the mouse.** A persistent Back button in fullscreen,
+  windowed playback and the mini-player returns to the selected tile, with its
+  category, scroll position and keyboard focus restored.
+- **Live controls in the dock.** Both playback docks show a frame-delivery
+  chart, live captions and timeshift. The chart uses reported playback counters
+  and shows an unavailable state when VLC supplies no samples. LIVE returns
+  to the edge of the buffer. Advanced tools remain in the tools menu.
+- **Original TV artwork.** The application, tray and window controls share a
+  new brand mark. Popups, input controls, notifications and the subtitle
+  colour picker use TV-specific frames, symbols and focus states.
 - **Rebuilt live pause and rewind:** one FFmpeg provider input feeds local
   playback and buffering. Retention uses recorded media timestamps, with a
   default 30-minute / 2 GiB window and visible fallback to direct playback on
@@ -84,16 +92,15 @@ bindings, catalog cancellation, playback-state transitions and timeshift media
 behavior. UI captures use isolated fixture data; they do not use saved accounts
 or contact external services.
 
-Windows and Linux each passed **85 tests and 28 subtests** on the merged
-release source. Both runners captured all 35 dialog profiles and 15 settings
-pages without callback errors. [CI results](https://github.com/vsajjadx/SmartIPTV/actions/runs/47258799223)
+On Windows, the native mouse regression renders a generated video through VLC and
+checks which window actually receives pointer input above the video. To run it
+on an interactive desktop, set `QT_QPA_PLATFORM=windows` and run
+`python -m pytest -q tests/test_playback_back.py` with FFmpeg on PATH.
+[Build and validation details](BUILD.md)
 
-The [Windows x64 update](https://github.com/vsajjadx/SmartIPTV/releases/tag/v1.3.0)
-was installed over the supported 1.2.0 executable and runtime.
-The packaged executable started in the notification area and exited cleanly. Tests of its
-embedded timeshift code with native VLC and FFmpeg covered pause, rewind,
-forward, return to LIVE and cleanup with H.264 and MPEG-2 fixtures.
-[Build and validation details](BUILD.md#ci-and-release-status)
+The [1.4.0 Windows x64 update](https://github.com/vsajjadx/SmartIPTV/releases/tag/v1.4.0)
+targets the matching 1.3.0 installation. It verifies the original runtime and
+backs up replaced files. Playlists, accounts and preferences stay in place.
 
 ## Licensing
 

@@ -5,6 +5,7 @@ This layer owns the presentation of those controls. Never replace a media
 surface or a user's channel logo, nor change an item's underlying text/data.
 """
 from dataclasses import dataclass
+import tv_controls
 import re
 import logging
 import weakref
@@ -19,7 +20,7 @@ from PyQt6.QtWidgets import (
     QAbstractItemView, QStyledItemDelegate, QStyle, QStyleFactory, QProxyStyle,
     QStyleOption, QStyleOptionViewItem, QStyleOptionButton, QStyleOptionToolButton, QStylePainter, QScrollArea, QSplitter, QTabWidget, QGroupBox,
     QProgressBar, QSlider, QMenu, QMessageBox, QFileDialog, QInputDialog,
-    QDialogButtonBox, QSizePolicy
+    QDialogButtonBox, QSizePolicy, QSizeGrip
 )
 
 @dataclass(frozen=True)
@@ -74,7 +75,9 @@ PROFILES = {
 
 # Native Qt symbols and application icons use one line-weight and color system.
 NATIVE_ICONS = {
- "SP_TitleBarMinButton":"minimize","SP_TitleBarMaxButton":"maximize",
+ "SP_TitleBarMenuButton":"tv","SP_DialogSaveAllButton":"save_all",
+ "SP_ToolBarHorizontalExtensionButton":"chevron_double","SP_ToolBarVerticalExtensionButton":"more_vertical",
+ "SP_TabCloseButton":"close","SP_TitleBarMinButton":"minimize","SP_TitleBarMaxButton":"maximize",
  "SP_TitleBarCloseButton":"close","SP_TitleBarNormalButton":"restore",
  "SP_TitleBarShadeButton":"up","SP_TitleBarUnshadeButton":"down",
  "SP_TitleBarContextHelpButton":"help","SP_DockWidgetCloseButton":"close",
@@ -109,6 +112,9 @@ NATIVE_ICONS = {
  "SP_VistaShield":"shield","SP_CommandLink":"right",
 }
 EXTRA_ICONS = {
+ "save_all": '<path d="M3 4h12l3 3v12H3zm16 5h2v13H7v-2M6 4v6h8V4M6 19v-6h8v6"/>',
+ "more_vertical": '<circle cx="12" cy="4" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="20" r="1.5"/>',
+ "minus": '<path d="M5 12h14"/>',
  "error": '<circle cx="12" cy="12" r="9"/><path d="m8 8 8 8m0-8-8 8"/>',
  "desktop": '<rect x="3" y="3" width="18" height="14" rx="2"/><path d="M12 17v4M7 21h10"/>',
  "drive": '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 14h18m-5 2.5h2"/>',
@@ -141,11 +147,11 @@ EXTRA_ICONS = {
 SURFACE_QSS = """
 QDialog[tvSurfaceV3="true"] {background:#0e172c;color:#f1f3ff;border:1px solid #495d86;border-radius:20px;}
 QWidget#tvDialogBody {background:transparent;border:none;}
-QFrame#tvDialogHeader {background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #202b52,stop:.7 #262040,stop:1 #1c2440);
+QFrame#tvDialogHeader {background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #253a60,stop:.7 #202a49,stop:1 #191f38);
   border:1px solid #4d5e8b;border-radius:15px;}
-QFrame#tvCard,QWidget#tvFormPanel {background:#18233b;border:1px solid #35496d;border-radius:14px;}
+QFrame#tvCard,QWidget#tvFormPanel {background:#17283e;border:1px solid #2e445f;border-radius:14px;}
 QFrame#tvListRail {background:#121c32;border:1px solid #35496c;border-radius:14px;}
-QFrame#tvActionBar {background:#16213a;border:1px solid #35496b;border-radius:13px;}
+QFrame#tvActionBar {background:#162339;border:0;border-top:1px solid #385071;border-radius:9px;}
 QLabel {background:transparent;border:none;color:#edf2ff;}
 QGroupBox {background:#17223c;color:#d9e4ff;font-size:15px;font-weight:600;border:1px solid #3c5077;border-radius:14px;margin-top:16px;padding:15px 11px 11px;}
 QGroupBox::title {subcontrol-origin:margin;left:15px;padding:0 7px;}
@@ -216,8 +222,13 @@ QMenu::item{padding:9px 22px 9px 10px;border-radius:8px;margin:2px;}
 QMenu::item:selected{background:#3d548c;color:#fff;}QMenu::separator{height:1px;background:#3c5075;margin:5px 8px;}
 QMenu::item:disabled{color:#8896b3;}
 """
+FIELD_QSS += tv_controls.FIELD_ART
+CHECK_QSS += tv_controls.CHOICE_ART
+LIST_QSS += tv_controls.VIEW_ART
+MENU_QSS += tv_controls.MENU_ART
+
 NO_TOUCH = {"SubtitleOverlay","VideoWidget","_VideoWallpaperWindow","_FullscreenVideoWindow",
-            "QWebEngineView","QWebEnginePage","QColorDialog"}
+            "QWebEngineView","QWebEnginePage"}
 CHROME_TYPES = {"TVOSDMenu","FullscreenInfoBar","_FloatingControlBar","_MiniControlBar","_MiniOSDBar",
  "_QuickSearchBar","_WinControlPill","_SignalInfoOverlay","ChannelInfoOverlay","ChannelPreviewCard",
  "BrowserTab","BrowserPanel","PiPSingleWindow","MultiViewWindow","MiniPlayerWindow","CloudBackupPanel",
@@ -235,9 +246,10 @@ def _fa(root):
     p=root
     for _ in range(8):
         if p is None:break
-        cfg=getattr(p,"config_data",None)
-        if isinstance(cfg,dict):
-            return str(cfg.get("settings",{}).get("app_language","en")).lower().split("-")[0] in ("fa","persian")
+        for owner in (p, getattr(p, "_player_ref", None)):
+            cfg=getattr(owner,"config_data",None)
+            if isinstance(cfg,dict):
+                return str(cfg.get("settings",{}).get("app_language","en")).lower().split("-")[0] in ("fa","persian")
         p=p.parentWidget() if isinstance(p,QWidget) else None
     return QApplication.instance().layoutDirection()==Qt.LayoutDirection.RightToLeft
 
@@ -270,8 +282,9 @@ class SurfaceBackdrop(QWidget):
     def paintEvent(self,event):
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing)
         gradient=QLinearGradient(0,0,self.width(),self.height())
-        gradient.setColorAt(0,QColor("#121d35"))
-        gradient.setColorAt(1,QColor("#17192e"))
+        gradient.setColorAt(0,QColor("#112039"))
+        gradient.setColorAt(.55,QColor("#10192e"))
+        gradient.setColorAt(1,QColor("#1b1933"))
         p.setBrush(gradient);p.setPen(QPen(QColor("#495d86"),1))
         p.drawRoundedRect(QRectF(self.rect()).adjusted(.5,.5,-.5,-.5),20,20)
         p.end()
@@ -851,7 +864,57 @@ def _settings_general_geometry(ns,root):
             # This caption contains a literal ampersand, not a mnemonic.
             button.setText(display.replace("&","&&"))
 
+class WindowHeaderControls(QObject):
+    """Use the system move operation and an accessible grip on frameless windows."""
+
+    def __init__(self, root, header=None):
+        super().__init__(root)
+        self.root = root
+        self.header = header
+        self.grip = QSizeGrip(root)
+        self.grip.setAccessibleName(_says(root, "Resize window", "تغییر اندازه پنجره"))
+        self.grip.setFixedSize(16, 16)
+        self.grip.setToolTip(self.grip.accessibleName())
+        # QWidget children propagate unused mouse events. Interactive header
+        # controls keep their own click/focus handling.
+        root.installEventFilter(self)
+        if header is not None:
+            header.installEventFilter(self)
+        self.position_grip()
+
+    def position_grip(self):
+        root = self.root
+        rtl = root.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        self.grip.move(1 if rtl else root.width() - self.grip.width() - 1,
+                       root.height() - self.grip.height() - 1)
+        self.grip.setVisible(not (root.isMaximized() or root.isFullScreen()))
+        self.grip.raise_()
+
+    def eventFilter(self, obj, event):
+        kind = event.type()
+        if obj is self.root and kind in (QEvent.Type.Resize, QEvent.Type.WindowStateChange,
+                                        QEvent.Type.LayoutDirectionChange):
+            self.position_grip()
+        elif kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick):
+            if event.button() != Qt.MouseButton.LeftButton:
+                return False
+            if self.header is not None:
+                if obj is not self.header:
+                    return False
+            elif event.position().y() > 65:
+                return False
+            if kind == QEvent.Type.MouseButtonDblClick:
+                self.root.showNormal() if self.root.isMaximized() else self.root.showMaximized()
+                return True
+            handle = self.root.windowHandle()
+            if handle:
+                return handle.startSystemMove()
+        return False
+
+
 def _existing_dialog_layout(ns,root):
+    if type(root).__name__=="GuideDialog":
+        root._tv_header_controls = WindowHeaderControls(root)
     if type(root).__name__=="ProxySettingsDialog":
         panel=root.findChild(QWidget,"proxy_bg")
         if panel is not None:
@@ -919,17 +982,6 @@ def _style_special(ns,root):
                     _polish_button(ns,w,compact=True)
             edit=getattr(root,"url_bar",None)
             if edit is not None:_field_style(edit)
-    elif name=="MultiViewWindow":
-        lay=root.layout()
-        if lay:
-            lay.setSpacing(9);lay.setContentsMargins(10,9,10,10)
-            toolbar=lay.itemAt(0).widget() if lay.count() else None
-            if toolbar is not None:
-                toolbar.setMinimumHeight(48)
-                toolbar.setStyleSheet("QWidget{background:#1b2944;border-radius:10px;}QLabel{color:#f0f4ff;background:transparent;}")
-            grid=getattr(root,"_grid_container",None)
-            if grid is not None and grid.layout():grid.layout().setSpacing(8)
-        root.setWindowIcon(ns["brand_icon"]())
     elif name=="PiPSingleWindow":
         header=getattr(root,"_hdr",None)
         if header is not None:
@@ -985,25 +1037,36 @@ def install(ns):
         def __init__(self):
             super().__init__(QStyleFactory.create("Fusion"))
         def standardIcon(self,standardIcon,option=None,widget=None):
-            k=NATIVE_ICONS.get(getattr(standardIcon,"name",""))
-            if k:
-                tint="#ffbf80" if k=="warning" else "#ff8ba6" if k=="error" else "#c4d6ff"
-                return ns["icon"](k,tint)
-            return super().standardIcon(standardIcon,option,widget)
+            name = standardIcon.name
+            if name == "SP_CustomBase":
+                return QIcon()
+            key = NATIVE_ICONS.get(name, "file")
+            direction = option.direction if option is not None else QApplication.layoutDirection()
+            if direction == Qt.LayoutDirection.RightToLeft:
+                if name in ("SP_ArrowBack", "SP_FileDialogBack"):
+                    key = "right"
+                elif name == "SP_ArrowForward":
+                    key = "left"
+            tint = {"warning":"#ffbf80", "error":"#ff8ba6"}.get(key, "#c4d6ff")
+            return ns["icon"](key, tint)
         def standardPixmap(self,standardPixmap,option=None,widget=None):
-            k=NATIVE_ICONS.get(getattr(standardPixmap,"name",""))
-            if k:return self.standardIcon(standardPixmap,option,widget).pixmap(24,24)
-            return super().standardPixmap(standardPixmap,option,widget)
+            return self.standardIcon(standardPixmap, option, widget).pixmap(24, 24)
+
+        def styleHint(self, hint, option=None, widget=None, returnData=None):
+            if hint == QStyle.StyleHint.SH_ComboBox_Popup:
+                return 0
+            return super().styleHint(hint, option, widget, returnData)
+
+        def drawControl(self, element, option, painter, widget=None):
+            if element == QStyle.ControlElement.CE_ShapedFrame and isinstance(widget, QFrame):
+                if widget.frameShape() == QFrame.Shape.NoFrame:
+                    return
+                tv_controls.paint_primitive(QStyle.PrimitiveElement.PE_Frame, option, painter, widget, ns["icon"])
+                return
+            super().drawControl(element, option, painter, widget)
+
         def drawPrimitive(self,element,opt,painter,widget=None):
-            arrows={"PE_IndicatorArrowUp":"up","PE_IndicatorArrowDown":"down",
-                    "PE_IndicatorArrowLeft":"left","PE_IndicatorArrowRight":"right",
-                    "PE_IndicatorSpinUp":"up","PE_IndicatorSpinDown":"down"}
-            arrow=arrows.get(getattr(element,"name",""))
-            if arrow:
-                tint="#c7d9ff" if opt.state & QStyle.StateFlag.State_Enabled else "#72809e"
-                size=max(8,min(16,opt.rect.width()-2,opt.rect.height()-2))
-                center=opt.rect.center()
-                ns["icon"](arrow,tint,32).paint(painter,QRect(center.x()-size//2,center.y()-size//2,size,size))
+            if tv_controls.paint_primitive(element, opt, painter, widget, ns["icon"]):
                 return
             names=("PE_IndicatorCheckBox","PE_IndicatorRadioButton","PE_IndicatorItemViewItemCheck")
             if getattr(element,"name","") in names:
@@ -1046,8 +1109,11 @@ def install(ns):
                     logging.getLogger(__name__).exception("TV surface redesign failed for %s",type(obj).__name__)
             QTimer.singleShot(0,run)
         def eventFilter(self,obj,event):
+            if event.type()!=QEvent.Type.Show or not isinstance(obj,QWidget):
+                return False
+            if obj.property("tvSurfaceManaged"):
+                return False
             result=super().eventFilter(obj,event)
-            if event.type()!=QEvent.Type.Show or not isinstance(obj,QWidget):return result
             name=type(obj).__name__
             if name in PROFILES and not obj.property("tvV3Ready"):
                 self._schedule(obj,lambda w:redesign_dialog(ns,w,PROFILES[type(w).__name__]))
@@ -1057,7 +1123,8 @@ def install(ns):
                 obj.setStyleSheet(SURFACE_QSS+FIELD_QSS+CONTROL_QSS+LIST_QSS)
                 if isinstance(obj,QDialog):obj.setWindowIcon(ns["brand_icon"]())
             elif isinstance(obj,QMenu):
-                obj.setStyleSheet(MENU_QSS)
+                if obj.styleSheet()!=MENU_QSS:
+                    obj.setStyleSheet(MENU_QSS)
                 for a in obj.actions():
                     if not a.isSeparator() and a.icon().isNull():
                         k,_=_semantic_icon(ns,a.text(),a.toolTip())
@@ -1065,7 +1132,11 @@ def install(ns):
             return result
     def setup_application(app):
         if not getattr(app,"_tv_style_v3",None):
-            app._tv_style_v3=TVStyle();app.setStyle(app._tv_style_v3)
+            tv_controls.register_assets()
+            app._tv_style_v3=TVStyle()
+            app.setStyle(app._tv_style_v3)
+            app.setStyleSheet(app.styleSheet() + tv_controls.BASE_CHROME + tv_controls.FIELD_ART
+                              + tv_controls.CHOICE_ART + tv_controls.VIEW_ART + MENU_QSS + SLIDER_QSS)
         setup(app)
         app.setWindowIcon(ns["brand_icon"]())
     ns["LegacySkin"]=SurfaceSkin
