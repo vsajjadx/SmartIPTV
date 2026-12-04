@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections import deque
 import time
+import math
 
 from tv_controls import FIELD_ART, MENU_ART
 
@@ -114,6 +115,10 @@ class SignalHistory(QObject):
     def __init__(self, parent):
         super().__init__(parent)
         self.samples = deque(maxlen=24)
+        self.rate_samples = deque(maxlen=120)
+        self.rate_source = None
+        self.rate_previous = None
+        self.rate_kind = 'receive'
         self.source = None
         self.previous = None
         self.quality = None
@@ -126,20 +131,45 @@ class SignalHistory(QObject):
         self.source = self.previous = self.last_sample = None
         self.quality = self.kbps = None
         self.samples.clear()
+        self.rate_samples.clear()
+        self.rate_source = self.rate_previous = None
         self.changed.emit()
 
-    def observe(self, source, stats, now):
+    def _observe_rate(self, source, received, now, kind):
+        if source != self.rate_source:
+            self.rate_source=source
+            self.rate_previous=None
+            self.rate_samples.clear()
+            self.kbps=None
+        self.rate_kind=kind
+        if self.rate_samples and 0<=now-self.rate_samples[-1][0]<.75:
+            return
+        self.kbps=None
+        if received is not None:
+            if self.rate_previous is not None:
+                last, previous=self.rate_previous
+                if now>last and received>=previous:
+                    self.kbps=(received-previous)*8/(now-last)/1000
+                elif received<previous:
+                    self.rate_samples.clear()
+            self.rate_previous=(now,received)
+        else:
+            self.rate_previous=None
+        self.rate_samples.append((now,self.kbps))
+        while self.rate_samples and self.rate_samples[0][0]<now-60:
+            self.rate_samples.popleft()
+
+    def observe(self, source, stats, now, traffic=None):
         if source != self.source:
             self.previous = None
             self.samples.clear()
             self.source = source
             self.last_sample = None
-        # The full dock and mini-dock can fire at nearly the same instant.
-        # Do not consume a counter delta or replace a valid value with a gap.
         if self.last_sample is not None and 0 <= now - self.last_sample < .75:
             return False
         self.last_sample = now
-        self.kbps = self.quality = None
+        self.quality = None
+        received=None
         if stats is None:
             self.previous = None
         else:
@@ -148,19 +178,28 @@ class SignalHistory(QObject):
             received = max(stats.read_bytes, stats.demux_read_bytes)
             if self.previous is not None:
                 last_time, last_displayed, last_lost, last_bytes = self.previous
-                delivered, dropped = displayed - last_displayed, lost - last_lost
+                delivered, dropped = displayed-last_displayed, lost-last_lost
                 if delivered < 0 or dropped < 0 or received < last_bytes:
-                    # Native counters restart on media switches, seeks and wraparound.
                     self.samples.clear()
-                elif now > last_time:
-                    self.kbps = (received - last_bytes) * 8 / (now - last_time) / 1000
-                    if delivered + dropped:
-                        self.quality = 100 * delivered / (delivered + dropped)
-            self.previous = (now, displayed, lost, received)
+                elif now > last_time and delivered+dropped:
+                    self.quality=100*delivered/(delivered+dropped)
+            self.previous=(now,displayed,lost,received)
+        if traffic is None:
+            kind="receive" if str(source[1]).lower().startswith(("http:","https:","rtsp:","rtmp:","udp:","rtp:")) else "media"
+            traffic=(source,received,kind)
+        self._observe_rate(traffic[0],traffic[1],now,traffic[2])
         self.samples.append(self.quality)
         self.changed.emit()
         return True
 
+def observe_dock_signal(c,source,stats,now):
+    ref=getattr(c._fs,"_player_ref",None)
+    rec=getattr(ref,"ts_recorder",None)
+    traffic=None
+    if rec is not None and getattr(ref,"_ts_playback_url",""):
+        capture=rec.traffic_snapshot()
+        traffic=(("capture",capture[0]),capture[1],"capture") if capture else (("capture",source[0]),None,"capture")
+    return c._tv_signal.history.observe(source,stats,now,traffic)
 
 def sample_playback_signal(c, vlc_module, force=False):
     """Both transport timers sample the active VLC media independently of visibility."""
@@ -197,7 +236,7 @@ def sample_playback_signal(c, vlc_module, force=False):
                 stats = counters
     except (AttributeError, OSError, RuntimeError, TypeError):
         pass
-    history.observe((channel, mrl), stats, now)
+    observe_dock_signal(c,(channel,mrl),stats,now)
 
 
 def suppress_hover_tooltip(obj):
@@ -261,71 +300,77 @@ class SignalChart(QWidget):
         self.setToolTip(details)
         self.update()
 
-    def paintEvent(self, event):
-        p = QPainter(self)
+    def paintEvent(self,event):
+        p=QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = QRectF(self.rect()).adjusted(.5,.5,-.5,-.5)
-        p.setBrush(QColor("#122139"))
-        p.setPen(QColor("#415d80"))
-        p.drawRoundedRect(r,8,8)
-        # Separate the value column from the graph; no text can overlap the trace.
+        r=QRectF(self.rect()).adjusted(.5,.5,-.5,-.5)
+        p.setBrush(QColor("#122139"));p.setPen(QColor("#415d80"));p.drawRoundedRect(r,8,8)
         w,h=self.width(),self.height()
-        wide=w>=138 and h>=28
-        font=self.font()
-        font.setPixelSize(11)
-        p.setFont(font)
-        fm=p.fontMetrics()
+        font=self.font();font.setPixelSize(10);p.setFont(font)
         rate=self.history.kbps
         header=(f"{rate/1000:.2f} Mb/s" if rate is not None and rate>=1000
-                else f"{rate:.0f} kb/s" if rate is not None else self.caption)
-        column=max(fm.horizontalAdvance("100%")+10, fm.horizontalAdvance(header)+10 if wide else 39)
-        plot=QRectF(8,5,max(8,w-column-15),max(6,h-10))
-        if wide:
-            p.setPen(QColor("#a1b7d4"))
-            p.drawText(QRectF(w-column,1,column-5,13),Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter,header)
-        font.setPixelSize(13 if wide else 12)
-        font.setBold(True)
-        p.setFont(font)
-        q=self.history.quality
-        color=QColor("#76dfc6" if q is None or q>=95 else "#ffd080" if q>=75 else "#ff879c")
-        p.setPen(color if q is not None else QColor("#96a9c5"))
-        text_y=13 if wide else 0
-        p.drawText(QRectF(w-column,text_y,column-5,h-text_y),
-                   Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter,self.value)
-        p.save()
-        p.setClipRect(plot.adjusted(-2,-2,2,2))
-        p.setPen(QPen(QColor("#304661"),.8,Qt.PenStyle.DotLine))
+                else f"{rate:.0f} kb/s" if rate is not None else "— Mb/s")
+        kind={"capture":"TS","receive":"RX","media":"MEDIA"}.get(self.history.rate_kind,"RX")
+        top=kind+" · "+self.value
+        font.setPixelSize(11);font.setBold(True);p.setFont(font)
+        rate_width=p.fontMetrics().horizontalAdvance(header)
+        font.setPixelSize(10);font.setBold(False);p.setFont(font)
+        width=max(49,rate_width+10,p.fontMetrics().horizontalAdvance(top)+10)
+        plot=QRectF(6,5,max(8,w-width-12),max(6,h-10))
+        p.setPen(QColor("#9eb6d1"))
+        p.drawText(QRectF(w-width,1,width-5,12),Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter,top)
+        font.setPixelSize(11);font.setBold(True);p.setFont(font)
+        p.setPen(QColor("#8ee9dc"))
+        p.drawText(QRectF(w-width,12,width-4,h-12),Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter,header)
+        samples=list(self.history.rate_samples)
+        peak=max((v for _,v in samples if v is not None),default=0.)
+        # Rounded dynamic scale; a steady stream still produces a filled area.
+        exp=10**math.floor(math.log10(max(1000.,peak)))
+        ceiling=next(x*exp for x in (1,2,5,10) if x*exp>=max(1000.,peak))
+        p.save();p.setClipRect(plot.adjusted(-1,-1,1,1))
+        p.setPen(QPen(QColor("#354b66"),.7,Qt.PenStyle.DotLine))
         for fraction in (0.,.5,1.):
             y=plot.top()+plot.height()*fraction
             p.drawLine(QPointF(plot.left(),y),QPointF(plot.right(),y))
-        samples=self.history.samples
-        path=QPainterPath()
-        points=[]
-        last=None
-        # Stretch the real samples over the available chart during warm-up;
-        # after 24 observations this becomes a fixed rolling window.
-        step=plot.width()/max(1,len(samples)-1)
-        for i,value in enumerate(samples):
-            if value is None:
-                last=None
-                continue
-            x=plot.right()-(len(samples)-i-1)*step
-            y=plot.bottom()-plot.height()*max(0.,min(100.,value))/100.
-            pt=QPointF(x,y)
-            if last is None:path.moveTo(pt)
-            else:path.lineTo(pt)
-            points.append(pt)
-            last=pt
-        p.setPen(QPen(color,1.8,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap,Qt.PenJoinStyle.RoundJoin))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawPath(path)
-        # Visible singleton and latest sample, even at narrow widths.
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(color)
-        for pt in points:
-            p.drawEllipse(pt,1.2,1.2)
-        p.restore()
-        p.end()
+        if samples:
+            end=samples[-1][0]
+            span=max(8.,min(60.,end-samples[0][0]))
+            # New measurements occupy the true elapsed duration, and stale
+            # measurements leave the 60-second rolling history. No synthetic noise.
+            groups=[];group=[]
+            for stamp,value in samples:
+                if value is None:
+                    if group:groups.append(group);group=[]
+                    continue
+                x=plot.right()-(end-stamp)*plot.width()/span
+                y=plot.bottom()-plot.height()*max(0.,min(1.,value/ceiling))
+                group.append(QPointF(x,y))
+            if group:groups.append(group)
+            grad=QLinearGradient(0,plot.top(),0,plot.bottom())
+            grad.setColorAt(0,QColor(70,206,191,235));grad.setColorAt(1,QColor(49,159,166,135))
+            for points in groups:
+                if len(points)>1:
+                    area=QPainterPath(points[0])
+                    for point in points[1:]:area.lineTo(point)
+                    area.lineTo(points[-1].x(),plot.bottom());area.lineTo(points[0].x(),plot.bottom());area.closeSubpath()
+                    p.fillPath(area,grad)
+                    trace=QPainterPath(points[0])
+                    for point in points[1:]:trace.lineTo(point)
+                    p.setPen(QPen(QColor("#84eadb"),1.4));p.drawPath(trace)
+                    bar_width=max(1.,min(4.,plot.width()/max(1.,span)*.55))
+                    p.setPen(Qt.PenStyle.NoPen)
+                    p.setBrush(QColor(119,232,218,130))
+                    for point in points:
+                        if plot.bottom()-point.y()>.4:
+                            p.drawRect(QRectF(point.x()-bar_width/2,point.y(),bar_width,plot.bottom()-point.y()))
+                else:
+                    point=points[0];p.setPen(Qt.PenStyle.NoPen);p.setBrush(grad)
+                    p.drawRect(QRectF(point.x()-1.5,point.y(),3,max(1,plot.bottom()-point.y())))
+            p.setPen(QColor("#8fb4cd"))
+            font.setPixelSize(8);font.setBold(False);p.setFont(font)
+            p.drawText(QRectF(plot.left()+1,plot.top(),plot.width()-2,10),
+                       Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop,f"{ceiling/1000:g} M")
+        p.restore();p.end()
 
 
 class TimeshiftButton(QPushButton):
