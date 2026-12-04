@@ -22,7 +22,8 @@ Existing playlist, account and configuration formats are retained.
 - **Rebuilt live pause and rewind:** one FFmpeg provider input feeds local
   playback and buffering. Retention uses recorded media timestamps, with a
   default 30-minute / 2 GiB window and visible fallback to direct playback on
-  capture failure. Seeking follows retained keyframes.
+  capture failure. Seeking follows retained keyframes. Cleanup closes the owned
+  FFmpeg process tree and local readers before removing session files.
 
 ![Live channel library](docs/images/channels.png)
 
@@ -84,9 +85,15 @@ behavior. UI captures use isolated fixture data; they do not use saved accounts
 or contact external services.
 
 The [GitHub validation workflow](.github/workflows/tv-validation.yml) defines
-Linux and Windows jobs. Windows CI results for this revision are pending.
-A new Windows distribution and replacement of the installed copy have not yet
-been verified; the target PC was offline during this work.
+Linux and Windows jobs. Both jobs in
+[run 47255015471](https://github.com/vsajjadx/SmartIPTV/actions/runs/47255015471)
+passed **84 tests and 28 subtests each**, plus all 35 dialog captures and 15
+settings pages with no callback errors. The Windows JUnit report contains 112
+cases with zero failures, errors or skips. These checks use offscreen Qt and
+native FFmpeg/libVLC; they do not exercise the Windows desktop video compositor.
+A new Windows distribution has not been built or validated in this iteration.
+Replacement of the installed copy awaits access to the target PC, which was
+offline during this work.
 
 This is not end-to-end verification of every feature. Real subscription
 providers, Windows video composition, AI inference/CUDA, LAN casting and VPN

@@ -59,6 +59,21 @@ its source. GUI callbacks do not wait for FFmpeg, socket shutdown, or VLC stop;
 those operations use worker threads. Late seeks and late error callbacks cannot
 restore a previous channel.
 
+Windows capture cleanup stops the **owned process tree**, including an FFmpeg
+child launched by a package-manager shim. It uses the spawned PID with
+`taskkill /T /F` before the launcher exits; terminating only that launcher can
+leave the real writer holding segment files open. On POSIX, capture starts in
+its own session and cleanup signals its owned process group.
+
+Accepted reader sockets are registered before their worker threads can open a
+segment. Stop interrupts those sockets, closes local listeners, and waits for
+the writer and readers to release their handles before deleting that session's
+directory. The session's closed event is set only after its files are gone.
+Transient Windows file-sharing failures are retried; unresolved writers,
+readers or locked files leave the session unclosed with a cleanup error.
+Replacement capture waits for predecessor sessions to close and reports a
+bounded failure instead of opening an overlapping provider input.
+
 ## Format limits
 
 The buffer targets MPEG-TS-compatible IPTV video/audio and broadcast subtitles.
@@ -82,6 +97,14 @@ time/size eviction, stale cleanup, missing FFmpeg, and failed input.
 expiration, last-request-wins seeking, stop/channel-switch cancellation, and
 that returning to LIVE reuses the recorder. Native libVLC tests skip explicitly
 when the runtime is not installed; this is not counted as playback verification.
+
+The Linux and Windows jobs in
+[validation run 47255015471](https://github.com/vsajjadx/SmartIPTV/actions/runs/47255015471)
+each passed the complete suite of 84 tests and 28 subtests with real Qt,
+FFmpeg and native libVLC. The Windows JUnit report records 112 cases with zero
+failures, errors or skips. These fixture tests do not verify a packaged Windows
+executable, the installed copy on the offline target PC, or the Windows desktop
+video compositor.
 
 FFmpeg segment reference:
 https://ffmpeg.org/ffmpeg-formats.html#segment_002c-stream_005fsegment_002c-ssegment

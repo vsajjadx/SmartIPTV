@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import pytest
 from PyQt6 import sip
-from PyQt6.QtCore import QCoreApplication, QEvent
+from PyQt6.QtCore import QCoreApplication, QEvent, QRect, Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QDialog, QPushButton, QLabel, QWidget, QStyle, QStyleOptionButton
 from ui_harness import load_application, qt_application, settle
@@ -162,5 +162,38 @@ def test_checked_controls_show_a_mark_even_under_legacy_parent_styles(ui):
                   for x in range(region.left()+3,region.right()-2)]
         # A visible white tick must distinguish a checked option from its fill.
         assert sum(c.red()>220 and c.green()>220 and c.blue()>220 for c in pixels) >= 5
+    finally:
+        dialog.hide(); cleanup_player(player)
+
+
+def test_compact_settings_warning_and_media_tools_fit_their_controls(ui):
+    from ui_harness import make_player, cleanup_player
+    module, app = ui
+    player = make_player(module)
+    dialog = module.FullSettingsWindow(player, player)
+    dialog.show(); dialog.resize(800, 770); settle(100)
+    try:
+        page = dialog.stack.widget(0)
+        warning = next(label for label in page.findChildren(QLabel)
+                       if "High-Performance is only safe" in label.text())
+        assert warning.isVisible() and not warning.visibleRegion().isEmpty()
+        key, text = module._tv_ui.icon_for_text(warning.text())
+        metrics = warning.fontMetrics()
+        width = warning.contentsRect().width() - (min(28, max(13, metrics.height())) + 7 if key else 0)
+        needed = metrics.boundingRect(QRect(0, 0, width, 1000), int(Qt.TextFlag.TextWordWrap), text).height()
+        assert warning.height() >= needed, "wrapped warning is vertically clipped"
+        status = dialog._lbl_ff
+        key, text = module._tv_ui.icon_for_text(status.text())
+        metrics = status.fontMetrics()
+        needed = metrics.horizontalAdvance(text) + min(28, max(13, metrics.height())) + 7
+        assert status.width() >= needed, "FFmpeg state is clipped by its vector symbol"
+        button = dialog._btn_ff
+        option = QStyleOptionButton(); button.initStyleOption(option)
+        contents = button.style().subElementRect(QStyle.SubElement.SE_PushButtonContents, option, button)
+        key, text = module._tv_ui.icon_for_text(button.text())
+        text = text.replace("&&", "&")
+        icon_width = button.iconSize().width() if key or not button.icon().isNull() else 0
+        assert contents.width() >= button.fontMetrics().horizontalAdvance(text) + icon_width + 4
+        assert page.horizontalScrollBar().maximum() == 0
     finally:
         dialog.hide(); cleanup_player(player)

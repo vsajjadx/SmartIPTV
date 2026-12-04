@@ -101,11 +101,28 @@ the report; structure assertions do not replace visual review.
 
 [`.github/workflows/tv-validation.yml`](.github/workflows/tv-validation.yml)
 defines Linux and Windows jobs for module compilation, `pytest`, and the same
-surface captures. Windows CI results for this revision are pending. Local
-Linux real-Qt and real-media checks have passed.
+surface captures. Both jobs in
+[run 47255015471](https://github.com/vsajjadx/SmartIPTV/actions/runs/47255015471)
+completed successfully:
 
-A new Windows onedir package and replacement of the user's installed copy have
-not yet been verified because the target PC was offline. The tests do not
-establish end-to-end operation of subscription providers, native Windows video
-composition, AI/CUDA, LAN casting or VPN services. Release notes should record
+| Runner | Regression result | Test duration | Interface evidence |
+| --- | --- | --- | --- |
+| Windows | 84 tests and 28 subtests passed | 96.30 s | 35 dialog profiles and 15 settings pages; no callback errors |
+| Linux | 84 tests and 28 subtests passed | 35.84 s | 35 dialog profiles and 15 settings pages; no callback errors |
+
+The downloaded Windows evidence contains 112 JUnit cases with zero failures,
+errors or skips, and 50 screenshots. Local Linux real-Qt and real-media checks
+have also passed.
+
+The timeshift cleanup handles FFmpeg executables reached through Windows
+package-manager shims: it stops the spawned process tree and interrupts local
+reader sockets before removing session files. A session is marked closed only
+after its owned files are removed. See [cleanup details](docs/TIMESHIFT.md).
+
+A new Windows onedir package has not been built or validated in this iteration.
+Replacing the user's installed copy requires access to the target PC, which
+was offline during this work. The tests do not
+establish end-to-end operation of subscription providers, native Windows desktop
+video composition, AI/CUDA, LAN casting or VPN services. Offscreen native-runtime
+tests are separate from desktop compositor testing. Release notes should record
 the eventual Windows build and installation results separately.

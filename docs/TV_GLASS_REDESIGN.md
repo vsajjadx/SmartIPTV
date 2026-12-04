@@ -109,7 +109,10 @@ estimate based on average bitrate or wall time.
 The first playable segment and seek accuracy depend on the source's keyframes.
 A pause can outlive retained content; resuming then moves to the oldest
 available keyframe. Missing FFmpeg, stalled capture or unsupported remuxing is
-reported, with direct playback available as the fallback. See
+reported, with direct playback available as the fallback. Windows cleanup now
+stops the owned FFmpeg launcher/writer process tree and local readers before
+removing that session's files; successful closure means those files are gone.
+See
 [TIMESHIFT.md](TIMESHIFT.md) for exact behavior, cleanup, transient disk-budget
 overshoot and subtitle/codec limits.
 
@@ -127,8 +130,14 @@ local media and guide were reviewed at 800, 1300 and 1920 px window widths.
 Screenshots use synthetic fixtures, not a user's accounts or playlists. Run the
 suite and regenerate surface evidence using [BUILD.md](../BUILD.md).
 
-The GitHub workflow includes Linux and Windows validation jobs. Windows CI
-results for this revision are pending. A new Windows bundle and installed-copy
-replacement have not been verified while the target PC is offline. The checks
+Both Linux and Windows validation jobs in
+[run 47255015471](https://github.com/vsajjadx/SmartIPTV/actions/runs/47255015471)
+passed 84 tests and 28 subtests each, plus all 35 dialog captures and 15 settings
+pages without callback errors. The Windows artifact contains 112 JUnit cases
+with zero failures, errors or skips, and 50 screenshots.
+
+A new Windows bundle has not been built or validated in this iteration.
+Installed-copy replacement awaits access to the offline target PC. The checks
 do not establish full end-to-end operation of real IPTV providers, AI inference,
-CUDA, casting devices, VPN services or every recording scenario.
+CUDA, casting devices, VPN services or every recording scenario. Native
+offscreen Qt/libVLC tests do not verify the Windows desktop video compositor.

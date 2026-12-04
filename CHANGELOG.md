@@ -38,6 +38,10 @@
   seeking; keep a default 30-minute / 2 GiB bounded media window.
 - Added bounded startup/stall handling, generation-safe cleanup, cancellation
   of stale seek/channel callbacks and visible direct-playback fallback.
+- Fixed Windows cleanup when an FFmpeg launcher owns a separate writer process.
+  Stop the owned process tree, interrupt local readers, and remove only that
+  session's files before marking cleanup complete. Retry transient file locks
+  without reporting an unfinished session as closed.
 - Documented keyframe granularity, retention expiration, codec/subtitle limits
   and transient disk-budget overshoot in [docs/TIMESHIFT.md](docs/TIMESHIFT.md).
 
@@ -48,12 +52,16 @@
 - Visual coverage includes 35 dialog profiles and 15 settings pages; home,
   live/VOD/series catalogs, local media and guide were reviewed at 800, 1300
   and 1920 px window widths.
-- A Linux/Windows GitHub Actions validation workflow records test results and
-  interface captures. Windows CI for this revision is pending.
-- No newly built Windows bundle or installed-copy replacement has yet been
-  verified; the target PC was offline. Provider services, AI/CUDA, casting,
+- Linux and Windows GitHub Actions jobs completed successfully in
+  [run 47255015471](https://github.com/vsajjadx/SmartIPTV/actions/runs/47255015471)
+  with 84 tests and 28 subtests passed on each platform, plus 35 dialog captures
+  and 15 settings pages without callback errors. The Windows JUnit report has
+  112 cases with zero failures, errors or skips.
+- A new Windows bundle has not been built or validated in this iteration.
+  Installed-copy replacement awaits the offline target PC. Provider services, AI/CUDA, casting,
   VPN connectivity and every recording scenario are not claimed as fully
-  end-to-end tested.
+  end-to-end tested. Offscreen Qt/native-media checks do not verify the Windows
+  desktop video compositor.
 
 ## SmartIPTV 1.2.0 — TV Glass expansion
 

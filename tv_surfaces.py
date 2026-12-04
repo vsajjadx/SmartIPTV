@@ -787,6 +787,48 @@ def _settings_sections(ns,root):
         for group in page.findChildren(QGroupBox):
             group.setStyleSheet(SURFACE_QSS)
             if group.layout():group.layout().setSpacing(10)
+    _settings_general_geometry(ns,root)
+
+def _settings_general_geometry(ns,root):
+    """Let Qt measure the actual symbols on the compact playback settings page."""
+    page=root.stack.widget(0)
+    inner=page.widget() if isinstance(page,QScrollArea) else page
+    layout=inner.layout() if inner is not None else None
+    if layout is None:return
+    for label in inner.findChildren(QLabel):
+        key,display=ns["icon_for_text"](label.text())
+        index=layout.indexOf(label)
+        if key!="warning" or not label.wordWrap() or index<0:continue
+        # A painted icon consumes more room than the original emoji's advance.
+        # Keep the original label, but give its text a real layout cell so
+        # QLabel's height-for-width calculation matches what is displayed.
+        layout.removeWidget(label)
+        row=QWidget(inner);line=QHBoxLayout(row)
+        line.setContentsMargins(0,0,0,0);line.setSpacing(7)
+        label.ensurePolished()
+        size=max(16,label.fontMetrics().height())
+        symbol=QLabel(row);symbol.setPixmap(ns["icon"]("warning","#ffcd83",64).pixmap(size,size))
+        symbol.setFixedSize(size,size)
+        line.addWidget(symbol,0,Qt.AlignmentFlag.AlignTop)
+        label.setText(display);label.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
+        line.addWidget(label,1);layout.insertWidget(index,row)
+        row.show();symbol.show();label.show()
+    status=getattr(root,"_lbl_ff",None)
+    if status is not None:
+        status.ensurePolished()
+        metrics=status.fontMetrics();key,display=ns["icon_for_text"](status.text())
+        # The existing ready callback changes the same label's state. Reserve
+        # its vector symbol without replacing that label or its dynamic text.
+        if key:
+            symbol=min(28,max(13,metrics.height()))
+            status.setMinimumWidth(metrics.horizontalAdvance(display)+symbol+9)
+    button=getattr(root,"_btn_ff",None)
+    if button is not None:
+        key,display=ns["icon_for_text"](button.text())
+        if key:
+            button.setIcon(ns["icon"](key));button.setIconSize(QSize(20,20))
+            # This caption contains a literal ampersand, not a mnemonic.
+            button.setText(display.replace("&","&&"))
 
 def _existing_dialog_layout(ns,root):
     if type(root).__name__=="ProxySettingsDialog":
