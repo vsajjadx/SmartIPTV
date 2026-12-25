@@ -1,5 +1,14 @@
 # Changelog
 
+## SmartIPTV 1.7.1 — Live audio continuity
+
+- Fixed live TimeShift playback starting at the newest completed transport-stream segment, which left no playback runway while FFmpeg waited for the next source keyframe.
+- Live playback now waits for a minimum 10-second prebuffer and begins from the buffered position rather than the live edge.
+- Raised the VLC cache for local TimeShift TCP playback to at least 10 seconds, preventing the audio queue from draining between completed TS segments.
+- Removed the display-refresh-derived VLC clock-jitter override and retained VLC native clock tolerance.
+- Kept DirectSound and forced signed 16-bit PCM for improved Windows audio-driver compatibility.
+- Added regression coverage for prebuffer selection, waiting behavior, cache sizing and VLC audio clock/output policy.
+
 ## SmartIPTV 1.4.0 — TV playback and mouse navigation
 
 - Added a persistent, mouse-accessible Back control above the VLC video surface.

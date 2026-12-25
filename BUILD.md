@@ -1,4 +1,4 @@
-# Build and validate SmartIPTV 1.4.0
+# Build and validate SmartIPTV 1.7.1
 
 ## Windows application runtime
 
@@ -110,6 +110,19 @@ python -m pytest -q tests/test_playback_back.py
 The tests open generated local video, check the window beneath the pointer
 and click Back in fullscreen, restored playback and the mini-player.
 The suite uses isolated preferences. Standard CI uses the offscreen Qt platform.
+
+## Windows x64 release 1.7.1
+
+This release fixes intermittent audio dropouts during live TimeShift playback. The local TCP reader now waits for a minimum 10-second prebuffer and starts at the buffered position; VLC receives at least 10 seconds of network cache for that stream. The general VLC instance retains its native clock-jitter tolerance. Windows output remains DirectSound with signed 16-bit PCM.
+
+The release is a complete Windows x64 PyInstaller onedir package. Keep SmartIPTV.exe and the complete _internal directory together. User playlists, account credentials, settings, caches and AI model weights are not part of the package.
+
+Regression tests cover the buffered live-stream start, prebuffer wait, retention-window edge case and VLC audio configuration. The Windows package is split into two ZIP parts; extract both into the same destination directory.
+
+| Asset | Size | SHA-256 |
+| --- | ---: | --- |
+| SmartIPTV-1.7.1-Windows-x64-part1.zip | 1,763,741,915 bytes | a9ec6e5c05f779e733651fe391f7ea7a47637425b06d33d8d3efd115e72030f1 |
+| SmartIPTV-1.7.1-Windows-x64-part2.zip | 1,763,760,418 bytes | 57319b53ab050558072dcf03a576030770fe0b5b670ebdeb4928a9b53e71f686 |
 
 ## Windows x64 release 1.4.0
 

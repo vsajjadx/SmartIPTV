@@ -23586,7 +23586,14 @@ class _FullscreenVideoWindow(QWidget):
             raise RuntimeError(f"VLC could not create media for: {_source}")
         ref = self._player_ref
         if ref is not None and ref.ts_recorder.owns_url(_source):
-            media.add_option(":network-caching=300")
+            # The local time-shift TCP reader emits completed MPEG-TS segments.
+            # Segment duration follows source keyframes (observed 5s on live TV),
+            # so 300ms/3s can drain before the next segment arrives and cut audio.
+            try:
+                _ts_cache_ms = max(10000, int(ref.config_data.get("settings", {}).get("cache", 3000)))
+            except Exception:
+                _ts_cache_ms = 10000
+            media.add_option(f":network-caching={_ts_cache_ms}")
             media.add_option(":demux=ts")
         bind_video(media_player, self._video)
         self._mp = media_player
@@ -29128,18 +29135,14 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
             #   that drops B/P-frames when it falls behind.  Without this, a brief
             #   network hiccup triggers a cascade of dropped frames even after the
             #   buffer recovers.
-            # --clock-jitter: the maximum PTS jitter (µs) VLC tolerates before
-            #   resyncing the master clock.  We scale it to one display-frame
-            #   interval so brief network jitter passes unnoticed while real A/V
-            #   drift (accumulating across many frames) is still corrected.
-            #   This replaces the previous blanket removal of clock-jitter which
-            #   left the default 5 000 000 µs — far too loose for smooth playback.
-            _hz = _detect_screen_refresh_hz()   # Hz of the active display at launch
-            _frame_us = max(8333, int(1_000_000 / _hz))   # µs/frame (min ≙ 120 Hz)
+            # Keep the video decoder policy unchanged, but leave VLC's master-clock
+            # jitter tolerance at its native default. PTS jitter is a stream-timing
+            # property, not a display-refresh interval: forcing it to 8–17 ms makes
+            # ordinary HLS segment/network timing variation trigger repeated clock
+            # resynchronization, which can be heard as audio gaps or stutter.
             base_args += [
                 "--no-drop-late-frames",
                 "--no-skip-frames",
-                f"--clock-jitter={_frame_us}",
             ]
             # In frozen bundle: skip the stale plugin cache so VLC rescans fresh
             if getattr(sys, 'frozen', False):
@@ -29156,21 +29159,12 @@ class ParazitPlayer(TimeShiftPlaybackMixin, QMainWindow):
                     base_args.append("--vout=direct3d11")
                 else:
                     base_args.append("--vout=directdraw")
-                # قبلاً اینجا "--aout=directsound" بود. DirectSound با WASAPI
-                # loopback capture (که pipeline زیرنویس زنده/AI برای شنیدن صدای
-                # پخش‌شده استفاده می‌کند) تداخل دارد — VLC صدا را پخش می‌کند
-                # (صدا شنیده می‌شود) ولی هیچ داده‌ای به ضبط‌کننده‌ی loopback
-                # نمی‌رسد، پس recorder.record() برای همیشه بلاک می‌ماند و هیچ
-                # زیرنویسی تولید نمی‌شود. --aout=wasapi هر دو مسیر (پخش VLC و
-                # ضبط loopback) را روی همان API نگه می‌دارد و این تداخل را
-                # برطرف می‌کند.
-                # ⚠️ اگر بعد از این تغییر صدای پخش عادی (نه زیرنویس) قطع/خش‌دار
-                # شد، احتمالاً همان مشکل قدیمی «بی‌صدایی با directdraw» است که
-                # در کامنت قبلی به آن اشاره شده بود — در آن صورت این خط را به
-                # "--aout=directsound" برگردانید و به‌جای آن vout_mode را روی
-                # "performance" (--vout=direct3d11) بگذارید که با wasapi
-                # مشکلی ندارد.
+                # DirectSound is the only output module verified on this host.
+                # VLC 3.x enables DirectSound float32 by default; its own module
+                # documentation warns that float32 is not well supported by some
+                # soundcards. Force standard signed 16-bit PCM for driver compatibility.
                 base_args.append("--aout=directsound")
+                base_args.append("--no-directx-audio-float32")
             if with_hw:
                 hw_val = self.config_data["settings"].get("hw_accel_type", "any")
                 base_args.append(f"--avcodec-hw={hw_val}")

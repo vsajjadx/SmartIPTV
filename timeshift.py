@@ -184,7 +184,23 @@ def _stream_segments(session, request, connection):
             available = session.segments
             if cursor is None and available:
                 if request.target is None:
-                    segment = available[-1]
+                    # Do not attach VLC to the live edge. FFmpeg publishes a
+                    # completed TS segment only at the next source keyframe
+                    # (often 5s apart), then this TCP reader sends that segment
+                    # in a burst and waits. Starting at the newest segment
+                    # leaves VLC with no runway and drains its audio queue.
+                    # Wait for the configured prebuffer, then replay from the
+                    # oldest segment that gives at least that much runway.
+                    prebuffer = min(
+                        max(10.0, max(0, session.cache_ms) / 1000.0),
+                        max(0.0, session.owner.max_seconds),
+                    )
+                    buffered = max(0.0, available[-1].end - available[0].start)
+                    if buffered < prebuffer and not session.finished:
+                        session.condition.wait(0.2)
+                        continue
+                    target = available[-1].end - min(prebuffer, buffered)
+                    segment = next((s for s in available if s.end > target), available[0])
                 else:
                     segment = next((s for s in reversed(available)
                                     if s.start <= request.target), available[0])

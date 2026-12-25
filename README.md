@@ -1,6 +1,6 @@
-# SmartIPTV 1.4.0 — TV Glass
+# SmartIPTV 1.7.1 — TV Glass
 
-A Windows IPTV and media player built with Python, PyQt6 and VLC. Version 1.4.0
+A Windows IPTV and media player built with Python, PyQt6 and VLC. Version 1.7.1
 brings mouse navigation and live playback tools directly onto the video screen.
 The home screen features an available channel and its current programme, and
 dialogs and settings use original TV controls throughout.
