@@ -98,9 +98,10 @@ on an interactive desktop, set `QT_QPA_PLATFORM=windows` and run
 `python -m pytest -q tests/test_playback_back.py` with FFmpeg on PATH.
 [Build and validation details](BUILD.md)
 
-The [1.4.0 Windows x64 update](https://github.com/vsajjadx/SmartIPTV/releases/tag/v1.4.0)
-targets the matching 1.3.0 installation. It verifies the original runtime and
-backs up replaced files. Playlists, accounts and preferences stay in place.
+The [1.7.1 Windows x64 update](https://github.com/vsajjadx/SmartIPTV/releases/tag/v1.7.1)
+targets a compatible 1.7.0 installation. Its updater verifies the replacement
+executable, backs up the previous file and leaves the runtime, playlists,
+accounts and preferences in place.
 
 ## Licensing
 

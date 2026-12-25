@@ -115,14 +115,14 @@ The suite uses isolated preferences. Standard CI uses the offscreen Qt platform.
 
 This release fixes intermittent audio dropouts during live TimeShift playback. The local TCP reader now waits for a minimum 10-second prebuffer and starts at the buffered position; VLC receives at least 10 seconds of network cache for that stream. The general VLC instance retains its native clock-jitter tolerance. Windows output remains DirectSound with signed 16-bit PCM.
 
-The release is a complete Windows x64 PyInstaller onedir package. Keep SmartIPTV.exe and the complete _internal directory together. User playlists, account credentials, settings, caches and AI model weights are not part of the package.
+The Windows x64 update package targets the compatible 1.7.0 onedir installation. It contains the replacement executable and a PowerShell updater that verifies its SHA-256, backs up the old executable, replaces only SmartIPTV.exe, and verifies the installed hash. The existing _internal runtime and all user data remain untouched.
 
-Regression tests cover the buffered live-stream start, prebuffer wait, retention-window edge case and VLC audio configuration. The Windows package is split into two ZIP parts; extract both into the same destination directory.
+Regression tests: 30 targeted tests passed, including live-stream prebuffer selection/waiting, retention-window handling and VLC audio configuration.
 
 | Asset | Size | SHA-256 |
 | --- | ---: | --- |
-| SmartIPTV-1.7.1-Windows-x64-part1.zip | 1,763,741,915 bytes | a9ec6e5c05f779e733651fe391f7ea7a47637425b06d33d8d3efd115e72030f1 |
-| SmartIPTV-1.7.1-Windows-x64-part2.zip | 1,763,760,418 bytes | 57319b53ab050558072dcf03a576030770fe0b5b670ebdeb4928a9b53e71f686 |
+| SmartIPTV-1.7.1-update-from-1.7.0.zip | 49,245,360 bytes | 043ed716b65d834715af777fae1546d3f425f9ceb5829b5a0c4fbe85998f2684 |
+| SmartIPTV.exe | 47,022,702 bytes | 1376b54026d668ac2a627c93d539dab83e37f5e8b311796384a6fa3849235b2f |
 
 ## Windows x64 release 1.4.0
 
